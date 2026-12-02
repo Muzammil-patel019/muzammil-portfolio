@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { browserClient } from "@/lib/supabase";
-import { barcodeNames, bottomNames, builtInTemplateNames, emptyCatalog, emptySetup, stockNames, type BarcodeCatalog, type BarcodeSetup, type CustomerSetup } from "@/lib/barcode-catalog";
+import { barcodeNames, bottomNames, builtInTemplateNames, emptyCatalog, emptySetup, MAX_BARCODE_CUSTOMERS, stockNames, type BarcodeCatalog, type BarcodeSetup, type CustomerSetup } from "@/lib/barcode-catalog";
 import { BarcodeCustomerAccess, type Account } from "@/components/BarcodeCustomerAccess";
 import { importSetupCsv, setupCsv } from "@/lib/barcode-catalog-csv";
 
@@ -44,6 +44,7 @@ export function BarcodeAdmin() {
   const [signedOut, setSignedOut] = useState(false);
   const [busy, setBusy] = useState(true);
   const [scope, setScope] = useState(-1);
+  const [customerSearch, setCustomerSearch] = useState("");
   const [published, setPublished] = useState<BarcodeCatalog>(emptyCatalog);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [serverBlockedIds, setServerBlockedIds] = useState<string[]>([]);
@@ -222,14 +223,22 @@ export function BarcodeAdmin() {
       <fieldset disabled={busy} className="space-y-4">
         <section className="panel space-y-3">
           <h2>Customer setups</h2>
+          {catalog.customers.length > 5 && <label>Find a customer
+            <input type="search" placeholder="Search by name or setup ID" value={customerSearch}
+              onChange={event => setCustomerSearch(event.target.value)} />
+          </label>}
           <Choice label="Catalog to edit" value={String(scope)}
-            choices={[["-1", "Public catalog"], ...catalog.customers.map((customer, index): [string, string] =>
-              [String(index), customer.name || "New customer setup"])]}
+            choices={[["-1", "Public catalog"], ...catalog.customers
+              .map((customer, index) => ({ customer, index }))
+              .filter(({ customer, index }) => index === scope ||
+                (customer.name + " " + customer.id).toLowerCase().includes(customerSearch.trim().toLowerCase()))
+              .map(({ customer, index }): [string, string] => [String(index), customer.name || "New customer setup"])]}
             onChange={(value) => { setScope(Number(value)); setStatus(""); }} />
-          <button type="button" disabled={catalog.customers.length >= 30} onClick={() => {
+          <button type="button" disabled={catalog.customers.length >= MAX_BARCODE_CUSTOMERS} onClick={() => {
             setCatalog(current => ({ ...current, customers: [...current.customers, { id: "", name: "", defaultTemplate: "", setup: emptySetup }] }));
             setScope(catalog.customers.length);
           }}>Add customer setup</button>
+          <p className="text-sm">{catalog.customers.length} of {MAX_BARCODE_CUSTOMERS} customer setups</p>
           {profile && <div className="grid gap-3 border-t pt-3 sm:grid-cols-2">
             <Entry label="Customer display name" value={profile.name} onChange={name => updateProfile({ name })} />
             <Entry label={assigned ? "Customer setup ID (locked)" : "Customer setup ID"}

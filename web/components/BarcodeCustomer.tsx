@@ -2,9 +2,11 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { browserClient } from "@/lib/supabase";
-import { emptySetup, setupSchema, type BarcodeSetup } from "@/lib/barcode-catalog";
+import { builtInTemplateNames, emptySetup, setupSchema, type BarcodeSetup } from "@/lib/barcode-catalog";
 import { importSetupCsv, setupCsv } from "@/lib/barcode-catalog-csv";
 import { combinedSetup, type BarcodeWorkspace } from "@/lib/barcode-workspace";
+
+import styles from "./BarcodeCustomer.module.css";
 
 const endpoint = "/api/barcode-workspace";
 const authHeader = (token: string) => ({ Authorization: "Bearer " + token });
@@ -171,11 +173,15 @@ export function BarcodeCustomer() {
     }
   }
 
-  return <main className="studio mx-auto max-w-3xl space-y-4 p-5">
+  const templateId = workspace?.customer.defaultTemplate;
+  const templateName = workspace?.catalog.templates.find(template => template.id === templateId)?.name
+    ?? builtInTemplateNames.find(([id]) => id === templateId)?.[1];
+
+  return <main className={`studio mx-auto max-w-3xl space-y-4 p-4 sm:p-6 ${styles.workspace}`}>
     <a className="underline" href="/barcode-designer">Barcode Designer</a>
-    <header><h1>{workspace ? workspace.customer.name : "Customer label workspace"}</h1></header>
     {status && <p className="notice" role="status">{status}</p>}
     {!workspace ? <form className="panel space-y-3" onSubmit={signIn}>
+      <h1>Customer label workspace</h1>
       <p>Sign in with the email and password your administrator provided.</p>
       <fieldset className="space-y-3" disabled={busy || !db}>
         <label>Email<input type="email" autoComplete="username" required value={email} onChange={e => setEmail(e.target.value)} /></label>
@@ -183,37 +189,45 @@ export function BarcodeCustomer() {
         <button className="btn primary" type="submit">{busy ? "Please wait…" : "Sign in"}</button>
       </fieldset>
     </form> : <>
-      <div className="panel flex flex-wrap gap-3">
-        <button className="btn primary" type="button" disabled={busy} onClick={openDesigner}>Open my designer</button>
-        <button type="button" disabled={busy} onClick={signOut}>Sign out</button>
-      </div>
-      {workspace.allowCustomization && <section className="panel space-y-3">
-        <h2>Personal options</h2>
-        <p>Add a dropdown field or import a catalog CSV with fields, rolls, and templates for your account.</p>
-        {workspace.personalNeedsReview && <p className="notice">Some saved options conflict with the current setup. Review and save your options to apply them again.</p>}
-        <fieldset className="space-y-3" disabled={busy}>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label>Dropdown label<input value={fieldLabel} onChange={e => setFieldLabel(e.target.value)} /></label>
-            <label>CSV column key<input value={column} onChange={e => setColumn(e.target.value)} /></label>
-          </div>
-          <button type="button" onClick={addField}>Add field to draft</button>
-          <label>Personal catalog CSV<input type="file" accept=".csv,text/csv" onChange={e => {
-            const file = e.currentTarget.files?.[0];
-            e.currentTarget.value = "";
-            void importOptions(file);
-          }} /></label>
-          <a className="underline" download="barcode-catalog-example.csv" href={"data:text/csv;charset=utf-8," + encodeURIComponent(setupCsv)}>Download catalog example CSV</a>
-          {(["fields", "stocks", "templates"] as const).map(category => <ul key={category} className="space-y-1">
-            {draft[category].map((item, index) => <li className="flex items-center justify-between gap-2" key={index}>
-              <span>{item.name}</span><button type="button" onClick={() => setDraft(current => ({
-                ...current, [category]: current[category].filter((_, i) => i !== index),
-              }))}>Remove</button>
-            </li>)}
-          </ul>)}
-          <button className="btn primary" type="button" onClick={saveOptions}>Save personal options</button>
-        </fieldset>
-      </section>}
-      <details className="panel"><summary>Change password</summary>
+      <header className={`panel ${styles.hero}`}>
+        <div>
+          <h1>{workspace.customer.name}</h1>
+          {templateName && <p>Default template <strong>{templateName}</strong></p>}
+        </div>
+        <div className={styles.actions}>
+          <button className={`btn primary ${styles.press}`} type="button" disabled={busy} onClick={openDesigner}>Open label designer</button>
+          <button type="button" disabled={busy} onClick={signOut}>Sign out</button>
+        </div>
+      </header>
+      {workspace.allowCustomization && <details className={`panel ${styles.settings}`}>
+        <summary>Personal options</summary>
+        <div className="mt-3 space-y-3">
+          <p>Add a dropdown field or import a catalog CSV with fields, rolls, and templates for your account.</p>
+          {workspace.personalNeedsReview && <p className="notice">Some saved options conflict with the current setup. Review and save your options to apply them again.</p>}
+          <fieldset className="space-y-3" disabled={busy}>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label>Dropdown label<input value={fieldLabel} onChange={e => setFieldLabel(e.target.value)} /></label>
+              <label>CSV column key<input value={column} onChange={e => setColumn(e.target.value)} /></label>
+            </div>
+            <button type="button" onClick={addField}>Add field to draft</button>
+            <label>Personal catalog CSV<input type="file" accept=".csv,text/csv" onChange={e => {
+              const file = e.currentTarget.files?.[0];
+              e.currentTarget.value = "";
+              void importOptions(file);
+            }} /></label>
+            <a className="underline" download="barcode-catalog-example.csv" href={"data:text/csv;charset=utf-8," + encodeURIComponent(setupCsv)}>Download catalog example CSV</a>
+            {(["fields", "stocks", "templates"] as const).map(category => <ul key={category} className="space-y-1">
+              {draft[category].map((item, index) => <li className="flex items-center justify-between gap-2" key={index}>
+                <span>{item.name}</span><button type="button" onClick={() => setDraft(current => ({
+                  ...current, [category]: current[category].filter((_, i) => i !== index),
+                }))}>Remove</button>
+              </li>)}
+            </ul>)}
+            <button className="btn primary" type="button" onClick={saveOptions}>Save personal options</button>
+          </fieldset>
+        </div>
+      </details>}
+      <details className={`panel ${styles.settings}`}><summary>Change password</summary>
         <form onSubmit={changePassword} className="mt-3 space-y-3">
           <label>New password<input type="password" minLength={8} maxLength={72} autoComplete="new-password"
             required value={nextPassword} onChange={e => setNextPassword(e.target.value)} /></label>

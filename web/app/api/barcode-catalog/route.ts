@@ -2,7 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { apiError, owner, readJSON } from "@/lib/server";
-import { catalogSchema, emptySetup, setupSchema } from "@/lib/barcode-catalog";
+import { catalogSchema, emptySetup, MAX_BARCODE_CATALOG_BYTES, setupSchema } from "@/lib/barcode-catalog";
 
 const table = "barcode_catalog";
 const columns = "document,revision";
@@ -51,13 +51,13 @@ export async function GET(request: NextRequest) {
 export async function PUT(request: NextRequest) {
   try {
     const db = await administrator(request);
-    const parsed = payload.safeParse(await readJSON(request, 60000));
+    const parsed = payload.safeParse(await readJSON(request, MAX_BARCODE_CATALOG_BYTES + 250_000));
     if (!parsed.success) {
       const issue = parsed.error.issues[0];
       return json({ error: issue.path.slice(1).join(" › ") + " — " + issue.message }, 400);
     }
     const { catalog, revision } = parsed.data;
-    if (new TextEncoder().encode(JSON.stringify(catalog)).length > 48000) {
+    if (new TextEncoder().encode(JSON.stringify(catalog)).length > MAX_BARCODE_CATALOG_BYTES) {
       return json({ error: "The combined catalog is too large. Remove unused options and try again." }, 400);
     }
     const result = await db.from(table)
@@ -77,8 +77,11 @@ export async function PUT(request: NextRequest) {
     if (!result.data) return json({ error: "The catalog changed in another tab. Reload before publishing again." }, 409);
     return json({ catalog: result.data.document, revision: result.data.revision });
   } catch (error) {
-    if (error instanceof SyntaxError || (error instanceof Error && error.message === "SIZE")) {
-      return json({ error: "Invalid or oversized catalog." }, 400);
+    if (error instanceof Error && error.message === "SIZE") {
+      return json({ error: "The combined catalog is too large. Remove unused options and try again." }, 413);
+    }
+    if (error instanceof SyntaxError) {
+      return json({ error: "The catalog could not be read. Reload the admin page and try again." }, 400);
     }
     return apiError(error);
   }
