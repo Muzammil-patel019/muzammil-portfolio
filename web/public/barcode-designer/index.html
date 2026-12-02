@@ -26,6 +26,15 @@
   <form id="designer" aria-label="Barcode settings" tabindex="-1">
     <section class="card">
       <div class="section-title"><h2>Sheet setup</h2><label class="template"><span>Saved templates</span><select id="templates"><option value="">Select a template</option></select></label></div>
+      <label class="stock-preset">Paper or roll preset
+        <select id="stockPreset">
+          <option value="">Choose a preset</option>
+          <option value="a4">A4 · 48 labels</option>
+          <option value="40x20">Roll · 40 × 20 mm</option>
+          <option value="50x25">Roll · 50 × 25 mm</option>
+          <option value="60x40">Roll · 60 × 40 mm</option>
+        </select>
+      </label>
       <div class="grid two">
         <label>Sheet name<input name="name" required maxlength="60"></label>
         <label>Description<input name="description" maxlength="120"></label>
@@ -59,25 +68,32 @@
       <div class="grid two">
         <label>Top name<input name="heading" maxlength="100" placeholder="e.g. Store name"></label>
         <label>Second line<input name="subtitle" maxlength="100" placeholder="Optional"></label>
-        <label>Barcode field<select name="field"><option value="serial">Serial number</option><option value="rate">Rate</option><option value="mrp">MRP</option><option value="margin">Margin</option></select></label>
-        <label>Optional bottom field<select name="bottom"><option value="">None</option><option value="serial">Serial number</option><option value="rate">Rate</option><option value="mrp">MRP</option><option value="margin">Margin</option></select></label>
+        <label>Barcode field<select name="field"><option value="serial">Serial number</option><option value="sku">SKU / product code</option><option value="rate">Rate</option><option value="mrp">MRP</option><option value="margin">Margin</option></select></label>
+        <label>Optional bottom field<select name="bottom"><option value="">None</option><option value="product">Product name</option><option value="serial">Serial number</option><option value="sku">SKU / product code</option><option value="rate">Rate</option><option value="mrp">MRP</option><option value="margin">Margin</option></select></label>
       </div>
     </section>
     <section class="card">
       <div class="section-title"><h2>Print range</h2></div>
-      <div class="grid three">
+      <div class="grid two">
+        <label>Records to print<select name="mode"><option value="range">Serial range</option><option value="all">All imported rows</option></select></label>
+        <label>Copies per record<input name="repeat" type="number" min="1" max="5000" step="1" required></label>
+      </div>
+      <div id="serialRange" class="grid two print-fields">
         <label>From Sl.<input name="from" type="text" inputmode="numeric" pattern="[0-9]{1,12}" maxlength="12" required></label>
         <label>To Sl.<input name="to" type="text" inputmode="numeric" pattern="[0-9]{1,12}" maxlength="12" required></label>
-        <label>Repetition<input name="repeat" type="number" min="1" max="5000" step="1" required></label>
       </div>
-      <p class="hint" id="recordsHint">Copies per serial number. For serial-only labels, you can leave the records empty.</p>
+      <label class="print-fields">Start at label<input name="startSlot" type="number" min="1" max="1000" step="1" aria-describedby="slotHint" required></label>
+      <p class="hint" id="slotHint">If the first sheet is partly used, enter the next unused position. Count across each row from the top left.</p>
       <details id="recordsPanel">
-        <summary>Record data</summary>
+        <summary>CSV records</summary>
         <div class="records">
-          <label>Paste CSV data<textarea name="records" rows="5" spellcheck="false" placeholder="serial,rate,mrp,margin&#10;101,120,150,30"></textarea></label>
+          <label>Paste CSV data<textarea name="records" rows="5" spellcheck="false" aria-describedby="csvHelp" placeholder="serial,sku,product,rate,mrp,margin&#10;101,SKU-001,Sample item,120,150,30"></textarea></label>
+          <p class="hint" id="csvHelp">Include a serial or SKU column. A file with only SKUs uses row numbers for serials.</p>
+          <p class="status" id="csvStatus" role="status" hidden></p>
           <div class="actions">
             <label class="file-button">Import CSV<input id="file" type="file" accept=".csv,text/csv"></label>
             <button type="button" id="sample">Load sample records</button>
+            <a class="file-button" href="/barcode-designer/sample-labels.csv" download>Download sample CSV</a>
           </div>
         </div>
       </details>
@@ -87,6 +103,11 @@
   <aside class="card preview" id="preview" aria-labelledby="previewHeading" tabindex="-1">
     <div class="section-title"><h2 id="previewHeading">Print preview</h2><span id="paperTag" class="tag"></span></div>
     <div class="preview-meta"><strong id="printCount"></strong><span id="sheetCapacity"></span></div>
+    <nav class="preview-pages" id="previewPages" aria-label="Preview pages" hidden>
+      <button type="button" id="prevPage">Previous</button>
+      <span id="pageNumber" aria-live="polite"></span>
+      <button type="button" id="nextPage">Next</button>
+    </nav>
     <fieldset class="preview-switch" id="previewSwitch" hidden>
       <legend class="sr-only">Preview view</legend>
       <input type="radio" name="preview-view" id="showLabel" checked>
@@ -95,7 +116,7 @@
       <label for="showSheet">Full sheet</label>
     </fieldset>
     <div class="preview-stage">
-      <svg id="sheet" role="img" aria-label="Preview of the first label sheet"></svg>
+      <svg id="sheet" role="img" aria-label="Label sheet preview"></svg>
       <p id="previewEmpty" hidden>Adjust the sheet settings to see a preview.</p>
     </div>
     <div class="label-detail" id="labelDetail" hidden><h3>First label</h3><svg id="labelPreview" role="img" aria-label="Enlarged preview of the first barcode label"></svg></div>

@@ -2,7 +2,18 @@ import { patterns, glyphWidths } from './patterns.js';
 
 const POINTS_PER_MM = 72 / 25.4;
 const PAPER = { A4: [210, 297], Letter: [215.9, 279.4], A5: [148, 210] };
-const FIELDS = { serial: 'Serial number', rate: 'Rate', mrp: 'MRP', margin: 'Margin' };
+const FIELDS = {
+  serial: 'Serial number', sku: 'SKU / product code', product: 'Product name',
+  rate: 'Rate', mrp: 'MRP', margin: 'Margin'
+};
+const CSV_FIELDS = {
+  serial: ['serial', 'serialnumber', 'serialno', 'sl', 'slno'],
+  sku: ['sku', 'productcode', 'itemcode'],
+  product: ['product', 'productname', 'itemname'],
+  rate: ['rate'],
+  mrp: ['mrp'],
+  margin: ['margin']
+};
 const MAX_LABELS = 5000;
 
 export function layoutOf(settings) {
@@ -79,16 +90,20 @@ export function parseRecords(source) {
   if (source.length > 2_000_000) throw Error('Use a CSV file smaller than 2 MB.');
   const [header, ...rows] = csvRows(source);
   const keys = header?.map(value => value.toLowerCase().replace(/[\s_.-]/g, ''));
-  const serialColumn = keys?.findIndex(value => ['serial', 'serialnumber', 'serialno', 'sl', 'slno'].includes(value));
-  if (serialColumn == null || serialColumn < 0) throw Error('The CSV must contain a serial column.');
+  const columns = Object.entries(CSV_FIELDS).map(([field, aliases]) => [
+    field, keys?.findIndex(value => aliases.includes(value)) ?? -1
+  ]);
+  if (!columns.slice(0, 2).some(([, index]) => index >= 0)) {
+    throw Error('The CSV must contain a serial or SKU column.');
+  }
+  const hasSerial = columns[0][1] >= 0;
   const records = new Map();
   for (const row of rows) {
     if (row.length !== keys.length) throw Error('Each CSV row must have the same number of fields as the header.');
-    const serial = row[serialColumn];
-    const key = serialKey(serial);
-    if (records.has(key)) throw Error('The CSV contains duplicate serial number ' + serial + '.');
-    const record = { serial };
-    for (const field of ['rate', 'mrp', 'margin']) record[field] = row[keys.indexOf(field)] ?? '';
+    const record = Object.fromEntries(columns.map(([field, index]) => [field, row[index] ?? '']));
+    if (!hasSerial) record.serial = String(records.size + 1);
+    const key = serialKey(record.serial);
+    if (records.has(key)) throw Error('The CSV contains duplicate serial number ' + record.serial + '.');
     records.set(key, record);
   }
   if (!records.size) throw Error('Add at least one record below the CSV header.');
@@ -160,26 +175,52 @@ function labelContent(settings, layout, record) {
 }
 
 export function buildJob(settings, layout, records) {
-  const from = serialKey(settings.from);
-  const to = serialKey(settings.to);
+  const allRecords = settings.mode === 'all';
   const repeat = Number(settings.repeat);
-  if (to < from) throw Error('To Sl. must be greater than or equal to From Sl.');
-  if (!Number.isInteger(repeat) || repeat < 1) throw Error('Enter a whole number of copies per serial.');
-  const count = (to - from + 1) * repeat;
-  if (count > MAX_LABELS) throw Error('Generate up to 5,000 labels per PDF. Reduce the range or repetition.');
-  if (!records && (settings.field !== 'serial' || (settings.bottom && settings.bottom !== 'serial'))) {
-    throw Error('Add CSV records to print Rate, MRP, or Margin.');
+  const startSlot = Number(settings.startSlot ?? 1);
+  if (!Number.isInteger(repeat) || repeat < 1) throw Error('Enter a whole number of copies per record.');
+  if (!Number.isInteger(startSlot) || startSlot < 1 || startSlot > layout.limit) {
+    throw Error('Start at label must be between 1 and ' + layout.limit + '.');
   }
-  const labels = [];
-  const padded = /^0[0-9]/.test(settings.from) || /^0[0-9]/.test(settings.to);
+  if (!records && (allRecords || settings.field !== 'serial' || (settings.bottom && settings.bottom !== 'serial'))) {
+    throw Error('Add CSV records for the selected print options.');
+  }
+  const from = allRecords ? 0 : serialKey(settings.from);
+  const to = allRecords ? records.size - 1 : serialKey(settings.to);
+  if (to < from) throw Error('To Sl. must be greater than or equal to From Sl.');
+  const recordCount = to - from + 1;
+  if (recordCount * repeat > MAX_LABELS) {
+    throw Error('Generate up to 5,000 labels per PDF. Reduce the range or repetition.');
+  }
+
+  const padded = !allRecords && (/^0[0-9]/.test(settings.from) || /^0[0-9]/.test(settings.to));
   const serialLength = padded ? Math.max(settings.from.length, settings.to.length) : 0;
-  for (let serial = from; serial <= to; serial++) {
-    const record = records ? records.get(serial) : { serial: String(serial).padStart(serialLength, '0') };
-    if (!record) throw Error('Serial ' + serial + ' is missing from the CSV. Check the range or add that record.');
+  const selected = allRecords ? records.values() : serialRange(from, to, serialLength, records);
+  const labels = [];
+  for (const record of selected) {
     const label = labelContent(settings, layout, record);
     for (let copy = 0; copy < repeat; copy++) labels.push(label);
   }
-  return { labels, pageCount: Math.ceil(labels.length / layout.limit) };
+  const skipped = startSlot - 1;
+  return { labels, skipped, pageCount: Math.ceil((labels.length + skipped) / layout.limit) };
+}
+
+function* serialRange(from, to, serialLength, records) {
+  for (let serial = from; serial <= to; serial++) {
+    if (!records) {
+      yield { serial: String(serial).padStart(serialLength, '0') };
+      continue;
+    }
+    const record = records.get(serial);
+    if (!record) throw Error('Serial ' + serial + ' is missing from the CSV. Check the range or print all imported records.');
+    yield record;
+  }
+}
+
+export function pageLabels(layout, job, page) {
+  const skip = page === 0 ? job.skipped : 0;
+  const start = Math.max(0, page * layout.limit - job.skipped);
+  return { skip, labels: job.labels.slice(start, start + layout.limit - skip) };
 }
 
 export function position(layout, index) {
@@ -194,17 +235,16 @@ const hex = byte => byte.toString(16).padStart(2, '0');
 
 export function makePdf(layout, job) {
   const objects = [
-    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Catalog /Pages 2 0 R /ViewerPreferences << /PrintScaling /None >> >>',
     '',
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'
   ];
   const pageIds = [];
   for (let page = 0; page < job.pageCount; page++) {
-    const first = page * layout.limit;
-    const labels = job.labels.slice(first, first + layout.limit);
+    const { skip, labels } = pageLabels(layout, job, page);
     const commands = [];
     labels.forEach(({ bars, lines }, index) => {
-      const [x, y] = position(layout, index);
+      const [x, y] = position(layout, index + skip);
       for (const bar of bars) {
         commands.push(point(x + bar.x) + ' ' + point(layout.paperHeight - y - bar.y - bar.height)
           + ' ' + point(bar.width) + ' ' + point(bar.height) + ' re');
@@ -224,7 +264,7 @@ export function makePdf(layout, job) {
     objects.push('<< /Length ' + stream.length + ' >>\nstream\n' + stream + 'endstream');
   }
   objects[1] = '<< /Type /Pages /Count ' + pageIds.length + ' /Kids [' + pageIds.join(' ') + '] >>';
-  const chunks = ['%PDF-1.4\n'];
+  const chunks = ['%PDF-1.6\n'];
   const xref = ['0000000000 65535 f \n'];
   let offset = chunks[0].length;
   objects.forEach((object, index) => {

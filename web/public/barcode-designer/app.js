@@ -1,4 +1,4 @@
-import { buildJob, layoutOf, makePdf, parseRecords, position } from './labels.js';
+import { buildJob, layoutOf, makePdf, pageLabels, parseRecords, position } from './labels.js';
 
 const byId = id => document.getElementById(id);
 const form = byId('designer');
@@ -9,13 +9,19 @@ const sheetDefaults = {
   paperWidth: 210, paperHeight: 297, left: 10, right: 10, top: 6,
   width: 45, height: 22, gapX: 3, gapY: 2, font: 8
 };
-const contentDefaults = { heading: '', subtitle: '', field: 'serial', bottom: '', from: '101', to: '110', repeat: 1, records: '' };
+const contentDefaults = {
+  heading: '', subtitle: '', field: 'serial', bottom: '', mode: 'range',
+  from: '101', to: '110', repeat: 1, startSlot: 1, records: ''
+};
 let templates = [];
 let currentPdf = '';
 let cachedSource;
 let cachedRecords;
 let parsedError;
 let frame;
+let previewPage = 0;
+let previewState;
+let importRequest = 0;
 
 function setFields(fields) {
   for (const [name, value] of Object.entries(fields)) form.elements.namedItem(name).value = value;
@@ -50,13 +56,17 @@ function settingsOfForm() {
   return Object.fromEntries(new FormData(form));
 }
 
-function showCustom() {
+function showRelevantFields() {
   const custom = form.elements.format.value === 'custom';
   byId('custom').hidden = !custom;
   for (const field of ['paperWidth', 'paperHeight']) {
     form.elements[field].disabled = !custom;
     form.elements[field].required = custom;
   }
+  const allRecords = form.elements.mode.value === 'all';
+  byId('serialRange').hidden = allRecords;
+  for (const field of ['from', 'to']) form.elements[field].disabled = allRecords;
+  form.elements.startSlot.max = form.elements.limit.value || 1000;
 }
 
 function validateSheetForm() {
@@ -77,8 +87,11 @@ function recordsFor(source) {
     parsedError = null;
     try {
       cachedRecords = parseRecords(source);
+      const count = cachedRecords?.size;
+      message('csvStatus', count ? count + (count === 1 ? ' record loaded.' : ' records loaded.') : '');
     } catch (error) {
       parsedError = error;
+      message('csvStatus', error.message, true);
     }
   }
   if (parsedError) throw parsedError;
@@ -109,12 +122,14 @@ function drawSheet(layout, job) {
   sheet.replaceChildren();
   sheet.setAttribute('viewBox', '0 0 ' + layout.paperWidth + ' ' + layout.paperHeight);
   sheet.append(svgNode('rect', { class: 'paper', width: layout.paperWidth, height: layout.paperHeight }));
-  const labels = job?.labels ?? [];
+  const { skip, labels } = job ? pageLabels(layout, job, previewPage) : { skip: 0, labels: [] };
   for (let index = 0; index < layout.limit; index++) {
     const [x, y] = position(layout, index);
+    const label = labels[index - skip];
+    const fill = label ? '#f2f9f3' : (index < skip ? '#e0e6e2' : '#fff');
     sheet.append(svgNode('rect', { x, y, width: layout.width, height: layout.height,
-      fill: index < labels.length ? '#f2f9f3' : '#fff', stroke: '#a9bcb1', 'stroke-width': '.45' }));
-    if (labels[index]) drawLabel(sheet, labels[index], x, y, layout.font);
+      fill, stroke: '#a9bcb1', 'stroke-width': '.45' }));
+    if (label) drawLabel(sheet, label, x, y, layout.font);
   }
   byId('labelDetail').hidden = !labels.length;
   if (labels.length) {
@@ -125,9 +140,28 @@ function drawSheet(layout, job) {
   }
 }
 
+function renderPage() {
+  const { layout, job } = previewState;
+  const pageCount = job?.pageCount ?? 0;
+  byId('previewPages').hidden = pageCount < 2;
+  byId('pageNumber').textContent = 'Page ' + (previewPage + 1) + ' of ' + pageCount;
+  byId('prevPage').disabled = previewPage === 0;
+  byId('nextPage').disabled = previewPage >= pageCount - 1;
+  if (layout) drawSheet(layout, job);
+  else byId('labelDetail').hidden = true;
+}
+
+function changePage(step) {
+  const pageCount = previewState?.job?.pageCount ?? 0;
+  if (!pageCount) return;
+  previewPage = Math.min(Math.max(previewPage + step, 0), pageCount - 1);
+  renderPage();
+}
+
 function updatePreview() {
   const settings = settingsOfForm();
-  byId('paperTag').textContent = settings.format === 'custom' ? 'Custom' : settings.format;
+  byId('paperTag').textContent = settings.format === 'custom'
+    ? settings.paperWidth + ' × ' + settings.paperHeight + ' mm' : settings.format;
   let layout;
   let job;
   try {
@@ -145,23 +179,54 @@ function updatePreview() {
     : 'Preview unavailable';
   byId('sheetCapacity').textContent = layout ? layout.limit + ' slots per page' : '';
   byId('previewSwitch').hidden = !job;
-  if (layout) drawSheet(layout, job);
-  else byId('labelDetail').hidden = true;
+  previewState = { layout, job };
+  renderPage();
 }
 
 function refresh() {
-  showCustom();
+  showRelevantFields();
+  previewPage = 0;
+  previewState = null;
   byId('pdfActions').hidden = true;
   cancelAnimationFrame(frame);
   frame = requestAnimationFrame(updatePreview);
 }
 
-form.addEventListener('input', refresh);
+byId('prevPage').addEventListener('click', () => changePage(-1));
+byId('nextPage').addEventListener('click', () => changePage(1));
+
+byId('stockPreset').addEventListener('change', event => {
+  const select = event.target;
+  if (!select.value) return;
+  if (select.value === 'a4') {
+    setFields(sheetDefaults);
+  } else {
+    const [width, height] = select.value.split('x').map(Number);
+    setFields({
+      ...sheetDefaults, name: 'Roll – ' + width + ' × ' + height + ' mm', description: 'One label per page',
+      format: 'custom', limit: 1, paperWidth: width, paperHeight: height, width, height,
+      left: 0, right: 0, top: 0, gapX: 0, gapY: 0, font: 7
+    });
+  }
+  select.value = '';
+  setFields({ startSlot: 1 });
+  loadTemplates();
+  message('templateStatus', '');
+  refresh();
+});
+
+form.addEventListener('input', event => {
+  if (event.target === form.elements.records) importRequest++;
+  refresh();
+});
 form.addEventListener('change', refresh);
 templateSelect.addEventListener('change', () => {
   const selected = templates.find(template => template.id === templateSelect.value);
   byId('delete').disabled = !selected;
-  if (selected) setFields(selected.settings);
+  if (selected) {
+    setFields(selected.settings);
+    setFields({ startSlot: 1 });
+  }
   message('templateStatus', '');
   refresh();
 });
@@ -189,6 +254,7 @@ byId('delete').addEventListener('click', () => {
 });
 
 byId('clear').addEventListener('click', () => {
+  importRequest++;
   setFields({ ...sheetDefaults, ...contentDefaults, name: '', description: '', from: '', to: '' });
   loadTemplates();
   message('templateStatus', '');
@@ -196,36 +262,43 @@ byId('clear').addEventListener('click', () => {
   refresh();
 });
 
-byId('sample').addEventListener('click', () => {
-  const rows = Array.from({ length: 10 }, (_, index) => [101 + index, 120 + index * 5, 150 + index * 5, 30].join(','));
-  setFields({ records: ['serial,rate,mrp,margin', ...rows].join('\n'), from: '101', to: '110' });
-  refresh();
-});
+async function importRecords(readSource) {
+  const request = ++importRequest;
+  try {
+    const source = await readSource();
+    if (request !== importRequest) return;
+    const records = parseRecords(source);
+    if (!records) throw Error('The CSV is empty.');
+    const keys = Array.from(records.keys()).sort((a, b) => a - b);
+    setFields({
+      records: source, mode: 'all',
+      from: records.get(keys[0]).serial, to: records.get(keys[keys.length - 1]).serial
+    });
+    refresh();
+  } catch (error) {
+    if (request === importRequest) message('csvStatus', error.message, true);
+  }
+}
 
-byId('file').addEventListener('change', async event => {
+byId('sample').addEventListener('click', () => importRecords(async () => {
+  const response = await fetch('/barcode-designer/sample-labels.csv');
+  if (!response.ok) throw Error('Could not load the sample CSV. Try again.');
+  return response.text();
+}));
+
+byId('file').addEventListener('change', event => {
   const input = event.target;
   const [file] = input.files;
   if (!file) return;
   input.value = '';
-  try {
+  importRecords(() => {
     if (file.size > 2_000_000) throw Error('Use a CSV file smaller than 2 MB.');
-    const source = await file.text();
-    const records = parseRecords(source);
-    if (!records) throw Error('The CSV is empty.');
-    const serials = Array.from(records.keys()).sort((a, b) => a - b);
-    const first = serials[0];
-    const last = serials[serials.length - 1];
-    setFields({ records: source, from: records.get(first).serial, to: records.get(last).serial });
-    refresh();
-  } catch (error) {
-    cancelAnimationFrame(frame);
-    message('printStatus', error.message, true);
-  }
+    return file.text();
+  });
 });
 
 form.addEventListener('submit', event => {
   event.preventDefault();
-  cancelAnimationFrame(frame);
   try {
     const settings = settingsOfForm();
     const layout = layoutOf(settings);
