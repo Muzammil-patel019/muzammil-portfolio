@@ -44,7 +44,7 @@ export function layoutOf(settings) {
   return { paperWidth, paperHeight, columns, width, height, left, top, gapX, gapY, limit, font };
 }
 
-function csvRows(source) {
+export function csvRows(source) {
   const rows = [];
   let row = [];
   let value = '';

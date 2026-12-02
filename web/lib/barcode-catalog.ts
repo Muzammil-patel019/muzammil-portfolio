@@ -18,7 +18,7 @@ export const barcodeNames = {
 export const bottomNames = { ...barcodeNames, product: "Product name", call: "Call number" };
 const rollSize = z.number().finite().min(20).max(1000);
 
-export const catalogSchema = z.object({
+export const setupSchema = z.object({
   fields: z.array(z.object({ key, name: label }).strict()).max(40),
   stocks: z.array(z.object({ id, name: label, width: rollSize, height: rollSize }).strict()).max(40),
   templates: z.array(z.object({
@@ -62,5 +62,32 @@ export const catalogSchema = z.object({
   });
 });
 
+export const customerSchema = z.object({
+  id, name: label, defaultTemplate: z.string().max(30), setup: setupSchema,
+}).strict().superRefine((profile, ctx) => {
+  if (profile.defaultTemplate && !labelTemplates.has(profile.defaultTemplate) &&
+      !profile.setup.templates.some(template => template.id === profile.defaultTemplate)) {
+    ctx.addIssue({ code: "custom", message: "Choose a template available to this customer.", path: ["defaultTemplate"] });
+  }
+});
+
+export const catalogSchema = z.object({
+  ...setupSchema.shape,
+  customers: z.array(customerSchema).max(30).default([]),
+}).strict().superRefine((catalog, ctx) => {
+  const publicSetup = setupSchema.safeParse({ fields: catalog.fields, stocks: catalog.stocks, templates: catalog.templates });
+  if (!publicSetup.success) publicSetup.error.issues.forEach(issue =>
+    ctx.addIssue({ code: "custom", message: issue.message, path: issue.path }));
+  const ids = new Set<string>();
+  catalog.customers.forEach((profile, index) => {
+    if (ids.has(profile.id)) ctx.addIssue({ code: "custom", message: "Customer link ID is already in use.", path: ["customers", index, "id"] });
+    ids.add(profile.id);
+  });
+});
+
+export type BarcodeSetup = z.infer<typeof setupSchema>;
 export type BarcodeCatalog = z.infer<typeof catalogSchema>;
-export const emptyCatalog: BarcodeCatalog = { fields: [], stocks: [], templates: [] };
+export type CustomerSetup = z.infer<typeof customerSchema>;
+export const emptySetup: BarcodeSetup = { fields: [], stocks: [], templates: [] };
+export const emptyCatalog: BarcodeCatalog = { ...emptySetup, customers: [] };
+export const builtInTemplateNames = Array.from(labelTemplates, ([id, template]) => [id, template.name] as [string, string]);

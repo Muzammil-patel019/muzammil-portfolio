@@ -2,10 +2,11 @@
 
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { browserClient } from "@/lib/supabase";
-import { barcodeNames, bottomNames, emptyCatalog, stockNames, type BarcodeCatalog } from "@/lib/barcode-catalog";
+import { barcodeNames, bottomNames, builtInTemplateNames, emptyCatalog, emptySetup, stockNames, type BarcodeCatalog, type BarcodeSetup, type CustomerSetup } from "@/lib/barcode-catalog";
+import { importSetupCsv, setupCsv } from "@/lib/barcode-catalog-csv";
 
 type CatalogState = { catalog: BarcodeCatalog; revision: number };
-type Collection = keyof BarcodeCatalog;
+type Collection = keyof BarcodeSetup;
 
 function Choice({ label, value, choices, onChange }: {
   label: string; value: string; choices: [string, string][]; onChange: (value: string) => void;
@@ -41,6 +42,9 @@ export function BarcodeAdmin() {
   const [status, setStatus] = useState("");
   const [signedOut, setSignedOut] = useState(false);
   const [busy, setBusy] = useState(true);
+  const [scope, setScope] = useState(-1);
+  const profile = catalog.customers[scope];
+  const setup: BarcodeSetup = profile?.setup ?? catalog;
 
   const endpoint = "/api/barcode-catalog";
   useEffect(() => {
@@ -71,18 +75,46 @@ export function BarcodeAdmin() {
     return () => { live = false; };
   }, [db]);
 
-  function replace<K extends Collection>(collection: K, index: number, value: BarcodeCatalog[K][number]) {
-    setCatalog((current) => ({
+  function updateSetup(edit: (current: BarcodeSetup) => BarcodeSetup) {
+    setCatalog((current) => {
+      if (scope < 0) return { ...current, ...edit(current) };
+      return { ...current, customers: current.customers.map((customer, i) =>
+        i === scope ? { ...customer, setup: edit(customer.setup) } : customer) };
+    });
+  }
+
+  function updateProfile(patch: Partial<CustomerSetup>) {
+    setCatalog((current) => ({ ...current, customers: current.customers.map((customer, i) =>
+      i === scope ? { ...customer, ...patch } : customer) }));
+  }
+
+  function replace<K extends Collection>(collection: K, index: number, value: BarcodeSetup[K][number]) {
+    updateSetup((current) => ({
       ...current,
       [collection]: current[collection].map((item, i) => i === index ? value : item),
     }));
   }
 
   function remove(collection: Collection, index: number) {
-    setCatalog((current) => ({
+    updateSetup((current) => ({
       ...current,
       [collection]: current[collection].filter((_, i) => i !== index),
     }));
+  }
+
+  async function loadCsv(file?: File) {
+    if (!file || busy) return;
+    setBusy(true);
+    try {
+      if (file.size > 80000) throw new Error("Use a catalog CSV smaller than 80 KB.");
+      const result = importSetupCsv(await file.text(), setup);
+      updateSetup(() => result.setup);
+      setStatus(result.rows + (result.rows === 1 ? " row loaded." : " rows loaded.") + " Review your draft, then publish.");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Could not import the catalog CSV.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function publish(event: FormEvent<HTMLFormElement>) {
@@ -111,12 +143,12 @@ export function BarcodeAdmin() {
     }
   }
 
-  const customFields = catalog.fields
+  const customFields = setup.fields
     .filter(({ key, name }) => key && name)
     .map(({ key, name }): [string, string] => [key, name]);
   const barcodeChoices = [...Object.entries(barcodeNames), ...customFields];
   const bottomChoices: [string, string][] = [["", "None"], ...Object.entries(bottomNames), ...customFields];
-  const stockChoices = [...Object.entries(stockNames), ...catalog.stocks
+  const stockChoices = [...Object.entries(stockNames), ...setup.stocks
     .filter(({ id, name }) => id && name)
     .map(({ id, name }): [string, string] => [id, name])];
 
@@ -124,25 +156,67 @@ export function BarcodeAdmin() {
     <a href="/barcode-designer" className="underline">Open Barcode Designer</a>
     <header>
       <h1>Barcode Designer Admin</h1>
-      <p>Manage the fields, roll presets, and templates available to everyone using the designer.</p>
+      <p>Manage the public defaults and publish tailored setups for your customers.</p>
     </header>
     {signedOut && <a className="inline-block underline" href="/login?next=barcode">Sign in as the site owner</a>}
     {status && <p className="notice" role="status">{status}</p>}
     {busy && revision === null && <p role="status">Loading catalog…</p>}
     {revision !== null && <form onSubmit={publish} className="space-y-4">
       <fieldset disabled={busy} className="space-y-4">
-        <Group title="CSV fields" count={catalog.fields.length} guidance="Add a dropdown label and a CSV column key. Both barcode and bottom-field menus use these fields."
-          add={() => setCatalog((current) => ({ ...current, fields: [...current.fields, { key: "", name: "" }] }))}>
-          {catalog.fields.map((field, i) => <div key={i} className="grid items-end gap-3 border-t pt-3 sm:grid-cols-[1fr_1fr_auto]">
+        <section className="panel space-y-3">
+          <h2>Customer setups</h2>
+          <Choice label="Catalog to edit" value={String(scope)}
+            choices={[["-1", "Public catalog"], ...catalog.customers.map((customer, index): [string, string] =>
+              [String(index), customer.name || "New customer setup"])]}
+            onChange={(value) => { setScope(Number(value)); setStatus(""); }} />
+          <button type="button" disabled={catalog.customers.length >= 30} onClick={() => {
+            setCatalog(current => ({ ...current, customers: [...current.customers, { id: "", name: "", defaultTemplate: "", setup: emptySetup }] }));
+            setScope(catalog.customers.length);
+          }}>Add customer setup</button>
+          {profile && <div className="grid gap-3 border-t pt-3 sm:grid-cols-2">
+            <Entry label="Public display name" value={profile.name} onChange={name => updateProfile({ name })} />
+            <Entry label="Customer link ID" value={profile.id} onChange={id => updateProfile({ id })} />
+            <Choice label="Default template" value={profile.defaultTemplate}
+              choices={[["", "Choose on the designer"], ...builtInTemplateNames, ...setup.templates
+                .filter(template => template.id && template.name).map(({ id, name }): [string, string] => [id, name])]}
+              onChange={defaultTemplate => updateProfile({ defaultTemplate })} />
+            <div className="flex flex-wrap items-end gap-3">
+              {profile.id && <a className="underline" target="_blank" rel="noopener"
+                href={"/barcode-designer?customer=" + encodeURIComponent(profile.id)}>Open customer link</a>}
+              <button type="button" onClick={() => {
+                setCatalog(current => ({ ...current, customers: current.customers.filter((_, index) => index !== scope) }));
+                setScope(-1);
+                setStatus("Customer setup removed from the draft. Publish to apply.");
+              }}>Remove setup</button>
+            </div>
+            <p className="text-sm text-stone-600 sm:col-span-2">Anyone with the published link can open this setup. Use a display name and settings suitable for sharing.</p>
+          </div>}
+        </section>
+
+        <section className="panel space-y-3">
+          <h2>Import catalog CSV</h2>
+          <p className="text-sm text-stone-600">Import into the selected draft. Matching type and ID update existing options. Other options stay in the draft.</p>
+          <label>Catalog CSV<input type="file" accept=".csv,text/csv" onChange={event => {
+            const file = event.currentTarget.files?.[0];
+            event.currentTarget.value = "";
+            void loadCsv(file);
+          }} /></label>
+          <a className="underline" download="barcode-catalog-example.csv"
+            href={"data:text/csv;charset=utf-8," + encodeURIComponent(setupCsv)}>Download catalog example CSV</a>
+        </section>
+
+        <Group title="CSV fields" count={setup.fields.length} guidance="Add a dropdown label and a CSV column key. Both barcode and bottom-field menus use these fields."
+          add={() => updateSetup((current) => ({ ...current, fields: [...current.fields, { key: "", name: "" }] }))}>
+          {setup.fields.map((field, i) => <div key={i} className="grid items-end gap-3 border-t pt-3 sm:grid-cols-[1fr_1fr_auto]">
             <Entry label="Dropdown label" value={field.name} onChange={(name) => replace("fields", i, { ...field, name })} />
             <Entry label="CSV column key" value={field.key} onChange={(key) => replace("fields", i, { ...field, key })} />
             <button type="button" onClick={() => remove("fields", i)}>Remove field</button>
           </div>)}
         </Group>
 
-        <Group title="Roll presets" count={catalog.stocks.length} guidance="Each roll preset prints one label per PDF page. Enter the sticker dimensions in millimetres."
-          add={() => setCatalog((current) => ({ ...current, stocks: [...current.stocks, { id: "", name: "", width: 50, height: 25 }] }))}>
-          {catalog.stocks.map((stock, i) => <div key={i} className="grid gap-3 border-t pt-3 sm:grid-cols-2">
+        <Group title="Roll presets" count={setup.stocks.length} guidance="Each roll preset prints one label per PDF page. Enter the sticker dimensions in millimetres."
+          add={() => updateSetup((current) => ({ ...current, stocks: [...current.stocks, { id: "", name: "", width: 50, height: 25 }] }))}>
+          {setup.stocks.map((stock, i) => <div key={i} className="grid gap-3 border-t pt-3 sm:grid-cols-2">
             <Entry label="Preset name" value={stock.name} onChange={(name) => replace("stocks", i, { ...stock, name })} />
             <Entry label="Preset ID" value={stock.id} onChange={(id) => replace("stocks", i, { ...stock, id })} />
             {(["width", "height"] as const).map((size) => <label key={size}>{size === "width" ? "Width (mm)" : "Height (mm)"}
@@ -153,13 +227,13 @@ export function BarcodeAdmin() {
           </div>)}
         </Group>
 
-        <Group title="Label templates" count={catalog.templates.length}
+        <Group title="Label templates" count={setup.templates.length}
           guidance="Templates set the layout and field mappings. Visitors enter their own records when they print."
-          add={() => setCatalog((current) => ({ ...current, templates: [...current.templates, {
+          add={() => updateSetup((current) => ({ ...current, templates: [...current.templates, {
             id: "", name: "", note: "", stock: "50x25",
             fields: { heading: "", subtitle: "", field: "serial", barcodePrefix: "", bottom: "", bottomPrefix: "", alignment: "center" },
           }] }))}>
-          {catalog.templates.map((template, i) => {
+          {setup.templates.map((template, i) => {
             const update = (patch: Partial<typeof template>) => replace("templates", i, { ...template, ...patch });
             const setField = <K extends keyof typeof template.fields>(key: K, value: typeof template.fields[K]) =>
               update({ fields: { ...template.fields, [key]: value } });
