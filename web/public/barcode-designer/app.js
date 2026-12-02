@@ -259,7 +259,7 @@ function chooseLabelTemplate(id) {
   applyStock(template.stock);
   setFields({ ...labelDefaults, ...template.fields, manualBarcode: '', manualBottom: '' });
   const url = new URL('/barcode-designer', location.origin);
-  if (customerId) url.searchParams.set('customer', customerId);
+  if (workspaceRequested) url.searchParams.set('workspace', '1');
   url.searchParams.set('template', id);
   byId('templateExampleLink').href = url.href;
   byId('templateExampleLink').textContent = template.sample ? 'Open shareable example' : 'Open shareable template';
@@ -410,17 +410,20 @@ setFields({ ...sheetDefaults, ...contentDefaults });
 loadTemplates();
 const query = new URLSearchParams(location.search);
 const requestedTemplate = query.get('template');
-const customerId = query.get('customer');
-if (!customerId) chooseLabelTemplate(requestedTemplate);
+const workspaceRequested = query.get('workspace') === '1';
+const oldCustomerLink = query.has('customer');
+if (!workspaceRequested && !oldCustomerLink) chooseLabelTemplate(requestedTemplate);
 refresh();
 
 async function loadPublishedCatalog() {
   try {
-    const url = new URL('/api/barcode-catalog', location.origin);
-    if (customerId) url.searchParams.set('customer', customerId);
-    const response = await fetch(url);
+    if (oldCustomerLink && !workspaceRequested) {
+      message('customerStatus', 'Customer setups now open through Customer workspace. Sign in to access yours.');
+      return;
+    }
+    const response = await fetch(workspaceRequested ? '/api/barcode-workspace' : '/api/barcode-catalog');
     if (!response.ok) {
-      if (customerId) message('customerStatus', 'Customer setup unavailable. Check your link with the site owner.', true);
+      if (workspaceRequested) message('customerStatus', 'Open Customer workspace and sign in to load your setup.', true);
       return;
     }
     const { catalog, customer } = await response.json();
@@ -445,7 +448,7 @@ async function loadPublishedCatalog() {
     if (!labelTemplateSelect.value && labelTemplates.has(preset)) chooseLabelTemplate(preset);
     refresh();
   } catch {
-    if (customerId) message('customerStatus', 'Could not load this customer setup. Try reloading the page.', true);
+    if (workspaceRequested) message('customerStatus', 'Could not load your workspace. Try opening Customer workspace again.', true);
   }
 }
 
