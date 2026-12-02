@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { browserClient } from "@/lib/supabase";
 import { barcodeNames, bottomNames, builtInTemplateNames, emptyCatalog, emptySetup, stockNames, type BarcodeCatalog, type BarcodeSetup, type CustomerSetup } from "@/lib/barcode-catalog";
+import { BarcodeCustomerAccess } from "@/components/BarcodeCustomerAccess";
 import { importSetupCsv, setupCsv } from "@/lib/barcode-catalog-csv";
 
 type CatalogState = { catalog: BarcodeCatalog; revision: number };
@@ -43,6 +44,7 @@ export function BarcodeAdmin() {
   const [signedOut, setSignedOut] = useState(false);
   const [busy, setBusy] = useState(true);
   const [scope, setScope] = useState(-1);
+  const [publishedIds, setPublishedIds] = useState<string[]>([]);
   const profile = catalog.customers[scope];
   const setup: BarcodeSetup = profile?.setup ?? catalog;
 
@@ -63,6 +65,7 @@ export function BarcodeAdmin() {
         if (!response.ok) throw new Error(data.error ?? "Could not load the catalog.");
         if (live) {
           setCatalog(data.catalog);
+          setPublishedIds((data.catalog as BarcodeCatalog).customers.map(customer => customer.id));
           setRevision(data.revision);
         }
       } catch (error) {
@@ -134,6 +137,7 @@ export function BarcodeAdmin() {
       if (!response.ok) throw new Error(data.error ?? "Publishing failed.");
       const saved: CatalogState = data;
       setCatalog(saved.catalog);
+      setPublishedIds(saved.catalog.customers.map(customer => customer.id));
       setRevision(saved.revision);
       setStatus("Published. Visitors will see the new options when they reload the designer.");
     } catch (error) {
@@ -160,6 +164,8 @@ export function BarcodeAdmin() {
     </header>
     {signedOut && <a className="inline-block underline" href="/login?next=barcode">Sign in as the site owner</a>}
     {status && <p className="notice" role="status">{status}</p>}
+    {db && profile?.id && publishedIds.includes(profile.id) &&
+      <BarcodeCustomerAccess key={profile.id} id={profile.id} db={db} />}
     {busy && revision === null && <p role="status">Loading catalog…</p>}
     {revision !== null && <form onSubmit={publish} className="space-y-4">
       <fieldset disabled={busy} className="space-y-4">
@@ -174,22 +180,20 @@ export function BarcodeAdmin() {
             setScope(catalog.customers.length);
           }}>Add customer setup</button>
           {profile && <div className="grid gap-3 border-t pt-3 sm:grid-cols-2">
-            <Entry label="Public display name" value={profile.name} onChange={name => updateProfile({ name })} />
-            <Entry label="Customer link ID" value={profile.id} onChange={id => updateProfile({ id })} />
+            <Entry label="Customer display name" value={profile.name} onChange={name => updateProfile({ name })} />
+            <Entry label="Customer setup ID" value={profile.id} onChange={id => updateProfile({ id })} />
             <Choice label="Default template" value={profile.defaultTemplate}
               choices={[["", "Choose on the designer"], ...builtInTemplateNames, ...setup.templates
                 .filter(template => template.id && template.name).map(({ id, name }): [string, string] => [id, name])]}
               onChange={defaultTemplate => updateProfile({ defaultTemplate })} />
             <div className="flex flex-wrap items-end gap-3">
-              {profile.id && <a className="underline" target="_blank" rel="noopener"
-                href={"/barcode-designer?customer=" + encodeURIComponent(profile.id)}>Open customer link</a>}
               <button type="button" onClick={() => {
                 setCatalog(current => ({ ...current, customers: current.customers.filter((_, index) => index !== scope) }));
                 setScope(-1);
                 setStatus("Customer setup removed from the draft. Publish to apply.");
               }}>Remove setup</button>
             </div>
-            <p className="text-sm text-stone-600 sm:col-span-2">Anyone with the published link can open this setup. Use a display name and settings suitable for sharing.</p>
+            <p className="text-sm text-stone-600 sm:col-span-2">Publish this setup, then assign a customer account. To retire an assigned setup, disable its access.</p>
           </div>}
         </section>
 

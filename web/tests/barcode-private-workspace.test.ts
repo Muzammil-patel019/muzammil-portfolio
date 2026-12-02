@@ -1,0 +1,85 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { readFile } from "node:fs/promises";
+import { PGlite } from "@electric-sql/pglite";
+import { emptySetup, setupSchema } from "../lib/barcode-catalog";
+import { importSetupCsv } from "../lib/barcode-catalog-csv";
+import { workspaceFromData } from "../lib/barcode-workspace";
+
+test("personal options can use managed fields without replacing them", () => {
+  const managed = { ...emptySetup, fields: [{ key: "batch_code", name: "Managed batch" }] };
+  const { setup } = importSetupCsv(
+    "type,id,name,stock,barcode_field\ntemplate,my-label,My label,50x25,batch_code", emptySetup, managed,
+  );
+  const result = workspaceFromData({
+    catalog: managed, customer: { name: "First customer", defaultTemplate: "" },
+    personal: setup, allowCustomization: true, revision: 0,
+  });
+  assert.ok(setupSchema.safeParse(result.catalog).success);
+  assert.equal(result.catalog.templates[0].fields.field, "batch_code");
+  assert.throws(() => importSetupCsv("type,id,name\nfield,batch_code,Replace it", setup, managed), /reserved/);
+  const disabled = workspaceFromData({
+    catalog: managed, customer: { name: "First customer", defaultTemplate: "" },
+    personal: null, allowCustomization: false, revision: 0,
+  });
+  assert.deepEqual(disabled.catalog, managed);
+});
+
+test("account mapping isolates customers, protects assigned IDs and enforces personal editing permission", async () => {
+  const db = new PGlite();
+  const owner = "10000000-0000-4000-8000-000000000001";
+  const one = "10000000-0000-4000-8000-000000000002";
+  const two = "10000000-0000-4000-8000-000000000003";
+  try {
+    await db.exec(`
+      create role anon; create role authenticated; create role service_role bypassrls;
+      create schema auth;
+      create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);
+      insert into auth.users values
+        ('${owner}','owner@sample.test',now()), ('${one}','one@sample.test',now()), ('${two}','two@sample.test',now());
+      create function auth.uid() returns uuid language sql stable as
+        $$ select nullif(current_setting('request.jwt.claim.sub', true),'')::uuid $$;
+      grant usage on schema auth to anon, authenticated, service_role;
+      create table public.resume_admins(user_id uuid primary key);
+      insert into public.resume_admins values ('${owner}');
+      create function public.is_resume_admin() returns boolean language sql stable security definer set search_path=''
+        as $$ select exists(select from public.resume_admins where user_id=auth.uid()) $$;
+    `);
+    for (const name of ["barcode-catalog","barcode-customer-setups","barcode-customer-catalog-visibility",
+      "barcode-customer-accounts","barcode-private-customer-links"]) {
+      await db.exec(await readFile(new URL("../supabase/" + name + ".sql", import.meta.url), "utf8"));
+    }
+    const customers = [
+      { id: "one", name: "First", defaultTemplate: "library", setup: emptySetup },
+      { id: "two", name: "Second", defaultTemplate: "retail", setup: emptySetup },
+    ];
+    await db.query("update public.barcode_catalog set document=$1", [{ ...emptySetup, customers }]);
+    const queryResult = async (sql: string, params: unknown[] = []) =>
+      (await db.query<{ result: any }>(sql, params)).rows[0]?.result;
+    await db.exec("set role service_role");
+    assert.equal(await queryResult("select public.barcode_account_user('owner@sample.test') as result"), null);
+    assert.equal(await queryResult("select public.barcode_account_user('ONE@sample.test') as result"), one);
+    await db.query("insert into public.barcode_customer_accounts(customer_id,user_id,email,allow_customization) values ('one',$1,'one@sample.test',true),('two',$2,'two@sample.test',false)", [one,two]);
+    await db.exec("reset role; set role anon");
+    assert.equal(await queryResult("select public.read_barcode_setup('one') as result"), null);
+    assert.deepEqual((await queryResult("select public.read_barcode_setup(null) as result")).catalog, emptySetup);
+    await assert.rejects(db.query("select public.read_my_barcode_workspace()"), /permission denied/);
+    await db.exec("set role authenticated");
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)", [one]);
+    assert.equal((await queryResult("select public.read_my_barcode_workspace() as result")).customer.name, "First");
+    assert.equal(await queryResult("select public.save_my_barcode_options($1,0) as result",[emptySetup]), true);
+    assert.equal(await queryResult("select public.save_my_barcode_options($1,0) as result",[emptySetup]), false);
+    assert.equal((await db.query("select * from public.barcode_customer_accounts")).rows.length, 0);
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)", [two]);
+    assert.equal((await queryResult("select public.read_my_barcode_workspace() as result")).customer.name, "Second");
+    assert.equal(await queryResult("select public.save_my_barcode_options($1,0) as result",[emptySetup]), false);
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)", [owner]);
+    await assert.rejects(db.query("update public.barcode_catalog set document=$1", [{ ...emptySetup, customers: [customers[1]] }]), /keep their ID/);
+    await db.exec("reset role; set role service_role; update public.barcode_customer_accounts set enabled=false where customer_id='one'; set role authenticated");
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)", [one]);
+    assert.equal(await queryResult("select public.read_my_barcode_workspace() as result"), null);
+    assert.equal(await queryResult("select public.save_my_barcode_options($1,1) as result",[emptySetup]), false);
+  } finally {
+    await db.close();
+  }
+});

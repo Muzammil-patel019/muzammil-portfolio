@@ -1,5 +1,6 @@
 import { csvRows } from "@/public/barcode-designer/labels.js";
-import { setupSchema, type BarcodeSetup } from "@/lib/barcode-catalog";
+import { emptySetup, setupSchema, type BarcodeSetup } from "@/lib/barcode-catalog";
+import { combinedSetup, personalSetupSchema } from "@/lib/barcode-workspace";
 
 export const setupCsv = `type,id,name,width,height,stock,barcode_field,bottom_field,heading,subtitle,barcode_prefix,bottom_prefix,alignment,description
 field,batch_code,Batch code,,,,,,,,,,,
@@ -7,7 +8,7 @@ roll,roll-55x30,55 × 30 mm roll,55,30,,,,,,,,,
 template,warehouse-batch,Warehouse batch,,,roll-55x30,batch_code,mrp,WAREHOUSE,,Batch,MRP,left,Scan the batch number
 `;
 
-export function importSetupCsv(source: string, current: BarcodeSetup) {
+export function importSetupCsv(source: string, current: BarcodeSetup, managed: BarcodeSetup = emptySetup) {
   if (source.length > 80000) throw new Error("Use a catalog CSV smaller than 80 KB.");
   const [header, ...rows] = csvRows(source) as string[][];
   const headers = header?.map(value => value.toLowerCase().replace(/[\s-]+/g, "_")) ?? [];
@@ -63,15 +64,17 @@ export function importSetupCsv(source: string, current: BarcodeSetup) {
   });
 
   const merged = { fields: [...fields.values()], stocks: [...stocks.values()], templates: [...templates.values()] };
-  const parsed = setupSchema.safeParse(merged);
+  const parsed = setupSchema.safeParse(combinedSetup(managed, merged));
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
     const [collection, index] = issue.path;
     const group = collection === "fields" ? { type: "field", keys: [...fields.keys()] }
       : collection === "stocks" ? { type: "roll", keys: [...stocks.keys()] }
       : { type: "template", keys: [...templates.keys()] };
-    const row = typeof index === "number" ? rowNumbers.get(group.type + ":" + group.keys[index]) : undefined;
+    const prefix = collection === "fields" || collection === "stocks" || collection === "templates"
+      ? managed[collection].length : 0;
+    const row = typeof index === "number" ? rowNumbers.get(group.type + ":" + group.keys[index - prefix]) : undefined;
     throw new Error((row ? "CSV record " + row + ": " : "Catalog: ") + issue.message);
   }
-  return { setup: parsed.data, rows: seen.size };
+  return { setup: personalSetupSchema.parse(merged), rows: seen.size };
 }
