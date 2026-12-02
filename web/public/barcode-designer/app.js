@@ -144,13 +144,14 @@ function updatePreview() {
       ' · ' + job.pageCount + ' ' + (job.pageCount === 1 ? 'page' : 'pages')
     : 'Preview unavailable';
   byId('sheetCapacity').textContent = layout ? layout.limit + ' slots per page' : '';
+  byId('previewSwitch').hidden = !job;
   if (layout) drawSheet(layout, job);
   else byId('labelDetail').hidden = true;
 }
 
 function refresh() {
   showCustom();
-  byId('pdfLink').hidden = true;
+  byId('pdfActions').hidden = true;
   cancelAnimationFrame(frame);
   frame = requestAnimationFrame(updatePreview);
 }
@@ -231,11 +232,11 @@ form.addEventListener('submit', event => {
     const job = buildJob(settings, layout, recordsFor(settings.records));
     if (currentPdf) URL.revokeObjectURL(currentPdf);
     currentPdf = URL.createObjectURL(makePdf(layout, job));
-    const link = byId('pdfLink');
-    link.href = currentPdf;
-    link.hidden = false;
+    byId('pdfLink').href = currentPdf;
+    byId('pdfDownload').href = currentPdf;
+    byId('pdfActions').hidden = false;
     window.open(currentPdf, '_blank', 'noopener');
-    message('printStatus', 'PDF ready. Use the link below if it did not open automatically.');
+    message('printStatus', 'PDF ready. Open or download it below.');
   } catch (error) {
     message('printStatus', error.message, true);
   }
