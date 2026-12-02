@@ -7,6 +7,7 @@ export const labelTemplates = new Map([
       heading: 'SVITB LIBRARY', field: 'accession', barcodePrefix: 'Accn No',
       bottom: 'call', bottomPrefix: 'Call No', alignment: 'left'
     },
+    sampleFile: '/barcode-designer/library-sample.csv',
     sample: 'accession,callno\n000044,624 BHA\n000048,624 BHA\n'
   }],
   ['retail', {
