@@ -1,9 +1,13 @@
 import { buildJob, layoutOf, makePdf, pageLabels, parseRecords, position } from './labels.js';
 import { labelTemplates } from './templates.js';
 import { bulkRange, defaultBulk, readBulkIds } from './bulk.js';
+import { loadSymbologies, symbolReady, symbols } from './symbols.js';
+import { dotsPerMillimetre, makeZpl } from './printer.js';
 
 const byId = id => document.getElementById(id);
 const form = byId('designer');
+const symbolSelect = byId('symbology');
+for (const [key, { name }] of Object.entries(symbols)) symbolSelect.add(new Option(name, key));
 const templateSelect = byId('templates');
 const labelTemplateSelect = byId('labelTemplate');
 const quickTemplates = new Map();
@@ -18,7 +22,7 @@ const labelDefaults = {
   heading: '', subtitle: '', field: 'serial', bottom: '', alignment: 'center', barcodePrefix: '', bottomPrefix: ''
 };
 const contentDefaults = {
-  ...labelDefaults, mode: 'range', from: '101', to: '110', repeat: 1, startSlot: 1, records: '',
+  ...labelDefaults, mode: 'range', symbology: 'code128', from: '101', to: '110', repeat: 1, startSlot: 1, records: '',
   manualBarcode: '', manualBottom: ''
 };
 const averyL7160 = {
@@ -33,6 +37,7 @@ let parsedError;
 let frame;
 let previewPage = 0;
 let previewState;
+let previewRevision = 0;
 let importRequest = 0;
 let sampleSource = null;
 let uploadedFile = null;
@@ -171,7 +176,7 @@ function drawLabel(parent, label, x, y, font) {
     + 'v' + bar.height + 'h-' + bar.width + 'z').join('');
   group.append(svgNode('path', { d: path, fill: '#101813' }));
   for (const line of label.lines) {
-    group.append(svgNode('text', { x: line.x, y: line.y, 'font-size': font * 25.4 / 72,
+    group.append(svgNode('text', { x: line.x, y: line.y, 'font-size': (line.font ?? font) * 25.4 / 72,
       'font-family': 'Helvetica, Arial, sans-serif', fill: '#101813' }, line.text));
   }
   parent.append(group);
@@ -233,15 +238,25 @@ function animatePreview() {
 
 byId('previewSwitch').addEventListener('change', animatePreview);
 
-function updatePreview() {
+async function updatePreview(revision) {
   const settings = printSettings();
+  byId('symbologyHint').textContent = symbols[settings.symbology]?.hint ?? '';
+  if (!symbolReady(settings.symbology)) {
+    message('printStatus', 'Loading barcode format…');
+    try {
+      await loadSymbologies();
+    } catch (error) {
+      if (revision === previewRevision) message('printStatus', error.message, true);
+    }
+    if (revision !== previewRevision) return;
+  }
   byId('paperTag').textContent = settings.format === 'custom'
     ? settings.paperWidth + ' × ' + settings.paperHeight + ' mm' : settings.format;
   let layout;
   let job;
   try {
     layout = layoutOf(settings);
-    job = buildJob(settings.mode === 'bulk' ? { ...settings, mode: 'all' } : settings, layout, jobRecords(settings));
+    job = buildPreviewJob(settings, layout);
     message('printStatus', '');
   } catch (error) {
     message('printStatus', error.message, true);
@@ -254,6 +269,11 @@ function updatePreview() {
     : 'Preview unavailable';
   byId('sheetCapacity').textContent = layout ? layout.limit + (layout.limit === 1 ? ' slot per page' : ' slots per page') : '';
   byId('previewSwitch').hidden = !job;
+  byId('exportSvg').disabled = !job?.labels?.length;
+  byId('exportZpl').disabled = !job?.labels?.length || layout?.limit !== 1;
+  byId('zplHint').textContent = layout?.limit === 1
+    ? 'Match the resolution to your ZPL-compatible printer. A raw ZPL file is not a PDF.'
+    : 'Select a paper or roll preset with one label per page to enable ZPL.';
   previewState = { layout, job };
   renderPage();
 }
@@ -263,8 +283,11 @@ function refresh() {
   previewPage = 0;
   previewState = null;
   byId('pdfActions').hidden = true;
+  byId('exportSvg').disabled = byId('exportZpl').disabled = true;
+  message('exportStatus', '');
   cancelAnimationFrame(frame);
-  frame = requestAnimationFrame(updatePreview);
+  const revision = ++previewRevision;
+  frame = requestAnimationFrame(() => updatePreview(revision));
 }
 
 const steps = Array.from(document.querySelectorAll('.workflow a'));
@@ -795,12 +818,62 @@ form.addEventListener('invalid', event => {
   }
 }, true);
 
-form.addEventListener('submit', event => {
-  event.preventDefault();
+function buildPreviewJob(settings, layout, extra = {}) {
+  return buildJob({ ...settings, ...extra, mode: settings.mode === 'bulk' ? 'all' : settings.mode },
+    layout, jobRecords(settings));
+}
+
+function saveExport(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+}
+
+symbolSelect.addEventListener('change', refresh);
+byId('exportSvg').addEventListener('click', () => {
+  try {
+    const { layout, job } = previewState;
+    const svg = svgNode('svg', {
+      width: layout.width + 'mm', height: layout.height + 'mm',
+      viewBox: '0 0 ' + layout.width + ' ' + layout.height,
+    });
+    svg.append(svgNode('rect', { width: layout.width, height: layout.height, fill: '#fff' }));
+    drawLabel(svg, pageLabels(layout, job, previewPage).labels[0], 0, 0, layout.font);
+    svg.querySelectorAll('path, text').forEach(el => el.setAttribute('fill', '#000'));
+    saveExport(new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' }), 'barcode-label.svg');
+    message('exportStatus', 'First label downloaded as SVG.');
+  } catch (error) {
+    message('exportStatus', error.message, true);
+  }
+});
+
+byId('exportZpl').addEventListener('click', () => {
   try {
     const settings = printSettings();
     const layout = layoutOf(settings);
-    const job = buildJob(settings.mode === 'bulk' ? { ...settings, mode: 'all' } : settings, layout, jobRecords(settings));
+    const dpi = Number(byId('printerDpi').value);
+    const job = buildPreviewJob(settings, layout, { printerDotsPerMm: dotsPerMillimetre(dpi) });
+    saveExport(makeZpl(layout, job, dpi), 'barcode-' + dpi + 'dpi.zpl');
+    message('exportStatus', 'ZPL downloaded. Send it as a raw file using your printer utility.');
+  } catch (error) {
+    message('exportStatus', error.message, true);
+  }
+});
+
+form.addEventListener('submit', async event => {
+  event.preventDefault();
+  try {
+    const settings = printSettings();
+    const revision = previewRevision;
+    if (!symbolReady(settings.symbology)) await loadSymbologies();
+    if (revision !== previewRevision) return;
+    const layout = layoutOf(settings);
+    const job = buildPreviewJob(settings, layout);
     if (currentPdf) URL.revokeObjectURL(currentPdf);
     currentPdf = URL.createObjectURL(makePdf(layout, job));
     byId('pdfLink').href = currentPdf;

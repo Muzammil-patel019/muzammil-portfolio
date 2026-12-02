@@ -91,3 +91,30 @@ First OCR use downloads engine/language assets and may be slow on a phone. OCR c
 The import preview is now paginated and editable before confirmation, with filters for flagged, excluded and unreviewed transactions, search, and included debit/credit totals. Corrections remain in memory and are scoped to the current source, worksheet and column mapping; replacing the source table or changing mappings invalidates stale corrections. Editing an OCR preview invalidates its review acknowledgement. An optional transaction-total comparison reports differences without changing data; bill totals and opening balances are explicitly not comparison targets.
 
 Visual crop/column settings can be downloaded as a strict versioned JSON file and loaded for another statement. Presets contain only normalised crop coordinates, column boundaries and the guide toggle, never PDF bytes, text, passwords or account details. Loaded presets are still checked against the current original page.
+
+## Barcode Designer printing
+
+Open `/barcode-designer`. Code 128 remains the default for existing stock and
+library queues. The format picker also supports Code 39, EAN-13, EAN-8, UPC-A,
+ITF-14, GS1-128, QR Code, Data Matrix, GS1 DataMatrix, and PDF417. Retail formats
+accept the full GTIN or append a check digit to the supplied base digits. They
+do not assign a GTIN. The pinned [bwip-js](https://github.com/metafloor/bwip-js)
+encoder and license are copied to same-origin assets at install time and loaded
+when a non-default format is used. Record data is encoded in the browser.
+
+- Use PDF for A4, Avery sheets, and roll printers with an installed operating
+  system driver. Match the stock size and print at **Actual Size / 100%**.
+  Use the exact preset dimensions or enter the measured stock size.
+- Under **Thermal printers & other exports**, ZPL is available only for a
+  one-label-per-page layout. Choose the printer resolution (8, 12, or 24
+  dots/mm) and send the raw file through a utility for a ZPL-compatible
+  printer. The browser does not install drivers or send raw USB/network jobs.
+  For printers that do not speak ZPL, use their PDF print driver.
+- SVG exports the first label on the previewed page with its physical
+  dimensions. QR, Data Matrix, and PDF417 need a scanner that supports the
+  chosen format. A successful software decode is not a physical print or a
+  formal GS1 verification. Print a single test label on the actual stock and
+  scan it before running a batch.
+
+Print regression: `node --import tsx --test tests/barcode-print.test.ts`
+and `npm run test:browser -- barcode-print.spec.ts` with the site running.

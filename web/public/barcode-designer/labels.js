@@ -1,4 +1,5 @@
 import { patterns, glyphWidths } from './patterns.js';
+import { alternativeSymbol } from './symbols.js';
 
 const POINTS_PER_MM = 72 / 25.4;
 const PAPER = { A4: [210, 297], Letter: [215.9, 279.4], A5: [148, 210] };
@@ -23,14 +24,15 @@ const MAX_LABELS = 5000;
 export function layoutOf(settings) {
   const [paperWidth, paperHeight] = settings.format === 'custom'
     ? [Number(settings.paperWidth), Number(settings.paperHeight)]
-    : PAPER[settings.format];
+    : (Object.hasOwn(PAPER, settings.format) ? PAPER[settings.format] : []);
   const dimensions = ['width', 'height', 'left', 'right', 'top', 'gapX', 'gapY', 'limit', 'font'];
   if (dimensions.some(key => settings[key] === '' || !Number.isFinite(Number(settings[key])))) {
     throw Error('Enter all sheet dimensions, label count, and font size.');
   }
   const { width, height, left, right, top, gapX, gapY, limit, font } =
     Object.fromEntries(dimensions.map(key => [key, Number(settings[key])]));
-  if (paperWidth < 20 || paperHeight < 20 || paperWidth > 1000 || paperHeight > 1000
+  if (!Number.isFinite(paperWidth) || !Number.isFinite(paperHeight)
+      || paperWidth < 20 || paperHeight < 20 || paperWidth > 1000 || paperHeight > 1000
       || width < 10 || height < 8 || Math.min(left, right, top, gapX, gapY) < 0
       || !Number.isInteger(limit) || limit < 1 || limit > 1000 || font < 4 || font > 36) {
     throw Error('Enter valid sheet dimensions, gaps, label count, and font size.');
@@ -123,10 +125,12 @@ function barcodeValues(value) {
   if (!/^[\x20-\x7e]+$/.test(value)) {
     throw Error('Barcode values must use printable ASCII characters. Use numbers without currency symbols.');
   }
-  const numeric = /^([0-9]{2})+$/.test(value);
-  const codes = numeric
+  const numeric = /^[0-9]+$/.test(value);
+  const codes = numeric && value.length % 2 === 0
     ? [105, ...value.match(/../g).map(Number)]
-    : [104, ...Array.from(value, char => char.charCodeAt(0) - 32)];
+    : numeric && value.length >= 5
+      ? [105, ...value.slice(0, -1).match(/../g).map(Number), 100, value.charCodeAt(value.length - 1) - 32]
+      : [104, ...Array.from(value, char => char.charCodeAt(0) - 32)];
   const checksum = codes.reduce((sum, code, index) => sum + code * Math.max(1, index), 0);
   return [...codes, checksum % 103, 106];
 }
@@ -157,43 +161,96 @@ function labelContent(settings, layout, record) {
     throw Error('Serial ' + record.serial + ' has no ' + fieldName(settings, settings.bottom) + ' value for the bottom field.');
   }
   const padding = 1.2;
-  const codes = barcodeValues(value);
-  const modules = 11 * (codes.length - 1) + 13;
-  const moduleWidth = Math.min(0.55, (width - 2 * padding) / (modules + 20));
-  if (moduleWidth < 0.19) throw Error('The barcode for serial ' + record.serial + ' needs a wider label.');
+  const type = settings.symbology ?? 'code128';
+  const symbol = type === 'code128' ? code128Symbol(value) : alternativeSymbol(type, value);
+  const [quietLeft, quietRight] = symbol.quiet ?? [10, 10];
   const alignLeft = settings.alignment === 'left';
-  const barcodeX = alignLeft ? padding + 10 * moduleWidth : (width - modules * moduleWidth) / 2;
-
   const withPrefix = (prefix, text) => [prefix?.trim(), text].filter(Boolean).join(' ');
   const above = [settings.heading.trim(), settings.subtitle.trim()].filter(Boolean);
-  const below = [withPrefix(settings.barcodePrefix, value)];
+  const below = symbol.grid ? [] : symbol.retailHeight
+    ? [settings.barcodePrefix?.trim()].filter(Boolean)
+    : [withPrefix(settings.barcodePrefix, symbol.value)];
   if (bottom) below.push(withPrefix(settings.bottomPrefix, bottom));
   const lineHeight = font / POINTS_PER_MM * 1.25;
-  const barHeight = height - 2 * padding - (above.length + below.length) * lineHeight;
-  if (barHeight < 4) throw Error('Increase the label height or reduce the font size to fit the text and barcode.');
+  const availableHeight = height - 2 * padding - (above.length + below.length) * lineHeight;
+  const innerWidth = width - 2 * padding;
+  const availablePitch = Math.min(
+    symbol.grid ? 2 : (symbol.bearer ? 1.02 : .55),
+    innerWidth / (symbol.columns + quietLeft + quietRight),
+    symbol.grid ? availableHeight / (symbol.rows + quietLeft + quietRight)
+      : (symbol.retailHeight ? availableHeight / (symbol.retailHeight / .33 + 10) : Infinity),
+  );
+  const dots = settings.printerDotsPerMm ?? 0;
+  const moduleWidth = dots ? Math.floor(availablePitch * dots + 1e-7) / dots : availablePitch;
+  if (availableHeight < 4) throw Error('Increase the label height or reduce the font size to fit the text and barcode.');
+  if (moduleWidth < symbol.min - 1e-7 || (dots && Math.round(moduleWidth * dots) < 2)) {
+    throw Error('The barcode for serial ' + record.serial + ' does not fit at a readable size. Use a larger label, a shorter value, or a higher-resolution printer.');
+  }
+
+  const symbolWidth = symbol.columns * moduleWidth;
+  const barcodeX = alignLeft ? padding + quietLeft * moduleWidth
+    : (width - symbolWidth + (quietLeft - quietRight) * moduleWidth) / 2;
+  const contentTop = padding + above.length * lineHeight;
+  const barHeight = symbol.grid ? symbol.rows * moduleWidth :
+    (symbol.retailHeight ? symbol.retailHeight / .33 * moduleWidth : availableHeight);
+  const symbolHeight = barHeight + (symbol.retailHeight ? 10 * moduleWidth : 0);
+  const barY = contentTop + (availableHeight - symbolHeight) / 2;
   const makeLine = (value, baseline) => {
     const line = printText(value);
     const textWidth = line.bytes.reduce((sum, byte) => sum + glyphWidths[byte], 0) * font / 1000 / POINTS_PER_MM;
-    const x = alignLeft ? barcodeX : (width - textWidth) / 2;
+    const x = alignLeft ? (symbol.grid ? padding : barcodeX) : (width - textWidth) / 2;
     if (x < padding || x + textWidth > width - padding) {
       throw Error('Text on serial ' + record.serial + ' is too wide. Widen the label or reduce the font size.');
     }
-    return { ...line, x, y: baseline };
+    return { ...line, x, y: baseline, width: textWidth };
   };
   const lines = above.map((text, index) => makeLine(text, padding + (index + 0.83) * lineHeight));
-  const barY = padding + above.length * lineHeight;
-  lines.push(...below.map((text, index) => makeLine(text, barY + barHeight + (index + 0.83) * lineHeight)));
+  lines.push(...below.map((text, index) => makeLine(text, contentTop + availableHeight + (index + 0.83) * lineHeight)));
+
+  if (symbol.retailHeight) {
+    for (const [digit, x, , , size] of symbol.digitsText) {
+      const line = printText(digit);
+      lines.push({ ...line, x: barcodeX + x * moduleWidth, y: barY + barHeight + 8.5 * moduleWidth,
+        font: size * moduleWidth * POINTS_PER_MM, width: glyphWidths[line.bytes[0]] * size * moduleWidth / 1000 });
+    }
+  }
 
   const bars = [];
-  let x = barcodeX;
-  for (const code of codes) {
-    Array.from(patterns[code], (digit, index) => {
-      const segmentWidth = Number(digit) * moduleWidth;
-      if (index % 2 === 0) bars.push({ x, y: barY, width: segmentWidth, height: barHeight });
+  if (symbol.grid) {
+    for (let row = 0; row < symbol.rows; row++) {
+      let start = -1;
+      for (let column = 0; column <= symbol.columns; column++) {
+        if (column < symbol.columns && symbol.grid[row * symbol.columns + column]) {
+          if (start === -1) start = column;
+        } else if (start !== -1) {
+          bars.push({ x: barcodeX + start * moduleWidth, y: barY + row * moduleWidth,
+            width: (column - start) * moduleWidth, height: moduleWidth });
+          start = -1;
+        }
+      }
+    }
+  } else {
+    const bearer = symbol.bearer ? 2 * moduleWidth : 0;
+    if (bearer && barHeight < 2 * bearer + 4) throw Error('ITF-14 needs more label height for its bearer bars.');
+    let x = barcodeX;
+    symbol.segments.forEach((modules, index) => {
+      const segmentWidth = modules * moduleWidth;
+      const guard = symbol.guards?.[index / 2] < 0 ? 5 * moduleWidth : 0;
+      if (index % 2 === 0 && modules) bars.push({ x, y: barY + bearer, width: segmentWidth,
+        height: barHeight - 2 * bearer + guard });
       x += segmentWidth;
     });
+    if (bearer) {
+      bars.push({ x: barcodeX, y: barY, width: symbolWidth, height: bearer },
+        { x: barcodeX, y: barY + barHeight - bearer, width: symbolWidth, height: bearer });
+    }
   }
-  return { bars, lines };
+  return { bars, lines, value: symbol.value, moduleWidth };
+}
+
+function code128Symbol(value) {
+  const segments = barcodeValues(value).flatMap(code => Array.from(patterns[code], Number));
+  return { value, segments, columns: segments.reduce((sum, n) => sum + n, 0), min: .19 };
 }
 
 export function buildJob(settings, layout, records) {
@@ -222,8 +279,12 @@ export function buildJob(settings, layout, records) {
     ? [manualRecord(settings)]
     : (allRecords ? records.values() : serialRange(from, to, serialLength, records));
   const labels = [];
+  let totalBars = 0;
+  const matrix = ['qrcode', 'datamatrix', 'gs1datamatrix', 'pdf417'].includes(settings.symbology);
   for (const record of selected) {
     const label = labelContent(settings, layout, record);
+    totalBars += label.bars.length * repeat;
+    if (matrix && totalBars > 400_000) throw Error('This 2D barcode batch is too large. Export fewer labels at a time.');
     for (let copy = 0; copy < repeat; copy++) labels.push(label);
   }
   const skipped = startSlot - 1;
@@ -288,7 +349,7 @@ export function makePdf(layout, job) {
       }
       commands.push('f');
       for (const line of lines) {
-        commands.push('BT /F1 ' + layout.font + ' Tf 1 0 0 1 ' + point(x + line.x) + ' '
+        commands.push('BT /F1 ' + (line.font ?? layout.font).toFixed(4) + ' Tf 1 0 0 1 ' + point(x + line.x) + ' '
           + point(layout.paperHeight - y - line.y) + ' Tm <' + line.bytes.map(hex).join('') + '> Tj ET');
       }
     });
