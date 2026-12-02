@@ -81,6 +81,7 @@ function showRelevantFields() {
   byId('serialRange').hidden = !range;
   for (const field of ['from', 'to']) form.elements[field].disabled = !range;
   byId('manualFields').hidden = !manual;
+  if (manual) byId('printOptions').open = true;
   form.elements.manualBarcode.disabled = !manual;
   const field = form.elements.field;
   const bottom = form.elements.bottom;
@@ -260,7 +261,6 @@ function chooseLabelTemplate(id) {
   applyStock(template.stock);
   const libraryPrint = template.fields.field === 'accession' && template.fields.bottom === 'call';
   if (libraryPrint) {
-    byId('recordsPanel').open = true;
     byId('csvHelp').textContent = 'Use accession and callno columns. Keep accession numbers as text to preserve leading zeros.';
     sample.href = '/barcode-designer/library-sample.csv';
     sample.download = 'library-sample.csv';
@@ -340,7 +340,8 @@ byId('clear').addEventListener('click', () => {
   loadTemplates();
   message('templateStatus', '');
   chooseLabelTemplate('');
-  byId('recordsPanel').open = false;
+  byId('printOptions').open = false;
+  byId('layoutSettings').open = false;
   byId('labelFormatting').open = false;
   refresh();
 });
@@ -353,6 +354,10 @@ async function importRecords(readSource, example = false) {
     const records = parseRecords(source, publishedFields);
     if (!records) throw Error('The CSV is empty.');
     sampleSource = example ? source : null;
+    if (!labelTemplateSelect.value && form.elements.field.value === 'serial' &&
+        !form.elements.bottom.value && [...records.values()].every(record => record.accession && record.call)) {
+      setFields({ field: 'accession', bottom: 'call', barcodePrefix: 'Accn No', bottomPrefix: 'Call No' });
+    }
     const keys = Array.from(records.keys()).sort((a, b) => a - b);
     setFields({
       records: source, mode: 'all',
@@ -360,7 +365,10 @@ async function importRecords(readSource, example = false) {
     });
     refresh();
   } catch (error) {
-    if (request === importRequest) message('csvStatus', error.message, true);
+    if (request === importRequest) {
+      const kept = form.elements.records.value.trim() ? ' Your previous records are still loaded.' : '';
+      message('csvStatus', error.message + kept, true);
+    }
   }
 }
 
@@ -397,6 +405,12 @@ byId('file').addEventListener('change', event => {
     return file.text();
   });
 });
+
+form.addEventListener('invalid', event => {
+  for (let parent = event.target.parentElement; parent && parent !== form; parent = parent.parentElement) {
+    if (parent.tagName === 'DETAILS') parent.open = true;
+  }
+}, true);
 
 form.addEventListener('submit', event => {
   event.preventDefault();

@@ -101,6 +101,9 @@ export function parseRecords(source, fields = []) {
   const hasField = name => columns.some(([field, index]) => name === field && index >= 0);
   const hasSerial = hasField('serial');
   if (!hasSerial && !['sku', 'accession', 'location', ...fields.map(field => field.key)].some(hasField)) {
+    if (['type', 'id', 'name'].every(key => keys?.includes(key))) {
+      throw Error('This is a catalog setup CSV. Use it in Admin → Set up labels from CSV. To print, upload a file with one record per label.');
+    }
     throw Error('Include a serial, SKU, accession, location, or a published custom column in the CSV.');
   }
   const records = new Map();
