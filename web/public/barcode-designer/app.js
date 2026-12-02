@@ -335,18 +335,15 @@ function configureBulk(options = defaultBulk) {
   bulkQueues = bulkTypes.map(() => new Map());
   const select = byId('bulkType');
   select.replaceChildren(...bulkTypes.map((type, index) => new Option(type.name, index)));
-  byId('bulkPanel').hidden = byId('bulkMode').disabled = byId('bulkMode').hidden = !bulkTypes.length;
+  byId('openBulk').hidden = byId('bulkPanel').hidden = byId('bulkMode').disabled = byId('bulkMode').hidden = !bulkTypes.length;
   resetBulkInput();
 }
 
 function resetBulkInput() {
-  bulkPending = null;
-  bulkRequest++;
+  discardBulkReview();
   bulkPage = 0;
   byId('bulkStart').value = 1;
-  byId('bulkText').value = byId('bulkFrom').value = byId('bulkTo').value = '';
-  byId('bulkAdd').hidden = true;
-  message('bulkStatus', '');
+  byId('bulkSearch').value = byId('bulkText').value = byId('bulkFrom').value = byId('bulkTo').value = '';
   const type = selectedBulkType();
   byId('bulkUpload').hidden = !type?.upload;
   byId('bulkPaste').hidden = !type?.paste;
@@ -363,6 +360,11 @@ function updateBulkCount(queue) {
   byId('bulkCount').textContent = selected + ' of ' + queue.size + ' IDs selected · ' + bulkStock(selectedBulkType()).name;
 }
 
+function matchingIds(queue) {
+  const term = byId('bulkSearch').value.trim().toLowerCase();
+  return [...queue.keys()].filter(id => id.toLowerCase().includes(term));
+}
+
 function renderQueue() {
   const queue = selectedQueue();
   const size = queue?.size ?? 0;
@@ -370,20 +372,27 @@ function renderQueue() {
   const list = byId('bulkRows');
   list.replaceChildren();
   if (!size) return;
-  const entries = [...queue];
+  const ids = matchingIds(queue);
+  const searching = Boolean(byId('bulkSearch').value.trim());
+  const status = byId('bulkSearchStatus');
+  status.hidden = !searching;
+  status.textContent = searching ? ids.length + ' found. Printing uses all selected IDs, including those outside this search.' : '';
+  byId('bulkSelectAll').textContent = searching ? 'Select matches' : 'Select all IDs';
+  byId('bulkDeselectAll').textContent = searching ? 'Deselect matches' : 'Clear selection';
+  byId('bulkSelectAll').disabled = byId('bulkDeselectAll').disabled = ids.length === 0;
   updateBulkCount(queue);
-  const pages = Math.ceil(size / idsPerQueuePage);
+  const pages = Math.max(1, Math.ceil(ids.length / idsPerQueuePage));
   bulkPage = Math.min(bulkPage, pages - 1);
   byId('bulkPages').hidden = pages < 2;
   byId('bulkPrev').disabled = bulkPage === 0;
   byId('bulkNext').disabled = bulkPage === pages - 1;
   byId('bulkPageNumber').textContent = 'Page ' + (bulkPage + 1) + ' of ' + pages;
-  for (const [id, checked] of entries.slice(bulkPage * idsPerQueuePage, (bulkPage + 1) * idsPerQueuePage)) {
+  for (const id of ids.slice(bulkPage * idsPerQueuePage, (bulkPage + 1) * idsPerQueuePage)) {
     const row = document.createElement('li');
     const label = document.createElement('label');
     const checkbox = document.createElement('input');
     checkbox.type = 'checkbox';
-    checkbox.checked = checked;
+    checkbox.checked = queue.get(id);
     checkbox.addEventListener('change', () => {
       queue.set(id, checkbox.checked);
       updateBulkCount(queue);
@@ -397,7 +406,7 @@ function renderQueue() {
     remove.addEventListener('click', () => {
       queue.delete(id);
       renderQueue();
-      (list.querySelector('button') ?? byId('bulkType')).focus();
+      (list.querySelector('button') ?? byId(queue.size ? 'bulkSearch' : 'bulkType')).focus();
       refresh();
     });
     row.append(label, remove);
@@ -405,12 +414,36 @@ function renderQueue() {
   }
 }
 
-async function reviewBulk(readSource) {
+function discardBulkReview() {
+  bulkRequest++;
+  bulkPending = null;
+  byId('bulkReview').hidden = true;
+  byId('bulkReviewRows').replaceChildren();
+  byId('bulkReviewSource').textContent = '';
+  message('bulkStatus', '');
+}
+
+function showBulkReview(ids, source) {
+  const limit = 5;
+  byId('bulkReviewRows').replaceChildren(...ids.slice(0, limit).map(id => {
+    const row = document.createElement('li');
+    row.textContent = id;
+    return row;
+  }));
+  const more = byId('bulkReviewMore');
+  more.hidden = ids.length <= limit;
+  more.textContent = ids.length > limit ? 'Plus ' + (ids.length - limit) + ' more IDs.' : '';
+  const origin = byId('bulkReviewSource');
+  origin.hidden = !source;
+  origin.textContent = source;
+  byId('bulkReview').hidden = !ids.length;
+}
+
+async function reviewBulk(readSource, sourceName = '') {
   const type = selectedBulkType();
   if (!type) return;
-  const request = ++bulkRequest;
-  bulkPending = null;
-  byId('bulkAdd').hidden = true;
+  discardBulkReview();
+  const request = bulkRequest;
   try {
     const source = await readSource();
     if (request !== bulkRequest) return;
@@ -423,7 +456,7 @@ async function reviewBulk(readSource) {
     if (!result.ids.length && !result.duplicates && !result.invalidCount) throw Error('Enter at least one ID.');
     bulkPending = result.ids;
     message('bulkStatus', notices.join(' · '), !result.ids.length);
-    byId('bulkAdd').hidden = !result.ids.length;
+    showBulkReview(result.ids, sourceName);
   } catch (error) {
     if (request === bulkRequest) message('bulkStatus', error.message, true);
   }
@@ -437,31 +470,53 @@ byId('bulkFile').addEventListener('change', event => {
     if (!/\.txt$/i.test(file.name)) throw Error('Choose a .txt file with one ID per line.');
     if (file.size > 500_000) throw Error('Choose a text file smaller than 500 KB.');
     return file.text();
-  });
+  }, file.name);
 });
 byId('bulkCheckPaste').addEventListener('click', () => void reviewBulk(() => byId('bulkText').value));
 byId('bulkCheckRange').addEventListener('click', () => void reviewBulk(() =>
   bulkRange(byId('bulkFrom').value.trim(), byId('bulkTo').value.trim())));
 for (const id of ['bulkText', 'bulkFrom', 'bulkTo']) {
-  byId(id).addEventListener('input', () => {
-    bulkRequest++;
-    bulkPending = null;
-    byId('bulkAdd').hidden = true;
-    message('bulkStatus', '');
-  });
+  byId(id).addEventListener('input', discardBulkReview);
 }
 function useBulkQueue() {
   setFields({ mode: 'bulk' });
   refresh();
 }
 
+byId('bulkDiscard').addEventListener('click', () => {
+  discardBulkReview();
+  byId('bulkType').focus();
+});
+byId('openBulk').addEventListener('click', () => {
+  byId('bulkPanel').open = true;
+  byId('bulkType').focus();
+});
+byId('bulkPanel').addEventListener('toggle', () => {
+  byId('openBulk').setAttribute('aria-expanded', String(byId('bulkPanel').open));
+});
+byId('bulkSearch').addEventListener('input', () => {
+  bulkPage = 0;
+  renderQueue();
+});
+for (const id of ['bulkSearch', 'bulkFrom', 'bulkTo']) {
+  byId(id).addEventListener('keydown', event => {
+    if (event.key !== 'Enter' || event.isComposing) return;
+    event.preventDefault();
+    if (id !== 'bulkSearch') byId('bulkCheckRange').click();
+  });
+}
+for (const id of ['bulkCopies', 'bulkStart']) {
+  byId(id).addEventListener('input', refresh);
+}
+
 byId('bulkAdd').addEventListener('click', () => {
   if (!bulkPending?.length) return;
   const queue = selectedQueue();
   for (const id of bulkPending) queue.set(id, true);
-  message('bulkStatus', bulkPending.length + ' IDs added.');
-  bulkPending = null;
-  byId('bulkAdd').hidden = true;
+  const count = bulkPending.length;
+  discardBulkReview();
+  message('bulkStatus', count + (count === 1 ? ' ID added.' : ' IDs added.'));
+  byId('bulkSearch').value = '';
   renderQueue();
   useBulkQueue();
   byId('bulkPreview').focus();
@@ -469,6 +524,7 @@ byId('bulkAdd').addEventListener('click', () => {
 byId('bulkPreview').addEventListener('click', () => {
   useBulkQueue();
   location.hash = 'preview';
+  byId('preview').scrollIntoView({ block: 'start' });
   byId('preview').focus({ preventScroll: true });
 });
 byId('bulkExit').addEventListener('click', () => {
@@ -485,7 +541,7 @@ byId('bulkClear').addEventListener('click', () => {
 for (const [id, selected] of [['bulkSelectAll', true], ['bulkDeselectAll', false]]) {
   byId(id).addEventListener('click', () => {
     const queue = selectedQueue();
-    for (const key of queue.keys()) queue.set(key, selected);
+    for (const key of matchingIds(queue)) queue.set(key, selected);
     renderQueue();
     refresh();
   });
@@ -581,6 +637,7 @@ labelTemplateSelect.addEventListener('change', event => {
 });
 
 form.addEventListener('input', event => {
+  if (!event.target.name) return;
   if (event.target === form.elements.records) {
     importRequest++;
     uploadedFile = null;
@@ -588,6 +645,7 @@ form.addEventListener('input', event => {
   refresh();
 });
 form.addEventListener('change', event => {
+  if (!event.target.name) return;
   if (event.target === form.elements.field) setFields({ manualBarcode: '', manualBottom: '' });
   if (event.target === form.elements.bottom) setFields({ manualBottom: '' });
   refresh();
@@ -746,7 +804,11 @@ form.addEventListener('submit', event => {
     if (currentPdf) URL.revokeObjectURL(currentPdf);
     currentPdf = URL.createObjectURL(makePdf(layout, job));
     byId('pdfLink').href = currentPdf;
-    byId('pdfDownload').href = currentPdf;
+    const download = byId('pdfDownload');
+    download.href = currentPdf;
+    const type = settings.mode === 'bulk' ? selectedBulkType()?.name : '';
+    const slug = type?.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    download.download = slug ? slug + '-labels.pdf' : 'barcode-labels.pdf';
     byId('pdfActions').hidden = false;
     window.open(currentPdf, '_blank', 'noopener');
     message('printStatus', 'PDF ready. Open or download it below.');
