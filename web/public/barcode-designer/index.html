@@ -78,6 +78,7 @@
       <div class="actions">
         <button type="button" id="sample">Try sample records</button>
         <button type="button" id="enterOne">Enter one barcode</button>
+        <button type="button" id="openBulk" aria-controls="bulkPanel" aria-expanded="false" hidden>Print a list of IDs</button>
         <a class="text-link sample-link" id="downloadSample" href="/barcode-designer/sample-labels.csv" download="sample-labels.csv">Download print CSV</a>
       </div>
       <details><summary>Paste CSV instead</summary>
@@ -102,10 +103,23 @@
           <button type="button" id="bulkCheckRange">Review number range</button>
         </div>
         <p id="bulkStatus" class="status" role="status" hidden></p>
-        <button id="bulkAdd" type="button" hidden>Add to queue</button>
+        <section id="bulkReview" class="bulk-review" aria-labelledby="bulkReviewTitle" hidden>
+          <h3 id="bulkReviewTitle">Review IDs</h3>
+          <p id="bulkReviewSource" class="hint" hidden></p>
+          <ol id="bulkReviewRows" class="bulk-review-rows"></ol>
+          <p id="bulkReviewMore" class="hint" hidden></p>
+          <div class="actions">
+            <button id="bulkAdd" class="bulk-action" type="button">Add to queue</button>
+            <button id="bulkDiscard" type="button">Discard review</button>
+          </div>
+        </section>
         <section class="bulk-queue" id="bulkQueue" aria-labelledby="bulkQueueHeading" hidden>
           <h3 id="bulkQueueHeading">Print queue</h3>
+          <p class="hint">The queue clears when you reload or close this page.</p>
           <p id="bulkCount" class="hint" aria-live="polite"></p>
+          <label for="bulkSearch">Find an ID in the queue</label>
+          <input id="bulkSearch" type="search" autocomplete="off" spellcheck="false" placeholder="Enter part of an ID">
+          <p id="bulkSearchStatus" class="hint" role="status" hidden></p>
           <div class="actions">
             <button type="button" id="bulkSelectAll">Select all IDs</button>
             <button type="button" id="bulkDeselectAll">Clear selection</button>
@@ -122,7 +136,7 @@
             <label>Bulk start position<input id="bulkStart" type="number" value="1" min="1" required></label>
           </div>
           <div class="actions">
-            <button type="button" id="bulkPreview">Preview queued IDs</button>
+            <button type="button" class="bulk-action" id="bulkPreview">Preview selected IDs</button>
             <button type="button" id="bulkExit" hidden>Return to regular printing</button>
           </div>
         </section>

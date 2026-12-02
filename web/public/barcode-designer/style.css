@@ -263,3 +263,22 @@ label.print-fields{max-width:13rem}
 }
 .bulk-rows label { display: flex; align-items: center; gap: .55rem; overflow-wrap: anywhere; }
 .bulk-rows input { width: 1rem; height: 1rem; flex: none; }
+
+.bulk-review {
+  margin-top: .65rem;
+  padding: .85rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--soft);
+  overflow-wrap: anywhere;
+}
+.bulk-review h3 { margin: 0; font-size: 1rem; }
+.bulk-review-rows {
+  margin: .5rem 0 0;
+  padding-inline-start: 1.5rem;
+  font: .875rem/1.65 ui-monospace, monospace;
+}
+.bulk-action { background: var(--accent); color: #fff; border-color: var(--accent); }
+.bulk-action:hover { background: #28399a; }
+#bulkSearch { margin-top: .25rem; }
+#bulkQueue > label { margin-top: .7rem; }
