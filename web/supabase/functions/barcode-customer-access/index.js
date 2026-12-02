@@ -3,6 +3,9 @@ import { createClient } from "npm:@supabase/supabase-js@2.80.0";
 const respond = (status, data) => Response.json(data, { status });
 const accountFields = "customer_id,email,enabled,allow_customization";
 const customerPattern = /^[a-z][a-z0-9-]{0,29}$/;
+const validPassword = password => typeof password === "string" &&
+  password.length >= 8 && new TextEncoder().encode(password).length <= 72;
+const passwordError = "Use a password of at least 8 characters and at most 72 bytes.";
 
 Deno.serve(async (request) => {
   if (request.method !== "POST") return respond(405, { error: "Use POST." });
@@ -23,7 +26,7 @@ Deno.serve(async (request) => {
     if (input.length > 4096) return respond(400, { error: "Account details are too long." });
     const { action, id, email, password, enabled, allowCustomization } = JSON.parse(input);
     if (typeof id !== "string" || !customerPattern.test(id) ||
-        typeof enabled !== "boolean" || typeof allowCustomization !== "boolean") {
+        (action !== "reset" && (typeof enabled !== "boolean" || typeof allowCustomization !== "boolean"))) {
       return respond(400, { error: "Check the customer account settings." });
     }
 
@@ -36,6 +39,21 @@ Deno.serve(async (request) => {
     }
 
     const table = admin.from("barcode_customer_accounts");
+    if (action === "reset") {
+      if (!validPassword(password)) return respond(400, { error: passwordError });
+      const { data: account, error: accountError } = await table
+        .select(accountFields + ",user_id").eq("customer_id", id).maybeSingle();
+      if (accountError) return respond(503, { error: "Could not verify the assigned account." });
+      if (!account || account.user_id === identity.user.id) {
+        return respond(404, { error: "Choose a setup with an assigned customer account." });
+      }
+      const { error } = await admin.auth.admin.updateUserById(account.user_id, { password });
+      if (error) return respond(error.status === 422 ? 400 : 503, {
+        error: error.code === "weak_password" ? "Choose a less common password and try again." : "Could not reset the customer password.",
+      });
+      const { user_id, ...publicAccount } = account;
+      return respond(200, { account: publicAccount });
+    }
     const values = { enabled, allow_customization: allowCustomization };
     if (action === "update") {
       const { data, error } = await table.update(values).eq("customer_id", id).select(accountFields).maybeSingle();
@@ -58,10 +76,9 @@ Deno.serve(async (request) => {
 
     let userId;
     if (action === "create") {
-      if (typeof password !== "string" || password.length < 12 || new TextEncoder().encode(password).length > 72) {
-        return respond(400, { error: "Use a password of at least 12 characters and at most 72 bytes." });
-      }
+      if (!validPassword(password)) return respond(400, { error: passwordError });
       const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+      if (error?.code === "weak_password") return respond(400, { error: "Choose a less common password and try again." });
       if (error || !data.user) return respond(409, { error: "Could not create the account. If it already exists, choose Link existing account." });
       userId = data.user.id;
     } else {

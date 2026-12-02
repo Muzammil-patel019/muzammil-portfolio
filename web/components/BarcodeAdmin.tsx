@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { browserClient } from "@/lib/supabase";
 import { barcodeNames, bottomNames, builtInTemplateNames, emptyCatalog, emptySetup, stockNames, type BarcodeCatalog, type BarcodeSetup, type CustomerSetup } from "@/lib/barcode-catalog";
-import { BarcodeCustomerAccess } from "@/components/BarcodeCustomerAccess";
+import { BarcodeCustomerAccess, type Account } from "@/components/BarcodeCustomerAccess";
 import { importSetupCsv, setupCsv } from "@/lib/barcode-catalog-csv";
 
 type CatalogState = { catalog: BarcodeCatalog; revision: number };
@@ -17,10 +17,10 @@ function Choice({ label, value, choices, onChange }: {
   </select></label>;
 }
 
-function Entry({ label, value, onChange, required = true }: {
-  label: string; value: string; onChange: (value: string) => void; required?: boolean;
+function Entry({ label, value, onChange, required = true, readOnly = false }: {
+  label: string; value: string; onChange: (value: string) => void; required?: boolean; readOnly?: boolean;
 }) {
-  return <label>{label}<input value={value} onChange={(event) => onChange(event.target.value)} required={required} /></label>;
+  return <label>{label}<input value={value} onChange={(event) => onChange(event.target.value)} required={required} readOnly={readOnly} /></label>;
 }
 
 function Group({ title, guidance, add, count, children }: {
@@ -44,9 +44,13 @@ export function BarcodeAdmin() {
   const [signedOut, setSignedOut] = useState(false);
   const [busy, setBusy] = useState(true);
   const [scope, setScope] = useState(-1);
-  const [publishedIds, setPublishedIds] = useState<string[]>([]);
+  const [published, setPublished] = useState<BarcodeCatalog>(emptyCatalog);
+  const [accounts, setAccounts] = useState<Account[]>([]);
   const profile = catalog.customers[scope];
   const setup: BarcodeSetup = profile?.setup ?? catalog;
+  const assigned = accounts.find(account => account.customer_id === profile?.id) ?? null;
+  const isPublished = published.customers.some(customer => customer.id === profile?.id);
+  const dirty = catalog !== published;
 
   const endpoint = "/api/barcode-catalog";
   useEffect(() => {
@@ -58,14 +62,18 @@ export function BarcodeAdmin() {
           if (live) setSignedOut(true);
           return;
         }
-        const response = await fetch(endpoint + "?admin=1", {
-          headers: { Authorization: "Bearer " + session.access_token }, cache: "no-store",
-        });
+        const request = { headers: { Authorization: "Bearer " + session.access_token }, cache: "no-store" as const };
+        const [response, access] = await Promise.all([
+          fetch(endpoint + "?admin=1", request), fetch("/api/barcode-customer-admin", request),
+        ]);
         const data = await response.json();
         if (!response.ok) throw new Error(data.error ?? "Could not load the catalog.");
+        const membership = await access.json();
+        if (!access.ok) throw new Error(membership.error ?? "Could not load customer access.");
         if (live) {
           setCatalog(data.catalog);
-          setPublishedIds((data.catalog as BarcodeCatalog).customers.map(customer => customer.id));
+          setPublished(data.catalog);
+          setAccounts(membership.accounts);
           setRevision(data.revision);
         }
       } catch (error) {
@@ -137,9 +145,9 @@ export function BarcodeAdmin() {
       if (!response.ok) throw new Error(data.error ?? "Publishing failed.");
       const saved: CatalogState = data;
       setCatalog(saved.catalog);
-      setPublishedIds(saved.catalog.customers.map(customer => customer.id));
+      setPublished(saved.catalog);
       setRevision(saved.revision);
-      setStatus("Published. Visitors will see the new options when they reload the designer.");
+      setStatus("Catalog published. The new settings apply the next time the designer opens.");
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Publishing failed.");
     } finally {
@@ -164,10 +172,24 @@ export function BarcodeAdmin() {
     </header>
     {signedOut && <a className="inline-block underline" href="/login?next=barcode">Sign in as the site owner</a>}
     {status && <p className="notice" role="status">{status}</p>}
-    {db && profile?.id && publishedIds.includes(profile.id) &&
-      <BarcodeCustomerAccess key={profile.id} id={profile.id} db={db} />}
+
     {busy && revision === null && <p role="status">Loading catalog…</p>}
-    {revision !== null && <form onSubmit={publish} className="space-y-4">
+    {revision !== null && <>
+      <div className="panel flex flex-wrap items-center justify-between gap-2">
+        <span className="text-sm" aria-live="polite">{dirty ? "Unpublished changes" : "Catalog is published"}</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" disabled={busy || !dirty} onClick={() => {
+            if (!window.confirm("Discard all unpublished catalog edits?")) return;
+            setCatalog(published);
+            setScope(-1);
+            setStatus("Draft discarded.");
+          }}>Discard draft</button>
+          <button type="submit" form="barcode-catalog-editor" className="btn primary" disabled={busy || !dirty}>
+            {busy ? "Working…" : "Publish catalog"}
+          </button>
+        </div>
+      </div>
+      <form id="barcode-catalog-editor" onSubmit={publish} className="space-y-4">
       <fieldset disabled={busy} className="space-y-4">
         <section className="panel space-y-3">
           <h2>Customer setups</h2>
@@ -181,24 +203,31 @@ export function BarcodeAdmin() {
           }}>Add customer setup</button>
           {profile && <div className="grid gap-3 border-t pt-3 sm:grid-cols-2">
             <Entry label="Customer display name" value={profile.name} onChange={name => updateProfile({ name })} />
-            <Entry label="Customer setup ID" value={profile.id} onChange={id => updateProfile({ id })} />
+            <Entry label={assigned ? "Customer setup ID (locked)" : "Customer setup ID"}
+              value={profile.id} readOnly={Boolean(assigned)}
+              onChange={id => { if (!assigned) updateProfile({ id }); }} />
             <Choice label="Default template" value={profile.defaultTemplate}
               choices={[["", "Choose on the designer"], ...builtInTemplateNames, ...setup.templates
                 .filter(template => template.id && template.name).map(({ id, name }): [string, string] => [id, name])]}
               onChange={defaultTemplate => updateProfile({ defaultTemplate })} />
             <div className="flex flex-wrap items-end gap-3">
-              <button type="button" onClick={() => {
+              {!assigned && <button type="button" onClick={() => {
                 setCatalog(current => ({ ...current, customers: current.customers.filter((_, index) => index !== scope) }));
                 setScope(-1);
                 setStatus("Customer setup removed from the draft. Publish to apply.");
-              }}>Remove setup</button>
+              }}>Remove setup</button>}
+              {isPublished && <a className="underline" href="#customer-access">
+                {assigned ? "Manage sign-in or reset password" : "Assign customer sign-in"}
+              </a>}
             </div>
-            <p className="text-sm text-stone-600 sm:col-span-2">Publish this setup, then assign a customer account. To retire an assigned setup, disable its access.</p>
+            <p className="text-sm text-stone-600 sm:col-span-2">{assigned
+              ? "The ID stays linked to this account. You can change the display name and template, or turn off sign-in to retire this setup."
+              : "Publish the setup before assigning a customer sign-in."}</p>
           </div>}
         </section>
 
-        <section className="panel space-y-3">
-          <h2>Import catalog CSV</h2>
+        <details className="panel space-y-3">
+          <summary className="cursor-pointer font-semibold">Import catalog CSV</summary>
           <p className="text-sm text-stone-600">Import into the selected draft. Matching type and ID update existing options. Other options stay in the draft.</p>
           <label>Catalog CSV<input type="file" accept=".csv,text/csv" onChange={event => {
             const file = event.currentTarget.files?.[0];
@@ -207,7 +236,7 @@ export function BarcodeAdmin() {
           }} /></label>
           <a className="underline" download="barcode-catalog-example.csv"
             href={"data:text/csv;charset=utf-8," + encodeURIComponent(setupCsv)}>Download catalog example CSV</a>
-        </section>
+        </details>
 
         <Group title="CSV fields" count={setup.fields.length} guidance="Add a dropdown label and a CSV column key. Both barcode and bottom-field menus use these fields."
           add={() => updateSetup((current) => ({ ...current, fields: [...current.fields, { key: "", name: "" }] }))}>
@@ -258,8 +287,12 @@ export function BarcodeAdmin() {
             </div>;
           })}
         </Group>
-        <button type="submit" className="btn primary">{busy ? "Publishing…" : "Publish catalog"}</button>
+        <button type="submit" className="btn primary" disabled={!dirty}>Publish catalog</button>
       </fieldset>
-    </form>}
+      </form>
+      {db && profile && isPublished && <BarcodeCustomerAccess key={profile.id}
+        id={profile.id} name={profile.name} db={db} account={assigned} onUpdate={account =>
+          setAccounts(current => [...current.filter(item => item.customer_id !== account.customer_id), account])} />}
+    </>}
   </main>;
 }

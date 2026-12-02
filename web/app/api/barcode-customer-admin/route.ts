@@ -10,9 +10,10 @@ const common = {
   allowCustomization: z.boolean(),
 };
 const payload = z.discriminatedUnion("action", [
-  z.object({ ...common, action: z.literal("create"), email: z.email().max(254), password: z.string().min(12).max(72) }).strict(),
+  z.object({ ...common, action: z.literal("create"), email: z.email().max(254), password: z.string().min(8).max(72) }).strict(),
   z.object({ ...common, action: z.literal("link"), email: z.email().max(254) }).strict(),
   z.object({ ...common, action: z.literal("update") }).strict(),
+  z.object({ id: common.id, action: z.literal("reset"), password: z.string().min(8).max(72) }).strict(),
 ]);
 const json = (body: unknown, status = 200) =>
   NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
@@ -32,7 +33,7 @@ export async function POST(request: NextRequest) {
   try {
     await owner(request);
     const parsed = payload.safeParse(await readJSON(request, 4096));
-    if (!parsed.success) return json({ error: "Check the customer email, password and access settings." }, 400);
+    if (!parsed.success) return json({ error: "Check the account details. New passwords need at least 8 characters." }, 400);
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     const response = await fetch(url + "/functions/v1/barcode-customer-access", {
