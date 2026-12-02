@@ -25,7 +25,7 @@
   <div class="workspace">
   <form id="designer" aria-label="Barcode settings" tabindex="-1">
     <section class="card">
-      <div class="section-title"><h2>Label templates</h2></div>
+      <div class="section-title"><h2>Label templates</h2><a class="hint" href="/barcode-designer/admin">Manage catalog</a></div>
       <label>Built-in template
         <select id="labelTemplate"><option value="">Choose a template</option></select>
       </label>
@@ -96,12 +96,16 @@
     <section class="card">
       <div class="section-title"><h2>Print range</h2></div>
       <div class="grid two">
-        <label>Records to print<select name="mode"><option value="range">Serial range</option><option value="all">All imported rows</option></select></label>
+        <label>Records to print<select name="mode"><option value="range">Serial range</option><option value="all">All imported rows</option><option value="manual">Enter one record</option></select></label>
         <label>Copies per record<input name="repeat" type="number" min="1" max="5000" step="1" required></label>
       </div>
       <div id="serialRange" class="grid two print-fields">
         <label>From Sl.<input name="from" type="text" inputmode="numeric" pattern="[0-9]{1,12}" maxlength="12" required></label>
         <label>To Sl.<input name="to" type="text" inputmode="numeric" pattern="[0-9]{1,12}" maxlength="12" required></label>
+      </div>
+      <div id="manualFields" class="grid two print-fields" hidden>
+        <label><span id="manualBarcodeLabel">Barcode value</span><input name="manualBarcode" maxlength="80" disabled required></label>
+        <label id="manualBottomField" hidden><span id="manualBottomLabel">Bottom value</span><input name="manualBottom" maxlength="100" disabled required></label>
       </div>
       <label class="print-fields">Start at label<input name="startSlot" type="number" min="1" max="1000" step="1" aria-describedby="slotHint" required></label>
       <p class="hint" id="slotHint">If the first sheet is partly used, enter the next unused position. Count across each row from the top left.</p>
@@ -109,7 +113,7 @@
         <summary>CSV records</summary>
         <div class="records">
           <label>Paste CSV data<textarea name="records" rows="5" spellcheck="false" aria-describedby="csvHelp" placeholder="serial,sku,product,rate,mrp,margin&#10;101,SKU-001,Sample item,120,150,30"></textarea></label>
-          <p class="hint" id="csvHelp">Include a serial, SKU, accession, or location column. When serials are omitted, row numbers are used.</p>
+          <p class="hint" id="csvHelp">Include a serial, SKU, accession, location, or published custom column. When serials are omitted, row numbers are used.</p>
           <p class="status" id="csvStatus" role="status" hidden></p>
           <div class="actions">
             <label class="file-button">Import CSV<input id="file" type="file" accept=".csv,text/csv"></label>

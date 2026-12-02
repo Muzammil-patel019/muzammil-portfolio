@@ -14,7 +14,10 @@ const sheetDefaults = {
 const labelDefaults = {
   heading: '', subtitle: '', field: 'serial', bottom: '', alignment: 'center', barcodePrefix: '', bottomPrefix: ''
 };
-const contentDefaults = { ...labelDefaults, mode: 'range', from: '101', to: '110', repeat: 1, startSlot: 1, records: '' };
+const contentDefaults = {
+  ...labelDefaults, mode: 'range', from: '101', to: '110', repeat: 1, startSlot: 1, records: '',
+  manualBarcode: '', manualBottom: ''
+};
 const averyL7160 = {
   ...sheetDefaults, name: 'Avery L7160', description: 'A4 • 3 columns × 7 rows', limit: 21,
   width: 63.5, height: 38.1, left: 7.48, right: 6.9, top: 15.49, gapX: 2.54, gapY: 0
@@ -29,6 +32,9 @@ let previewPage = 0;
 let previewState;
 let importRequest = 0;
 let sampleSource = null;
+let publishedFields = [];
+const publishedStocks = new Map();
+const fieldNames = new Map();
 
 function setFields(fields) {
   for (const [name, value] of Object.entries(fields)) form.elements.namedItem(name).value = value;
@@ -60,7 +66,7 @@ function persistTemplates(next, selection, notice) {
 }
 
 function settingsOfForm() {
-  return Object.fromEntries(new FormData(form));
+  return { ...Object.fromEntries(new FormData(form)), fieldNames };
 }
 
 function showRelevantFields() {
@@ -70,9 +76,19 @@ function showRelevantFields() {
     form.elements[field].disabled = !custom;
     form.elements[field].required = custom;
   }
-  const allRecords = form.elements.mode.value === 'all';
-  byId('serialRange').hidden = allRecords;
-  for (const field of ['from', 'to']) form.elements[field].disabled = allRecords;
+  const range = form.elements.mode.value === 'range';
+  const manual = form.elements.mode.value === 'manual';
+  byId('serialRange').hidden = !range;
+  for (const field of ['from', 'to']) form.elements[field].disabled = !range;
+  byId('manualFields').hidden = !manual;
+  form.elements.manualBarcode.disabled = !manual;
+  const field = form.elements.field;
+  const bottom = form.elements.bottom;
+  const separateBottom = manual && bottom.value && bottom.value !== field.value;
+  byId('manualBottomField').hidden = !separateBottom;
+  form.elements.manualBottom.disabled = !separateBottom;
+  byId('manualBarcodeLabel').textContent = field.selectedOptions[0]?.textContent || 'Barcode value';
+  byId('manualBottomLabel').textContent = bottom.selectedOptions[0]?.textContent || 'Bottom value';
   form.elements.startSlot.max = form.elements.limit.value || 1000;
 }
 
@@ -93,7 +109,7 @@ function recordsFor(source) {
     cachedSource = source;
     parsedError = null;
     try {
-      cachedRecords = parseRecords(source);
+      cachedRecords = parseRecords(source, publishedFields);
       const count = cachedRecords?.size;
       message('csvStatus', count ? count + (count === 1 ? ' record loaded.' : ' records loaded.') : '');
     } catch (error) {
@@ -173,7 +189,7 @@ function updatePreview() {
   let job;
   try {
     layout = layoutOf(settings);
-    job = buildJob(settings, layout, recordsFor(settings.records));
+    job = buildJob(settings, layout, settings.mode === 'manual' ? null : recordsFor(settings.records));
     message('printStatus', '');
   } catch (error) {
     message('printStatus', error.message, true);
@@ -208,9 +224,10 @@ function applyStock(preset) {
   } else if (preset === 'avery-l7160') {
     setFields(averyL7160);
   } else {
-    const [width, height] = preset.split('x').map(Number);
+    const stock = publishedStocks.get(preset);
+    const [width, height] = stock ? [stock.width, stock.height] : preset.split('x').map(Number);
     setFields({
-      ...sheetDefaults, name: 'Roll – ' + width + ' × ' + height + ' mm', description: 'One label per page',
+      ...sheetDefaults, name: stock?.name ?? 'Roll – ' + width + ' × ' + height + ' mm', description: 'One label per page',
       format: 'custom', limit: 1, paperWidth: width, paperHeight: height, width, height,
       left: 0, right: 0, top: 0, gapX: 0, gapY: 0, font: 7
     });
@@ -240,10 +257,17 @@ function chooseLabelTemplate(id) {
 
   importRequest++;
   applyStock(template.stock);
-  setFields({ ...labelDefaults, ...template.fields });
+  setFields({ ...labelDefaults, ...template.fields, manualBarcode: '', manualBottom: '' });
   const url = new URL('/barcode-designer', location.origin);
   url.searchParams.set('template', id);
   byId('templateExampleLink').href = url.href;
+  byId('templateExampleLink').textContent = template.sample ? 'Open shareable example' : 'Open shareable template';
+  byId('loadTemplateExample').hidden = !template.sample;
+  if (!template.sample) {
+    const source = form.elements.records.value;
+    if (!source.trim() || source === sampleSource) setFields({ mode: 'manual' });
+    return;
+  }
   sample.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(template.sample);
   sample.download = id + '-sample.csv';
   const source = form.elements.records.value;
@@ -263,7 +287,11 @@ form.addEventListener('input', event => {
   if (event.target === form.elements.records) importRequest++;
   refresh();
 });
-form.addEventListener('change', refresh);
+form.addEventListener('change', event => {
+  if (event.target === form.elements.field) setFields({ manualBarcode: '', manualBottom: '' });
+  if (event.target === form.elements.bottom) setFields({ manualBottom: '' });
+  refresh();
+});
 templateSelect.addEventListener('change', () => {
   const selected = templates.find(template => template.id === templateSelect.value);
   byId('delete').disabled = !selected;
@@ -313,7 +341,7 @@ async function importRecords(readSource, example = false) {
   try {
     const source = await readSource();
     if (request !== importRequest) return;
-    const records = parseRecords(source);
+    const records = parseRecords(source, publishedFields);
     if (!records) throw Error('The CSV is empty.');
     sampleSource = example ? source : null;
     const keys = Array.from(records.keys()).sort((a, b) => a - b);
@@ -329,7 +357,7 @@ async function importRecords(readSource, example = false) {
 
 function loadSampleRecords() {
   const template = labelTemplates.get(labelTemplateSelect.value);
-  if (template) {
+  if (template?.sample) {
     importRecords(() => template.sample, true);
     return;
   }
@@ -358,7 +386,7 @@ form.addEventListener('submit', event => {
   try {
     const settings = settingsOfForm();
     const layout = layoutOf(settings);
-    const job = buildJob(settings, layout, recordsFor(settings.records));
+    const job = buildJob(settings, layout, settings.mode === 'manual' ? null : recordsFor(settings.records));
     if (currentPdf) URL.revokeObjectURL(currentPdf);
     currentPdf = URL.createObjectURL(makePdf(layout, job));
     byId('pdfLink').href = currentPdf;
@@ -379,5 +407,38 @@ try {
 }
 setFields({ ...sheetDefaults, ...contentDefaults });
 loadTemplates();
-chooseLabelTemplate(new URLSearchParams(location.search).get('template'));
+const requestedTemplate = new URLSearchParams(location.search).get('template');
+chooseLabelTemplate(requestedTemplate);
 refresh();
+
+async function loadPublishedCatalog() {
+  try {
+    const response = await fetch('/api/barcode-catalog');
+    if (!response.ok) return;
+    const { catalog } = await response.json();
+    if (!catalog.fields.length && !catalog.stocks.length && !catalog.templates.length) return;
+    publishedFields = catalog.fields;
+    for (const { key, name } of publishedFields) {
+      fieldNames.set(key, name);
+      form.elements.field.add(new Option(name, key));
+      form.elements.bottom.add(new Option(name, key));
+    }
+    for (const stock of catalog.stocks) {
+      publishedStocks.set(stock.id, stock);
+      byId('stockPreset').add(new Option(stock.name, stock.id));
+    }
+    for (const template of catalog.templates) {
+      labelTemplates.set(template.id, template);
+      labelTemplateSelect.add(new Option(template.name, template.id));
+    }
+    cachedSource = undefined;
+    if (!labelTemplateSelect.value && catalog.templates.some(({ id }) => id === requestedTemplate)) {
+      chooseLabelTemplate(requestedTemplate);
+    }
+    refresh();
+  } catch {
+    // Built-in templates are available if the published catalog cannot be fetched.
+  }
+}
+
+void loadPublishedCatalog();

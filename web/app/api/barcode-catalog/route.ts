@@ -1,0 +1,63 @@
+import { createClient } from "@supabase/supabase-js";
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { apiError, owner, readJSON } from "@/lib/server";
+import { catalogSchema, emptyCatalog } from "@/lib/barcode-catalog";
+
+const table = "barcode_catalog";
+const columns = "document,revision";
+const payload = z.object({
+  revision: z.number().int().min(0).max(2147483646),
+  catalog: catalogSchema,
+}).strict();
+
+const json = (body: unknown, status = 200) =>
+  NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
+
+async function administrator(request: NextRequest) {
+  const { db } = await owner(request);
+  const { data, error } = await db.rpc("is_resume_admin");
+  if (error) throw error;
+  if (data !== true) throw new Error("FORBIDDEN");
+  return db;
+}
+
+export async function GET(request: NextRequest) {
+  try {
+    const admin = request.nextUrl.searchParams.get("admin") === "1";
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (!admin && (!url || !key)) return json({ catalog: emptyCatalog, revision: 0 });
+    const db = admin ? await administrator(request) : createClient(url!, key!, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data, error } = await db.from(table).select(columns).eq("id", 1).single();
+    if (error) throw error;
+    return json({ catalog: catalogSchema.parse(data.document), revision: data.revision });
+  } catch (error) {
+    return apiError(error);
+  }
+}
+
+export async function PUT(request: NextRequest) {
+  try {
+    const db = await administrator(request);
+    const parsed = payload.safeParse(await readJSON(request, 60000));
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      return json({ error: issue.path.slice(1).join(" › ") + " — " + issue.message }, 400);
+    }
+    const { catalog, revision } = parsed.data;
+    const result = await db.from(table)
+      .update({ document: catalog, revision: revision + 1 })
+      .eq("id", 1).eq("revision", revision).select(columns).maybeSingle();
+    if (result.error) throw result.error;
+    if (!result.data) return json({ error: "The catalog changed in another tab. Reload before publishing again." }, 409);
+    return json({ catalog: result.data.document, revision: result.data.revision });
+  } catch (error) {
+    if (error instanceof SyntaxError || (error instanceof Error && error.message === "SIZE")) {
+      return json({ error: "Invalid or oversized catalog." }, 400);
+    }
+    return apiError(error);
+  }
+}
