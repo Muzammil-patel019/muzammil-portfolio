@@ -1,0 +1,2 @@
+type,id,name,stock,barcode_field,bottom_field,heading,barcode_prefix,bottom_prefix,alignment
+template,library-a4,Library book (A4),avery-l7160,accession,call,SVITB LIBRARY,Accn No,Call No,left
