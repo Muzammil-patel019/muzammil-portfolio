@@ -71,9 +71,12 @@ export const customerSchema = z.object({
   }
 });
 
+export const MAX_BARCODE_CUSTOMERS = 200;
+export const MAX_BARCODE_CATALOG_BYTES = 1_500_000;
+
 export const catalogSchema = z.object({
   ...setupSchema.shape,
-  customers: z.array(customerSchema).max(30).default([]),
+  customers: z.array(customerSchema).max(MAX_BARCODE_CUSTOMERS).default([]),
 }).strict().superRefine((catalog, ctx) => {
   const publicSetup = setupSchema.safeParse({ fields: catalog.fields, stocks: catalog.stocks, templates: catalog.templates });
   if (!publicSetup.success) publicSetup.error.issues.forEach(issue =>

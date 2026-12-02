@@ -1,0 +1,52 @@
+.workspace {
+  overflow-wrap: anywhere;
+}
+
+.hero {
+  display: grid;
+  gap: 1.25rem;
+  align-items: center;
+}
+
+.hero p {
+  margin-top: 0.5rem;
+}
+
+.actions {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.actions button {
+  min-height: 44px;
+}
+
+.settings summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+/*
+ * Press animation adapted from EasyUI's PressButton.
+ * Copyright (c) 2026 Suraj Maurya. See BarcodeCustomer-EasyUI-LICENSE.txt.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .press {
+    transition: transform 150ms cubic-bezier(0.2, 0.8, 0.3, 1.1);
+  }
+
+  .press:active:not(:disabled) {
+    transform: scale(0.96, 0.94);
+  }
+}
+
+@media (min-width: 40rem) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+  }
+}
