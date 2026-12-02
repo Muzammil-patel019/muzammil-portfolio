@@ -25,11 +25,23 @@
   <div class="workspace">
   <form id="designer" aria-label="Barcode settings" tabindex="-1">
     <section class="card">
+      <div class="section-title"><h2>Label templates</h2></div>
+      <label>Built-in template
+        <select id="labelTemplate"><option value="">Choose a template</option></select>
+      </label>
+      <p class="hint" id="labelTemplateNote" role="status" hidden></p>
+      <div class="actions" id="exampleActions" hidden>
+        <button type="button" id="loadTemplateExample">Load example records</button>
+        <a class="file-button" id="templateExampleLink" target="_blank" rel="noopener">Open shareable example</a>
+      </div>
+    </section>
+    <section class="card">
       <div class="section-title"><h2>Sheet setup</h2><label class="template"><span>Saved templates</span><select id="templates"><option value="">Select a template</option></select></label></div>
       <label class="stock-preset">Paper or roll preset
         <select id="stockPreset">
           <option value="">Choose a preset</option>
           <option value="a4">A4 · 48 labels</option>
+          <option value="avery-l7160">Avery L7160 · A4 · 21 labels</option>
           <option value="40x20">Roll · 40 × 20 mm</option>
           <option value="50x25">Roll · 50 × 25 mm</option>
           <option value="60x40">Roll · 60 × 40 mm</option>
@@ -68,9 +80,18 @@
       <div class="grid two">
         <label>Top name<input name="heading" maxlength="100" placeholder="e.g. Store name"></label>
         <label>Second line<input name="subtitle" maxlength="100" placeholder="Optional"></label>
-        <label>Barcode field<select name="field"><option value="serial">Serial number</option><option value="sku">SKU / product code</option><option value="rate">Rate</option><option value="mrp">MRP</option><option value="margin">Margin</option></select></label>
-        <label>Optional bottom field<select name="bottom"><option value="">None</option><option value="product">Product name</option><option value="serial">Serial number</option><option value="sku">SKU / product code</option><option value="rate">Rate</option><option value="mrp">MRP</option><option value="margin">Margin</option></select></label>
+        <label>Barcode field<select name="field"><option value="serial">Serial number</option><option value="accession">Accession number</option><option value="location">Location</option><option value="sku">SKU / product code</option><option value="rate">Rate</option><option value="mrp">MRP</option><option value="margin">Margin</option></select></label>
+        <label>Optional bottom field<select name="bottom"><option value="">None</option><option value="product">Product name</option><option value="call">Call number</option><option value="serial">Serial number</option><option value="accession">Accession number</option><option value="location">Location</option><option value="sku">SKU / product code</option><option value="rate">Rate</option><option value="mrp">MRP</option><option value="margin">Margin</option></select></label>
       </div>
+      <details id="labelFormatting">
+        <summary>Text formatting</summary>
+        <div class="grid two print-fields">
+          <label>Text before barcode value<input name="barcodePrefix" maxlength="25" placeholder="e.g. Accn No"></label>
+          <label>Text before bottom field<input name="bottomPrefix" maxlength="25" placeholder="e.g. Call No"></label>
+          <label>Alignment<select name="alignment"><option value="center">Center</option><option value="left">Left</option></select></label>
+        </div>
+        <p class="hint">Prefixes appear on the label. The scanner reads the barcode value.</p>
+      </details>
     </section>
     <section class="card">
       <div class="section-title"><h2>Print range</h2></div>
@@ -88,12 +109,12 @@
         <summary>CSV records</summary>
         <div class="records">
           <label>Paste CSV data<textarea name="records" rows="5" spellcheck="false" aria-describedby="csvHelp" placeholder="serial,sku,product,rate,mrp,margin&#10;101,SKU-001,Sample item,120,150,30"></textarea></label>
-          <p class="hint" id="csvHelp">Include a serial or SKU column. A file with only SKUs uses row numbers for serials.</p>
+          <p class="hint" id="csvHelp">Include a serial, SKU, accession, or location column. When serials are omitted, row numbers are used.</p>
           <p class="status" id="csvStatus" role="status" hidden></p>
           <div class="actions">
             <label class="file-button">Import CSV<input id="file" type="file" accept=".csv,text/csv"></label>
             <button type="button" id="sample">Load sample records</button>
-            <a class="file-button" href="/barcode-designer/sample-labels.csv" download>Download sample CSV</a>
+            <a class="file-button" id="downloadSample" href="/barcode-designer/sample-labels.csv" download="sample-labels.csv">Download sample CSV</a>
           </div>
         </div>
       </details>

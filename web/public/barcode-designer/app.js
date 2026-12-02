@@ -1,17 +1,23 @@
 import { buildJob, layoutOf, makePdf, pageLabels, parseRecords, position } from './labels.js';
+import { labelTemplates } from './templates.js';
 
 const byId = id => document.getElementById(id);
 const form = byId('designer');
 const templateSelect = byId('templates');
+const labelTemplateSelect = byId('labelTemplate');
 const shelfKey = 'barcode-designer.sheets.v1';
 const sheetDefaults = {
   name: 'A4 – 48 Labels', description: '4 columns × 12 rows', format: 'A4', limit: 48,
   paperWidth: 210, paperHeight: 297, left: 10, right: 10, top: 6,
   width: 45, height: 22, gapX: 3, gapY: 2, font: 8
 };
-const contentDefaults = {
-  heading: '', subtitle: '', field: 'serial', bottom: '', mode: 'range',
-  from: '101', to: '110', repeat: 1, startSlot: 1, records: ''
+const labelDefaults = {
+  heading: '', subtitle: '', field: 'serial', bottom: '', alignment: 'center', barcodePrefix: '', bottomPrefix: ''
+};
+const contentDefaults = { ...labelDefaults, mode: 'range', from: '101', to: '110', repeat: 1, startSlot: 1, records: '' };
+const averyL7160 = {
+  ...sheetDefaults, name: 'Avery L7160', description: 'A4 • 3 columns × 7 rows', limit: 21,
+  width: 63.5, height: 38.1, left: 7.48, right: 6.9, top: 15.49, gapX: 2.54, gapY: 0
 };
 let templates = [];
 let currentPdf = '';
@@ -22,6 +28,7 @@ let frame;
 let previewPage = 0;
 let previewState;
 let importRequest = 0;
+let sampleSource = null;
 
 function setFields(fields) {
   for (const [name, value] of Object.entries(fields)) form.elements.namedItem(name).value = value;
@@ -195,25 +202,62 @@ function refresh() {
 byId('prevPage').addEventListener('click', () => changePage(-1));
 byId('nextPage').addEventListener('click', () => changePage(1));
 
-byId('stockPreset').addEventListener('change', event => {
-  const select = event.target;
-  if (!select.value) return;
-  if (select.value === 'a4') {
+function applyStock(preset) {
+  if (preset === 'a4') {
     setFields(sheetDefaults);
+  } else if (preset === 'avery-l7160') {
+    setFields(averyL7160);
   } else {
-    const [width, height] = select.value.split('x').map(Number);
+    const [width, height] = preset.split('x').map(Number);
     setFields({
       ...sheetDefaults, name: 'Roll – ' + width + ' × ' + height + ' mm', description: 'One label per page',
       format: 'custom', limit: 1, paperWidth: width, paperHeight: height, width, height,
       left: 0, right: 0, top: 0, gapX: 0, gapY: 0, font: 7
     });
   }
-  select.value = '';
   setFields({ startSlot: 1 });
   loadTemplates();
   message('templateStatus', '');
+}
+
+byId('stockPreset').addEventListener('change', event => {
+  const select = event.target;
+  if (!select.value) return;
+  applyStock(select.value);
+  select.value = '';
   refresh();
 });
+
+function chooseLabelTemplate(id) {
+  const template = labelTemplates.get(id);
+  labelTemplateSelect.value = template ? id : '';
+  byId('exampleActions').hidden = !template;
+  message('labelTemplateNote', template?.note ?? '');
+  const sample = byId('downloadSample');
+  sample.href = '/barcode-designer/sample-labels.csv';
+  sample.download = 'sample-labels.csv';
+  if (!template) return;
+
+  importRequest++;
+  applyStock(template.stock);
+  setFields({ ...labelDefaults, ...template.fields });
+  const url = new URL('/barcode-designer', location.origin);
+  url.searchParams.set('template', id);
+  byId('templateExampleLink').href = url.href;
+  sample.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(template.sample);
+  sample.download = id + '-sample.csv';
+  const source = form.elements.records.value;
+  if (!source.trim() || source === sampleSource) importRecords(() => template.sample, true);
+}
+
+for (const [id, template] of labelTemplates) labelTemplateSelect.add(new Option(template.name, id));
+
+labelTemplateSelect.addEventListener('change', event => {
+  chooseLabelTemplate(event.target.value);
+  refresh();
+});
+
+byId('loadTemplateExample').addEventListener('click', loadSampleRecords);
 
 form.addEventListener('input', event => {
   if (event.target === form.elements.records) importRequest++;
@@ -258,17 +302,20 @@ byId('clear').addEventListener('click', () => {
   setFields({ ...sheetDefaults, ...contentDefaults, name: '', description: '', from: '', to: '' });
   loadTemplates();
   message('templateStatus', '');
+  chooseLabelTemplate('');
   byId('recordsPanel').open = false;
+  byId('labelFormatting').open = false;
   refresh();
 });
 
-async function importRecords(readSource) {
+async function importRecords(readSource, example = false) {
   const request = ++importRequest;
   try {
     const source = await readSource();
     if (request !== importRequest) return;
     const records = parseRecords(source);
     if (!records) throw Error('The CSV is empty.');
+    sampleSource = example ? source : null;
     const keys = Array.from(records.keys()).sort((a, b) => a - b);
     setFields({
       records: source, mode: 'all',
@@ -280,11 +327,20 @@ async function importRecords(readSource) {
   }
 }
 
-byId('sample').addEventListener('click', () => importRecords(async () => {
-  const response = await fetch('/barcode-designer/sample-labels.csv');
-  if (!response.ok) throw Error('Could not load the sample CSV. Try again.');
-  return response.text();
-}));
+function loadSampleRecords() {
+  const template = labelTemplates.get(labelTemplateSelect.value);
+  if (template) {
+    importRecords(() => template.sample, true);
+    return;
+  }
+  importRecords(async () => {
+    const response = await fetch('/barcode-designer/sample-labels.csv');
+    if (!response.ok) throw Error('Could not load the sample CSV. Try again.');
+    return response.text();
+  }, true);
+}
+
+byId('sample').addEventListener('click', loadSampleRecords);
 
 byId('file').addEventListener('change', event => {
   const input = event.target;
@@ -323,4 +379,5 @@ try {
 }
 setFields({ ...sheetDefaults, ...contentDefaults });
 loadTemplates();
+chooseLabelTemplate(new URLSearchParams(location.search).get('template'));
 refresh();
