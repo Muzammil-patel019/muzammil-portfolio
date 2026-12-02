@@ -4,11 +4,15 @@ const POINTS_PER_MM = 72 / 25.4;
 const PAPER = { A4: [210, 297], Letter: [215.9, 279.4], A5: [148, 210] };
 const FIELDS = {
   serial: 'Serial number', sku: 'SKU / product code', product: 'Product name',
+  accession: 'Accession number', call: 'Call number', location: 'Location',
   rate: 'Rate', mrp: 'MRP', margin: 'Margin'
 };
 const CSV_FIELDS = {
   serial: ['serial', 'serialnumber', 'serialno', 'sl', 'slno'],
   sku: ['sku', 'productcode', 'itemcode'],
+  accession: ['accession', 'accessionnumber', 'accessionno', 'accn', 'accnno'],
+  call: ['call', 'callnumber', 'callno'],
+  location: ['location', 'bin', 'binlocation'],
   product: ['product', 'productname', 'itemname'],
   rate: ['rate'],
   mrp: ['mrp'],
@@ -93,10 +97,11 @@ export function parseRecords(source) {
   const columns = Object.entries(CSV_FIELDS).map(([field, aliases]) => [
     field, keys?.findIndex(value => aliases.includes(value)) ?? -1
   ]);
-  if (!columns.slice(0, 2).some(([, index]) => index >= 0)) {
-    throw Error('The CSV must contain a serial or SKU column.');
+  const hasField = name => columns.some(([field, index]) => name === field && index >= 0);
+  const hasSerial = hasField('serial');
+  if (!hasSerial && !hasField('sku') && !hasField('accession') && !hasField('location')) {
+    throw Error('Include a serial, SKU, accession, or location column in the CSV.');
   }
-  const hasSerial = columns[0][1] >= 0;
   const records = new Map();
   for (const row of rows) {
     if (row.length !== keys.length) throw Error('Each CSV row must have the same number of fields as the header.');
@@ -143,27 +148,36 @@ function labelContent(settings, layout, record) {
   if (settings.bottom && !bottom) {
     throw Error('Serial ' + record.serial + ' has no ' + FIELDS[settings.bottom].toLowerCase() + ' value for the bottom field.');
   }
+  const padding = 1.2;
+  const codes = barcodeValues(value);
+  const modules = 11 * (codes.length - 1) + 13;
+  const moduleWidth = Math.min(0.55, (width - 2 * padding) / (modules + 20));
+  if (moduleWidth < 0.19) throw Error('The barcode for serial ' + record.serial + ' needs a wider label.');
+  const alignLeft = settings.alignment === 'left';
+  const barcodeX = alignLeft ? padding + 10 * moduleWidth : (width - modules * moduleWidth) / 2;
+
+  const withPrefix = (prefix, text) => [prefix?.trim(), text].filter(Boolean).join(' ');
   const above = [settings.heading.trim(), settings.subtitle.trim()].filter(Boolean);
-  const below = [value, bottom].filter(Boolean);
+  const below = [withPrefix(settings.barcodePrefix, value)];
+  if (bottom) below.push(withPrefix(settings.bottomPrefix, bottom));
   const lineHeight = font / POINTS_PER_MM * 1.25;
-  const barHeight = height - 2.4 - (above.length + below.length) * lineHeight;
+  const barHeight = height - 2 * padding - (above.length + below.length) * lineHeight;
   if (barHeight < 4) throw Error('Increase the label height or reduce the font size to fit the text and barcode.');
   const makeLine = (value, baseline) => {
     const line = printText(value);
     const textWidth = line.bytes.reduce((sum, byte) => sum + glyphWidths[byte], 0) * font / 1000 / POINTS_PER_MM;
-    if (textWidth > width - 2.4) throw Error('Text on serial ' + record.serial + ' is too wide. Widen the label or reduce the font size.');
-    return { ...line, x: (width - textWidth) / 2, y: baseline };
+    const x = alignLeft ? barcodeX : (width - textWidth) / 2;
+    if (x < padding || x + textWidth > width - padding) {
+      throw Error('Text on serial ' + record.serial + ' is too wide. Widen the label or reduce the font size.');
+    }
+    return { ...line, x, y: baseline };
   };
-  const lines = above.map((text, index) => makeLine(text, 1.2 + (index + 0.83) * lineHeight));
-  const barY = 1.2 + above.length * lineHeight;
+  const lines = above.map((text, index) => makeLine(text, padding + (index + 0.83) * lineHeight));
+  const barY = padding + above.length * lineHeight;
   lines.push(...below.map((text, index) => makeLine(text, barY + barHeight + (index + 0.83) * lineHeight)));
 
-  const codes = barcodeValues(value);
-  const modules = 11 * (codes.length - 1) + 13;
-  const moduleWidth = Math.min(0.55, (width - 2.4) / (modules + 20));
-  if (moduleWidth < 0.19) throw Error('The barcode for serial ' + record.serial + ' needs a wider label.');
   const bars = [];
-  let x = (width - modules * moduleWidth) / 2;
+  let x = barcodeX;
   for (const code of codes) {
     Array.from(patterns[code], (digit, index) => {
       const segmentWidth = Number(digit) * moduleWidth;
