@@ -259,6 +259,7 @@ function chooseLabelTemplate(id) {
   applyStock(template.stock);
   setFields({ ...labelDefaults, ...template.fields, manualBarcode: '', manualBottom: '' });
   const url = new URL('/barcode-designer', location.origin);
+  if (customerId) url.searchParams.set('customer', customerId);
   url.searchParams.set('template', id);
   byId('templateExampleLink').href = url.href;
   byId('templateExampleLink').textContent = template.sample ? 'Open shareable example' : 'Open shareable template';
@@ -407,16 +408,24 @@ try {
 }
 setFields({ ...sheetDefaults, ...contentDefaults });
 loadTemplates();
-const requestedTemplate = new URLSearchParams(location.search).get('template');
-chooseLabelTemplate(requestedTemplate);
+const query = new URLSearchParams(location.search);
+const requestedTemplate = query.get('template');
+const customerId = query.get('customer');
+if (!customerId) chooseLabelTemplate(requestedTemplate);
 refresh();
 
 async function loadPublishedCatalog() {
   try {
-    const response = await fetch('/api/barcode-catalog');
-    if (!response.ok) return;
-    const { catalog } = await response.json();
-    if (!catalog.fields.length && !catalog.stocks.length && !catalog.templates.length) return;
+    const url = new URL('/api/barcode-catalog', location.origin);
+    if (customerId) url.searchParams.set('customer', customerId);
+    const response = await fetch(url);
+    if (!response.ok) {
+      if (customerId) message('customerStatus', 'Customer setup unavailable. Check your link with the site owner.', true);
+      return;
+    }
+    const { catalog, customer } = await response.json();
+    if (customer) message('customerStatus', 'Customer setup · ' + customer.name);
+    if (!customer && !catalog.fields.length && !catalog.stocks.length && !catalog.templates.length) return;
     publishedFields = catalog.fields;
     for (const { key, name } of publishedFields) {
       fieldNames.set(key, name);
@@ -432,12 +441,11 @@ async function loadPublishedCatalog() {
       labelTemplateSelect.add(new Option(template.name, template.id));
     }
     cachedSource = undefined;
-    if (!labelTemplateSelect.value && catalog.templates.some(({ id }) => id === requestedTemplate)) {
-      chooseLabelTemplate(requestedTemplate);
-    }
+    const preset = requestedTemplate || customer?.defaultTemplate;
+    if (!labelTemplateSelect.value && labelTemplates.has(preset)) chooseLabelTemplate(preset);
     refresh();
   } catch {
-    // Built-in templates are available if the published catalog cannot be fetched.
+    if (customerId) message('customerStatus', 'Could not load this customer setup. Try reloading the page.', true);
   }
 }
 

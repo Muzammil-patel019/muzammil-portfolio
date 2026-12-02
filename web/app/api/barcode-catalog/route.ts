@@ -2,7 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { apiError, owner, readJSON } from "@/lib/server";
-import { catalogSchema, emptyCatalog } from "@/lib/barcode-catalog";
+import { catalogSchema, emptySetup, setupSchema } from "@/lib/barcode-catalog";
 
 const table = "barcode_catalog";
 const columns = "document,revision";
@@ -27,13 +27,22 @@ export async function GET(request: NextRequest) {
     const admin = request.nextUrl.searchParams.get("admin") === "1";
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    if (!admin && (!url || !key)) return json({ catalog: emptyCatalog, revision: 0 });
+    const customer = request.nextUrl.searchParams.get("customer");
+    if (!admin && (!url || !key)) return customer
+      ? json({ error: "Customer setup unavailable." }, 404)
+      : json({ catalog: emptySetup, revision: 0 });
     const db = admin ? await administrator(request) : createClient(url!, key!, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    const { data, error } = await db.from(table).select(columns).eq("id", 1).single();
+    if (admin) {
+      const { data, error } = await db.from(table).select(columns).eq("id", 1).single();
+      if (error) throw error;
+      return json({ catalog: catalogSchema.parse(data.document), revision: data.revision });
+    }
+    const { data, error } = await db.rpc("read_barcode_setup", { customer_id: customer });
     if (error) throw error;
-    return json({ catalog: catalogSchema.parse(data.document), revision: data.revision });
+    if (!data) return json({ error: "Customer setup unavailable." }, 404);
+    return json({ ...data, catalog: setupSchema.parse(data.catalog) });
   } catch (error) {
     return apiError(error);
   }
@@ -48,6 +57,9 @@ export async function PUT(request: NextRequest) {
       return json({ error: issue.path.slice(1).join(" › ") + " — " + issue.message }, 400);
     }
     const { catalog, revision } = parsed.data;
+    if (new TextEncoder().encode(JSON.stringify(catalog)).length > 48000) {
+      return json({ error: "The combined catalog is too large. Remove unused options and try again." }, 400);
+    }
     const result = await db.from(table)
       .update({ document: catalog, revision: revision + 1 })
       .eq("id", 1).eq("revision", revision).select(columns).maybeSingle();
