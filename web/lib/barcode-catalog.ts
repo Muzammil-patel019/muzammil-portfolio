@@ -76,7 +76,8 @@ export const catalogSchema = z.object({
   customers: z.array(customerSchema).max(30).default([]),
 }).strict().superRefine((catalog, ctx) => {
   const publicSetup = setupSchema.safeParse({ fields: catalog.fields, stocks: catalog.stocks, templates: catalog.templates });
-  if (!publicSetup.success) publicSetup.error.issues.forEach(issue => ctx.addIssue(issue));
+  if (!publicSetup.success) publicSetup.error.issues.forEach(issue =>
+    ctx.addIssue({ code: "custom", message: issue.message, path: issue.path }));
   const ids = new Set<string>();
   catalog.customers.forEach((profile, index) => {
     if (ids.has(profile.id)) ctx.addIssue({ code: "custom", message: "Customer link ID is already in use.", path: ["customers", index, "id"] });
