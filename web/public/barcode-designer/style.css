@@ -282,3 +282,16 @@ label.print-fields{max-width:13rem}
 .bulk-action:hover { background: #28399a; }
 #bulkSearch { margin-top: .25rem; }
 #bulkQueue > label { margin-top: .7rem; }
+#bulkFile::file-selector-button {
+  margin-inline-end: .65rem;
+  padding: .35rem .5rem;
+  border: 0;
+  border-radius: 5px;
+  background: var(--soft);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+@media (max-width: 520px) {
+  .bulk-source { grid-template-columns: minmax(0, 1fr); }
+}
