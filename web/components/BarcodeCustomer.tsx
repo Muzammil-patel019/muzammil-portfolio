@@ -215,7 +215,7 @@ export function BarcodeCustomer() {
       </section>}
       <details className="panel"><summary>Change password</summary>
         <form onSubmit={changePassword} className="mt-3 space-y-3">
-          <label>New password<input type="password" minLength={12} maxLength={72} autoComplete="new-password"
+          <label>New password<input type="password" minLength={8} maxLength={72} autoComplete="new-password"
             required value={nextPassword} onChange={e => setNextPassword(e.target.value)} /></label>
           <button type="submit" disabled={busy}>Update password</button>
         </form>
