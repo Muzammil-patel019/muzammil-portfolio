@@ -14,7 +14,11 @@ export function importSetupCsv(source: string, current: BarcodeSetup, managed: B
   const headers = header?.map(value => value.toLowerCase().replace(/[\s-]+/g, "_")) ?? [];
   const allowed = new Set(setupCsv.split("\n")[0].split(","));
   if (!["type", "id", "name"].every(key => headers.includes(key))) {
-    throw new Error("Include type, id, and name columns. Use the catalog sample CSV as a guide.");
+    const recordHeaders = headers.map(key => key.replace(/_/g, ""));
+    if (["accession", "accessionnumber", "accnno", "serial", "sku", "callno"].some(key => recordHeaders.includes(key))) {
+      throw new Error("This file contains print records. Open the designer and choose Upload print CSV. Use the catalog example here to set up templates.");
+    }
+    throw new Error("A catalog setup CSV needs type, id, and name columns. Download the catalog example to get started.");
   }
   if (new Set(headers).size !== headers.length || headers.some(key => !allowed.has(key))) {
     throw new Error("The header has duplicate or unsupported columns.");

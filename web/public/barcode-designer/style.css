@@ -60,3 +60,15 @@ label.print-fields{max-width:13rem}
   .three{grid-template-columns:repeat(2,minmax(0,1fr))}
   .template select{max-width:155px}
 }
+
+.input-card .file-button.primary {
+  color: white;
+  background: var(--green);
+  font-size: 1rem;
+}
+.input-card .file-button.primary:hover { background: #104c36; }
+.input-card .actions > * { min-height: 44px; }
+.advanced-card { margin-top: 0; border: 1px solid var(--line); }
+.advanced-card > summary { font-size: 1rem; }
+.advanced-content { margin-top: 1rem; }
+.stock-preset { margin-top: .75rem; }

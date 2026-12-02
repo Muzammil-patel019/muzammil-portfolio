@@ -20,25 +20,17 @@
     <h1>Barcode Designer</h1>
     <p id="customerStatus" class="status" role="status" hidden></p>
     <a class="hint" href="/barcode-designer/customer">Customer workspace</a>
-    <p>Set up your sticker sheet, choose what goes on each label, and generate a PDF to print.</p>
+    <p>Choose a template, add your records, and download a print-ready PDF.</p>
     <a class="mobile-jump" href="#preview">Preview &amp; print</a>
   </div>
 
   <div class="workspace">
   <form id="designer" aria-label="Barcode settings" tabindex="-1">
     <section class="card">
-      <div class="section-title"><h2>Label templates</h2><a class="hint" href="/barcode-designer/admin">Manage catalog</a></div>
-      <label>Built-in template
+      <div class="section-title"><h2>Choose a template</h2><a class="hint" href="/barcode-designer/admin">Manage catalog</a></div>
+      <label>Label template
         <select id="labelTemplate"><option value="">Choose a template</option></select>
       </label>
-      <p class="hint" id="labelTemplateNote" role="status" hidden></p>
-      <div class="actions" id="exampleActions" hidden>
-        <button type="button" id="loadTemplateExample">Load example records</button>
-        <a class="file-button" id="templateExampleLink" target="_blank" rel="noopener">Open shareable example</a>
-      </div>
-    </section>
-    <section class="card">
-      <div class="section-title"><h2>Sheet setup</h2><label class="template"><span>Saved templates</span><select id="templates"><option value="">Select a template</option></select></label></div>
       <label class="stock-preset">Paper or roll preset
         <select id="stockPreset">
           <option value="">Choose a preset</option>
@@ -49,6 +41,47 @@
           <option value="60x40">Roll · 60 × 40 mm</option>
         </select>
       </label>
+      <p class="hint" id="labelTemplateNote" role="status" hidden></p>
+      <div class="actions" id="exampleActions" hidden>
+        <button type="button" id="loadTemplateExample">Load example records</button>
+        <a class="file-button" id="templateExampleLink" target="_blank" rel="noopener">Open shareable example</a>
+      </div>
+    </section>
+    <section class="card input-card" id="recordsPanel">
+      <div class="section-title"><h2>Add records</h2></div>
+      <label class="file-button primary">Upload print CSV<input id="file" type="file" accept=".csv,text/csv" aria-describedby="csvHelp"></label>
+      <p class="hint" id="csvHelp">Choose a CSV with a record for each label.</p>
+      <p class="status" id="csvStatus" role="status" hidden></p>
+      <div class="actions">
+        <button type="button" id="sample">Try sample records</button>
+        <a class="file-button" id="downloadSample" href="/barcode-designer/sample-labels.csv" download="sample-labels.csv">Download print CSV</a>
+      </div>
+      <details><summary>Paste CSV instead</summary>
+        <label>CSV records<textarea name="records" rows="5" spellcheck="false" aria-describedby="csvHelp" placeholder="serial,sku,product&#10;101,SKU-001,Sample item"></textarea></label>
+      </details>
+      <details id="printOptions"><summary>Manual entry and print options</summary>
+      <div class="grid two">
+        <label>Records to print<select name="mode"><option value="range">Serial range</option><option value="all">All imported rows</option><option value="manual">Enter one record</option></select></label>
+        <label>Copies per record<input name="repeat" type="number" min="1" max="5000" step="1" required></label>
+      </div>
+      <div id="serialRange" class="grid two print-fields">
+        <label>From Sl.<input name="from" type="text" inputmode="numeric" pattern="[0-9]{1,12}" maxlength="12" required></label>
+        <label>To Sl.<input name="to" type="text" inputmode="numeric" pattern="[0-9]{1,12}" maxlength="12" required></label>
+      </div>
+      <div id="manualFields" class="grid two print-fields" hidden>
+        <label><span id="manualBarcodeLabel">Barcode value</span><input name="manualBarcode" maxlength="80" disabled required></label>
+        <label id="manualBottomField" hidden><span id="manualBottomLabel">Bottom value</span><input name="manualBottom" maxlength="100" disabled required></label>
+      </div>
+      <label class="print-fields">Start at label<input name="startSlot" type="number" min="1" max="1000" step="1" aria-describedby="slotHint" required></label>
+      <p class="hint" id="slotHint">If the first sheet is partly used, enter the next unused position. Count across each row from the top left.</p>
+      </details>
+      <a class="mobile-jump" href="#preview">Go to print preview</a>
+    </section>
+    <details class="card advanced-card" id="layoutSettings">
+      <summary>Advanced label and sheet settings</summary>
+      <div class="advanced-content">
+    <section>
+      <div class="section-title"><h2>Sheet setup</h2><label class="template"><span>Saved templates</span><select id="templates"><option value="">Select a template</option></select></label></div>
       <div class="grid two">
         <label>Sheet name<input name="name" required maxlength="60"></label>
         <label>Description<input name="description" maxlength="120"></label>
@@ -77,7 +110,7 @@
       </div>
       <p class="status" id="templateStatus" role="status" hidden></p>
     </section>
-    <section class="card">
+    <section class="advanced-content">
       <div class="section-title"><h2>Label content</h2></div>
       <div class="grid two">
         <label>Top name<input name="heading" maxlength="100" placeholder="e.g. Store name"></label>
@@ -95,38 +128,8 @@
         <p class="hint">Prefixes appear on the label. The scanner reads the barcode value.</p>
       </details>
     </section>
-    <section class="card">
-      <div class="section-title"><h2>Print range</h2></div>
-      <div class="grid two">
-        <label>Records to print<select name="mode"><option value="range">Serial range</option><option value="all">All imported rows</option><option value="manual">Enter one record</option></select></label>
-        <label>Copies per record<input name="repeat" type="number" min="1" max="5000" step="1" required></label>
       </div>
-      <div id="serialRange" class="grid two print-fields">
-        <label>From Sl.<input name="from" type="text" inputmode="numeric" pattern="[0-9]{1,12}" maxlength="12" required></label>
-        <label>To Sl.<input name="to" type="text" inputmode="numeric" pattern="[0-9]{1,12}" maxlength="12" required></label>
-      </div>
-      <div id="manualFields" class="grid two print-fields" hidden>
-        <label><span id="manualBarcodeLabel">Barcode value</span><input name="manualBarcode" maxlength="80" disabled required></label>
-        <label id="manualBottomField" hidden><span id="manualBottomLabel">Bottom value</span><input name="manualBottom" maxlength="100" disabled required></label>
-      </div>
-      <label class="print-fields">Start at label<input name="startSlot" type="number" min="1" max="1000" step="1" aria-describedby="slotHint" required></label>
-      <p class="hint" id="slotHint">If the first sheet is partly used, enter the next unused position. Count across each row from the top left.</p>
-      <details id="recordsPanel">
-        <summary>Print from CSV</summary>
-        <div class="records">
-          <div class="actions">
-            <label class="file-button">Import print CSV<input id="file" type="file" accept=".csv,text/csv"></label>
-            <button type="button" id="sample">Try sample records</button>
-            <a class="file-button" id="downloadSample" href="/barcode-designer/sample-labels.csv" download="sample-labels.csv">Download print example</a>
-          </div>
-          <p class="hint" id="csvHelp">Upload one record per row. The preview updates when your file loads.</p>
-          <p class="status" id="csvStatus" role="status" hidden></p>
-          <details><summary>Paste CSV instead</summary>
-            <label>CSV records<textarea name="records" rows="5" spellcheck="false" aria-describedby="csvHelp" placeholder="serial,sku,product&#10;101,SKU-001,Sample item"></textarea></label>
-          </details>
-        </div>
-      </details>
-    </section>
+    </details>
   </form>
 
   <aside class="card preview" id="preview" aria-labelledby="previewHeading" tabindex="-1">
@@ -150,7 +153,7 @@
     </div>
     <div class="label-detail" id="labelDetail" hidden><h3>First label</h3><svg id="labelPreview" role="img" aria-label="Enlarged preview of the first barcode label"></svg></div>
     <p class="status" id="printStatus" role="status" hidden></p>
-    <button class="primary" form="designer" type="submit">Generate Barcode</button>
+    <button class="primary" form="designer" type="submit">Generate PDF</button>
     <div class="pdf-actions" id="pdfActions" hidden>
       <a id="pdfLink" target="_blank" rel="noopener">Open PDF</a>
       <a id="pdfDownload" download="barcode-labels.pdf">Download PDF</a>
