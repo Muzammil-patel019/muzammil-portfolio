@@ -268,7 +268,7 @@ function chooseLabelTemplate(id) {
     if (!source.trim() || source === sampleSource) setFields({ mode: 'manual' });
     return;
   }
-  sample.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(template.sample);
+  sample.href = template.sampleFile ?? 'data:text/csv;charset=utf-8,' + encodeURIComponent(template.sample);
   sample.download = id + '-sample.csv';
   const source = form.elements.records.value;
   if (!source.trim() || source === sampleSource) importRecords(() => template.sample, true);
