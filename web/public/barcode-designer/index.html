@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#152a24">
+<title>Barcode Designer</title>
+<link rel="stylesheet" href="/barcode-designer/style.css">
+<script type="module" src="/barcode-designer/app.js"></script>
+</head>
+<body>
+<header class="masthead">
+  <div class="wrap head-inner">
+    <div class="brand"><span class="brand-icon" aria-hidden="true">▥</span> Barcode Designer</div>
+    <span class="head-caption">LABEL PRINTING TOOL</span>
+  </div>
+</header>
+<main class="wrap">
+  <div class="intro">
+    <h1>Barcode Designer</h1>
+    <p>Set up your sticker sheet, choose what goes on each label, and generate a PDF to print.</p>
+  </div>
+
+  <div class="workspace">
+  <form id="designer">
+    <section class="card">
+      <div class="section-title"><h2>Sheet setup</h2><label class="template"><span>Saved templates</span><select id="templates"><option value="">Select a template</option></select></label></div>
+      <div class="grid two">
+        <label>Sheet name<input name="name" required maxlength="60"></label>
+        <label>Description<input name="description" maxlength="120"></label>
+        <label>Sheet format<select name="format"><option value="A4">A4</option><option value="Letter">US Letter</option><option value="A5">A5</option><option value="custom">Custom size</option></select></label>
+        <label>Labels per sheet<input name="limit" type="number" required min="1" max="1000" step="1"></label>
+      </div>
+      <div id="custom" class="grid two" hidden>
+        <label>Sheet width (mm)<input name="paperWidth" type="number" min="20" max="1000" step="any"></label>
+        <label>Sheet height (mm)<input name="paperHeight" type="number" min="20" max="1000" step="any"></label>
+      </div>
+      <div class="divider"></div>
+      <div class="grid three">
+        <label>Left margin (mm)<input name="left" type="number" min="0" step="any" required></label>
+        <label>Right margin (mm)<input name="right" type="number" min="0" step="any" required></label>
+        <label>Top margin (mm)<input name="top" type="number" min="0" step="any" required></label>
+        <label>Label width (mm)<input name="width" type="number" min="10" step="any" required></label>
+        <label>Label height (mm)<input name="height" type="number" min="8" step="any" required></label>
+        <label>Horizontal gap (mm)<input name="gapX" type="number" min="0" step="any" required></label>
+        <label>Vertical gap (mm)<input name="gapY" type="number" min="0" step="any" required></label>
+        <label>Font size (pt)<input name="font" type="number" min="4" max="36" step="any" required></label>
+      </div>
+      <div class="actions">
+        <button type="button" id="save">Save Sheet Info</button>
+        <button type="button" id="delete" class="danger" disabled>Delete</button>
+        <button type="button" id="clear">Clear</button>
+      </div>
+      <p class="status" id="templateStatus" role="status" hidden></p>
+    </section>
+    <section class="card">
+      <div class="section-title"><h2>Label content</h2></div>
+      <div class="grid two">
+        <label>Top name<input name="heading" maxlength="100" placeholder="e.g. Store name"></label>
+        <label>Second line<input name="subtitle" maxlength="100" placeholder="Optional"></label>
+        <label>Barcode field<select name="field"><option value="serial">Serial number</option><option value="rate">Rate</option><option value="mrp">MRP</option><option value="margin">Margin</option></select></label>
+        <label>Optional bottom field<select name="bottom"><option value="">None</option><option value="serial">Serial number</option><option value="rate">Rate</option><option value="mrp">MRP</option><option value="margin">Margin</option></select></label>
+      </div>
+    </section>
+    <section class="card">
+      <div class="section-title"><h2>Print range</h2></div>
+      <div class="grid three">
+        <label>From Sl.<input name="from" type="text" inputmode="numeric" pattern="[0-9]{1,12}" maxlength="12" required></label>
+        <label>To Sl.<input name="to" type="text" inputmode="numeric" pattern="[0-9]{1,12}" maxlength="12" required></label>
+        <label>Repetition<input name="repeat" type="number" min="1" max="5000" step="1" required></label>
+      </div>
+      <p class="hint" id="recordsHint">Copies per serial number. For serial-only labels, you can leave the records empty.</p>
+      <details id="recordsPanel">
+        <summary>Record data</summary>
+        <div class="records">
+          <label>Paste CSV data<textarea name="records" rows="5" spellcheck="false" placeholder="serial,rate,mrp,margin&#10;101,120,150,30"></textarea></label>
+          <div class="actions">
+            <label class="file-button">Import CSV<input id="file" type="file" accept=".csv,text/csv"></label>
+            <button type="button" id="sample">Load sample records</button>
+          </div>
+        </div>
+      </details>
+    </section>
+  </form>
+
+  <aside class="card preview">
+    <div class="section-title"><h2>Sheet preview</h2><span id="paperTag" class="tag"></span></div>
+    <div class="preview-stage">
+      <svg id="sheet" role="img" aria-label="Preview of the first label sheet"></svg>
+      <p id="previewEmpty" hidden>Adjust the sheet settings to see a preview.</p>
+    </div>
+    <div class="preview-meta"><strong id="printCount"></strong><span id="sheetCapacity"></span></div>
+    <div class="label-detail" id="labelDetail" hidden><h3>First label</h3><svg id="labelPreview" role="img" aria-label="Enlarged preview of the first barcode label"></svg></div>
+    <p class="status" id="printStatus" role="status" hidden></p>
+    <button class="primary" form="designer" type="submit">Generate Barcode <span aria-hidden="true">↗</span></button>
+    <a id="pdfLink" hidden target="_blank" rel="noopener">Open generated PDF</a>
+    <p class="hint print-hint">Print the PDF at Actual Size (100%).</p>
+  </aside>
+  </div>
+</main>
+</body>
+</html>

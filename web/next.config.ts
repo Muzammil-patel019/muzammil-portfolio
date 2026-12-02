@@ -5,6 +5,7 @@ const config: NextConfig = {
     const host = [{ type: "host" as const, value: "lab.muzammilpatel.com" }];
     return {
       beforeFiles: [
+        { source: "/barcode-designer", destination: "/barcode-designer/index.html" },
         { source: "/", has: host, destination: "/lab" },
         { source: "/api/health", has: host, destination: "/api/lab/health" },
         {
