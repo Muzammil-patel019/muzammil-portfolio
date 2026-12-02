@@ -246,3 +246,20 @@ label.print-fields{max-width:13rem}
   }
   #designer, #templatePanel, #recordsPanel, #preview { scroll-margin-top: 4.5rem; }
 }
+
+.bulk-tools { margin: .75rem 0; }
+#bulkPaste, #bulkRangeArea { margin: .75rem 0; }
+#bulkCheckPaste, #bulkAdd { margin-top: .5rem; }
+.bulk-queue { margin-top: .95rem; border-top: 1px solid var(--line); padding-top: .85rem; }
+.bulk-queue h3 { margin: 0; font-size: 1rem; }
+.bulk-rows { max-height: 21rem; overflow: auto; padding: 0; list-style: none; }
+.bulk-rows li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .5rem;
+  padding: .3rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.bulk-rows label { display: flex; align-items: center; gap: .55rem; overflow-wrap: anywhere; }
+.bulk-rows input { width: 1rem; height: 1rem; flex: none; }

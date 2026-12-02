@@ -18,7 +18,17 @@ export const barcodeNames = {
 export const bottomNames = { ...barcodeNames, product: "Product name", call: "Call number" };
 const rollSize = z.number().finite().min(20).max(1000);
 
+const bulkTypeSchema = z.object({
+  name: label, template: z.string().max(30), stock: z.string().max(30), prefix: ascii(25),
+  format: z.enum(["digits", "alphanumeric", "text"]), length: z.number().int().min(1).max(80).nullable(),
+  upload: z.boolean(), paste: z.boolean(), range: z.boolean(), enabled: z.boolean(),
+}).strict();
+export const bulkSchema = z.object({ enabled: z.boolean(), types: z.array(bulkTypeSchema).max(20) }).strict();
+export type BulkOptions = z.infer<typeof bulkSchema>;
+export type BulkType = z.infer<typeof bulkTypeSchema>;
+
 export const setupSchema = z.object({
+  bulk: bulkSchema.optional(),
   fields: z.array(z.object({ key, name: label }).strict()).max(40),
   stocks: z.array(z.object({ id, name: label, width: rollSize, height: rollSize }).strict()).max(40),
   templates: z.array(z.object({
@@ -60,6 +70,16 @@ export const setupSchema = z.object({
     }
     templates.add(id);
   });
+  const bulkNames = new Set<string>();
+  data.bulk?.types.forEach((type, index) => {
+    const path = ["bulk", "types", index];
+    const name = type.name.toLowerCase();
+    if (bulkNames.has(name)) issue("Use a different name for each bulk ID type.", [...path, "name"]);
+    bulkNames.add(name);
+    if (type.template && !templates.has(type.template)) issue("Choose an available template.", [...path, "template"]);
+    if (type.stock && !stocks.has(type.stock)) issue("Choose an available paper or roll preset.", [...path, "stock"]);
+    if (type.enabled && !type.upload && !type.paste && !type.range) issue("Enable at least one input method.", [...path, "upload"]);
+  });
 });
 
 export const customerSchema = z.object({
@@ -78,7 +98,7 @@ export const catalogSchema = z.object({
   ...setupSchema.shape,
   customers: z.array(customerSchema).max(MAX_BARCODE_CUSTOMERS).default([]),
 }).strict().superRefine((catalog, ctx) => {
-  const publicSetup = setupSchema.safeParse({ fields: catalog.fields, stocks: catalog.stocks, templates: catalog.templates });
+  const publicSetup = setupSchema.safeParse({ fields: catalog.fields, stocks: catalog.stocks, templates: catalog.templates, bulk: catalog.bulk });
   if (!publicSetup.success) publicSetup.error.issues.forEach(issue =>
     ctx.addIssue({ code: "custom", message: issue.message, path: issue.path }));
   const ids = new Set<string>();
