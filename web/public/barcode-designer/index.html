@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#152a24">
+<meta name="theme-color" content="#122f26">
 <title>Barcode Designer</title>
 <link rel="stylesheet" href="/barcode-designer/style.css">
 <script type="module" src="/barcode-designer/app.js"></script>
@@ -12,45 +12,60 @@
 <header class="masthead">
   <div class="wrap head-inner">
     <div class="brand"><span class="brand-icon" aria-hidden="true">▥</span> Barcode Designer</div>
-    <span class="head-caption">LABEL PRINTING TOOL</span>
+    <nav class="head-links" aria-label="Workspace links">
+      <a href="/barcode-designer/customer">Customer sign-in</a>
+      <a href="/barcode-designer/admin">Manage catalog</a>
+    </nav>
   </div>
 </header>
 <main class="wrap">
   <div class="intro">
-    <h1>Barcode Designer</h1>
+    <h1>Design and print barcode labels</h1>
+    <p>Choose a template, add your records, and get a print-ready PDF.</p>
     <p id="customerStatus" class="status" role="status" hidden></p>
-    <a class="hint" href="/barcode-designer/customer">Customer workspace</a>
-    <p>Choose a template, add your records, and download a print-ready PDF.</p>
-    <a class="mobile-jump" href="#preview">Preview &amp; print</a>
   </div>
+  <nav class="workflow" aria-label="Printing steps">
+    <a href="#templatePanel"><span aria-hidden="true">1</span> Template</a>
+    <a href="#recordsPanel"><span aria-hidden="true">2</span> Records</a>
+    <a href="#preview"><span aria-hidden="true">3</span> Preview &amp; print</a>
+  </nav>
 
   <div class="workspace">
   <form id="designer" aria-label="Barcode settings" tabindex="-1">
-    <section class="card">
-      <div class="section-title"><h2>Choose a template</h2><a class="hint" href="/barcode-designer/admin">Manage catalog</a></div>
-      <label>Label template
-        <select id="labelTemplate"><option value="">Choose a template</option></select>
-      </label>
-      <label class="stock-preset">Paper or roll preset
-        <select id="stockPreset">
-          <option value="">Choose a preset</option>
-          <option value="a4">A4 · 48 labels</option>
-          <option value="avery-l7160">Avery L7160 · A4 · 21 labels</option>
-          <option value="40x20">Roll · 40 × 20 mm</option>
-          <option value="50x25">Roll · 50 × 25 mm</option>
-          <option value="60x40">Roll · 60 × 40 mm</option>
-        </select>
-      </label>
-      <p class="hint" id="labelTemplateNote" role="status" hidden></p>
+    <section class="card" id="templatePanel" aria-labelledby="templateHeading" tabindex="-1">
+      <div class="section-title"><h2 id="templateHeading">Choose a template</h2></div>
+      <div id="templateChoices" class="template-choices" role="group" aria-label="Common label templates"></div>
+      <p class="template-note" id="labelTemplateNote" role="status" hidden></p>
       <div class="actions" id="exampleActions" hidden>
-        <button type="button" id="loadTemplateExample">Load example records</button>
-        <a class="file-button" id="templateExampleLink" target="_blank" rel="noopener">Open shareable example</a>
+        <a class="text-link" id="templateExampleLink" target="_blank" rel="noopener">Open shareable example</a>
       </div>
+      <details>
+        <summary>Paper and template options</summary>
+        <div class="grid two print-fields">
+          <label>Label template
+            <select id="labelTemplate"><option value="">Custom layout</option></select>
+          </label>
+          <label>Paper or roll preset
+            <select id="stockPreset">
+              <option value="">Choose a preset</option>
+              <option value="a4">A4 · 48 labels</option>
+              <option value="avery-l7160">Avery L7160 · A4 · 21 labels</option>
+              <option value="40x20">Roll · 40 × 20 mm</option>
+              <option value="50x25">Roll · 50 × 25 mm</option>
+              <option value="60x40">Roll · 60 × 40 mm</option>
+            </select>
+          </label>
+        </div>
+      </details>
     </section>
-    <section class="card input-card" id="recordsPanel">
-      <div class="section-title"><h2>Add records</h2></div>
-      <label class="file-button primary">Upload print CSV<input id="file" type="file" accept=".csv,text/csv" aria-describedby="csvHelp"></label>
-      <p class="hint" id="csvHelp">Choose a CSV with a record for each label.</p>
+    <section class="card input-card" id="recordsPanel" aria-labelledby="recordsHeading" tabindex="-1">
+      <div class="section-title"><h2 id="recordsHeading">Add records</h2></div>
+      <label class="dropzone" id="csvDropzone">
+        <span class="file-mark" aria-hidden="true">CSV</span>
+        <span class="drop-copy"><strong>Upload print CSV</strong><span>Choose a file<span class="drag-copy"> or drop it here</span></span></span>
+        <input id="file" type="file" accept=".csv,text/csv" aria-label="Upload print CSV" aria-describedby="csvHelp">
+      </label>
+      <p class="hint" id="csvHelp">Use one row per label.</p>
       <p class="status" id="csvStatus" role="status" hidden></p>
       <div class="actions">
         <button type="button" id="sample">Try sample records</button>
@@ -135,11 +150,6 @@
   <aside class="card preview" id="preview" aria-labelledby="previewHeading" tabindex="-1">
     <div class="section-title"><h2 id="previewHeading">Print preview</h2><span id="paperTag" class="tag"></span></div>
     <div class="preview-meta"><strong id="printCount"></strong><span id="sheetCapacity"></span></div>
-    <nav class="preview-pages" id="previewPages" aria-label="Preview pages" hidden>
-      <button type="button" id="prevPage">Previous</button>
-      <span id="pageNumber" aria-live="polite"></span>
-      <button type="button" id="nextPage">Next</button>
-    </nav>
     <fieldset class="preview-switch" id="previewSwitch" hidden>
       <legend class="sr-only">Preview view</legend>
       <input type="radio" name="preview-view" id="showLabel" checked>
@@ -151,9 +161,14 @@
       <svg id="sheet" role="img" aria-label="Label sheet preview"></svg>
       <p id="previewEmpty" hidden>Adjust the sheet settings to see a preview.</p>
     </div>
-    <div class="label-detail" id="labelDetail" hidden><h3>First label</h3><svg id="labelPreview" role="img" aria-label="Enlarged preview of the first barcode label"></svg></div>
+    <div class="label-detail" id="labelDetail" hidden><svg id="labelPreview" role="img" aria-label="Enlarged preview of the first barcode label"></svg></div>
+    <nav class="preview-pages" id="previewPages" aria-label="Preview pages" hidden>
+      <button type="button" id="prevPage">Previous</button>
+      <span id="pageNumber" aria-live="polite"></span>
+      <button type="button" id="nextPage">Next</button>
+    </nav>
     <p class="status" id="printStatus" role="status" hidden></p>
-    <button class="primary" form="designer" type="submit">Generate PDF</button>
+    <button class="primary print-action" form="designer" type="submit">Generate PDF</button>
     <div class="pdf-actions" id="pdfActions" hidden>
       <a id="pdfLink" target="_blank" rel="noopener">Open PDF</a>
       <a id="pdfDownload" download="barcode-labels.pdf">Download PDF</a>

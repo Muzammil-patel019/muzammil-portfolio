@@ -5,6 +5,8 @@ const byId = id => document.getElementById(id);
 const form = byId('designer');
 const templateSelect = byId('templates');
 const labelTemplateSelect = byId('labelTemplate');
+const quickTemplates = new Map();
+const dropzone = byId('csvDropzone');
 const shelfKey = 'barcode-designer.sheets.v1';
 const sheetDefaults = {
   name: 'A4 – 48 Labels', description: '4 columns × 12 rows', format: 'A4', limit: 48,
@@ -32,6 +34,7 @@ let previewPage = 0;
 let previewState;
 let importRequest = 0;
 let sampleSource = null;
+let uploadedFile = null;
 let publishedFields = [];
 const publishedStocks = new Map();
 const fieldNames = new Map();
@@ -112,7 +115,9 @@ function recordsFor(source) {
     try {
       cachedRecords = parseRecords(source, publishedFields);
       const count = cachedRecords?.size;
-      message('csvStatus', count ? count + (count === 1 ? ' record loaded.' : ' records loaded.') : '');
+      const summary = count ? count + (count === 1 ? ' record loaded' : ' records loaded') : '';
+      const origin = uploadedFile?.source === source ? uploadedFile.name : source === sampleSource ? 'Sample CSV' : '';
+      message('csvStatus', summary ? [origin, summary].filter(Boolean).join(' · ') : '');
     } catch (error) {
       parsedError = error;
       message('csvStatus', error.message, true);
@@ -159,7 +164,7 @@ function drawSheet(layout, job) {
   if (labels.length) {
     const detail = byId('labelPreview');
     detail.setAttribute('viewBox', '0 0 ' + layout.width + ' ' + layout.height);
-    detail.replaceChildren();
+    detail.replaceChildren(svgNode('rect', { class: 'paper', width: layout.width, height: layout.height }));
     drawLabel(detail, labels[0], 0, 0, layout.font);
   }
 }
@@ -201,7 +206,7 @@ function updatePreview() {
     ? job.labels.length + ' ' + (job.labels.length === 1 ? 'label' : 'labels') +
       ' · ' + job.pageCount + ' ' + (job.pageCount === 1 ? 'page' : 'pages')
     : 'Preview unavailable';
-  byId('sheetCapacity').textContent = layout ? layout.limit + ' slots per page' : '';
+  byId('sheetCapacity').textContent = layout ? layout.limit + (layout.limit === 1 ? ' slot per page' : ' slots per page') : '';
   byId('previewSwitch').hidden = !job;
   previewState = { layout, job };
   renderPage();
@@ -215,6 +220,18 @@ function refresh() {
   cancelAnimationFrame(frame);
   frame = requestAnimationFrame(updatePreview);
 }
+
+const steps = Array.from(document.querySelectorAll('.workflow a'));
+function markStep() {
+  const active = steps.find(link => link.hash === location.hash) ?? steps[0];
+  for (const link of steps) {
+    if (link === active) link.setAttribute('aria-current', 'location');
+    else link.removeAttribute('aria-current');
+  }
+}
+
+window.addEventListener('hashchange', markStep);
+markStep();
 
 byId('prevPage').addEventListener('click', () => changePage(-1));
 byId('nextPage').addEventListener('click', () => changePage(1));
@@ -250,7 +267,11 @@ function chooseLabelTemplate(id) {
   const template = labelTemplates.get(id);
   labelTemplateSelect.value = template ? id : '';
   byId('exampleActions').hidden = !template;
-  message('labelTemplateNote', template?.note ?? '');
+  for (const [key, button] of quickTemplates) button.setAttribute('aria-pressed', String(key === id));
+  const note = template && !quickTemplates.has(id)
+    ? [template.name, template.note].filter(Boolean).join(' · ')
+    : template?.note;
+  message('labelTemplateNote', note ?? '');
   const sample = byId('downloadSample');
   sample.href = '/barcode-designer/sample-labels.csv';
   sample.download = 'sample-labels.csv';
@@ -271,7 +292,6 @@ function chooseLabelTemplate(id) {
   url.searchParams.set('template', id);
   byId('templateExampleLink').href = url.href;
   byId('templateExampleLink').textContent = template.sample ? 'Open shareable example' : 'Open shareable template';
-  byId('loadTemplateExample').hidden = !template.sample;
   if (!template.sample) {
     const source = form.elements.records.value;
     if (!source.trim() || source === sampleSource) setFields({ mode: 'manual' });
@@ -283,17 +303,53 @@ function chooseLabelTemplate(id) {
   if (!source.trim() || source === sampleSource) importRecords(() => template.sample, true);
 }
 
-for (const [id, template] of labelTemplates) labelTemplateSelect.add(new Option(template.name, id));
+const quickTemplateDetails = {
+  library: ['LB', 'Accession and call number'],
+  retail: ['RT', 'SKU and price'],
+  asset: ['AT', 'Asset ID and item name'],
+  location: ['WH', 'Bin code and location'],
+};
+
+for (const [id, template] of labelTemplates) {
+  labelTemplateSelect.add(new Option(template.name, id));
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'template-choice';
+  button.setAttribute('aria-pressed', 'false');
+  const mark = document.createElement('span');
+  mark.className = 'template-mark';
+  mark.setAttribute('aria-hidden', 'true');
+  const [symbol, description] = quickTemplateDetails[id];
+  mark.textContent = symbol;
+  const copy = document.createElement('span');
+  const name = document.createElement('strong');
+  name.textContent = template.name;
+  const detail = document.createElement('small');
+  detail.textContent = description;
+  detail.id = 'template-detail-' + id;
+  button.setAttribute('aria-labelledby', 'template-name-' + id);
+  button.setAttribute('aria-describedby', detail.id);
+  name.id = 'template-name-' + id;
+  copy.append(name, detail);
+  button.append(mark, copy);
+  button.addEventListener('click', () => {
+    chooseLabelTemplate(id);
+    refresh();
+  });
+  quickTemplates.set(id, button);
+  byId('templateChoices').append(button);
+}
 
 labelTemplateSelect.addEventListener('change', event => {
   chooseLabelTemplate(event.target.value);
   refresh();
 });
 
-byId('loadTemplateExample').addEventListener('click', loadSampleRecords);
-
 form.addEventListener('input', event => {
-  if (event.target === form.elements.records) importRequest++;
+  if (event.target === form.elements.records) {
+    importRequest++;
+    uploadedFile = null;
+  }
   refresh();
 });
 form.addEventListener('change', event => {
@@ -336,6 +392,8 @@ byId('delete').addEventListener('click', () => {
 
 byId('clear').addEventListener('click', () => {
   importRequest++;
+  uploadedFile = null;
+  sampleSource = null;
   setFields({ ...sheetDefaults, ...contentDefaults, name: '', description: '', from: '', to: '' });
   loadTemplates();
   message('templateStatus', '');
@@ -346,7 +404,7 @@ byId('clear').addEventListener('click', () => {
   refresh();
 });
 
-async function importRecords(readSource, example = false) {
+async function importRecords(readSource, example = false, fileName = '') {
   const request = ++importRequest;
   try {
     const source = await readSource();
@@ -354,6 +412,8 @@ async function importRecords(readSource, example = false) {
     const records = parseRecords(source, publishedFields);
     if (!records) throw Error('The CSV is empty.');
     sampleSource = example ? source : null;
+    uploadedFile = fileName ? { name: fileName, source } : null;
+    cachedSource = undefined;
     if (!labelTemplateSelect.value && form.elements.field.value === 'serial' &&
         !form.elements.bottom.value && [...records.values()].every(record => record.accession && record.call)) {
       setFields({ field: 'accession', bottom: 'call', barcodePrefix: 'Accn No', bottomPrefix: 'Call No' });
@@ -395,15 +455,40 @@ function loadSampleRecords() {
 
 byId('sample').addEventListener('click', loadSampleRecords);
 
+function uploadCsv(file) {
+  if (!file) return;
+  importRecords(() => {
+    if (!/\.csv$/i.test(file.name)) throw Error('Choose a file with a .csv extension.');
+    if (file.size > 2_000_000) throw Error('Use a CSV file smaller than 2 MB.');
+    return file.text();
+  }, false, file.name);
+}
+
 byId('file').addEventListener('change', event => {
   const input = event.target;
   const [file] = input.files;
-  if (!file) return;
   input.value = '';
-  importRecords(() => {
-    if (file.size > 2_000_000) throw Error('Use a CSV file smaller than 2 MB.');
-    return file.text();
-  });
+  uploadCsv(file);
+});
+
+dropzone.addEventListener('dragover', event => {
+  if (!event.dataTransfer.types.includes('Files')) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = 'copy';
+  dropzone.classList.add('dragging');
+});
+dropzone.addEventListener('dragleave', event => {
+  if (!(event.relatedTarget instanceof Node) || !dropzone.contains(event.relatedTarget)) dropzone.classList.remove('dragging');
+});
+dropzone.addEventListener('drop', event => {
+  event.preventDefault();
+  dropzone.classList.remove('dragging');
+  const files = event.dataTransfer.files;
+  if (files.length > 1) {
+    message('csvStatus', 'Choose one print CSV at a time.', true);
+    return;
+  }
+  uploadCsv(files[0]);
 });
 
 form.addEventListener('invalid', event => {
