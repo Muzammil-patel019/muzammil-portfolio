@@ -2,12 +2,19 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
-import { catalogSchema, emptySetup, MAX_BARCODE_CATALOG_BYTES, setupSchema } from "../lib/barcode-catalog";
+import { bulkSchema, catalogSchema, emptySetup, MAX_BARCODE_CATALOG_BYTES, setupSchema } from "../lib/barcode-catalog";
 import { importSetupCsv } from "../lib/barcode-catalog-csv";
-import { workspaceFromData } from "../lib/barcode-workspace";
+import { personalSetupSchema, workspaceFromData } from "../lib/barcode-workspace";
+
+import { defaultBulk } from "../public/barcode-designer/bulk.js";
+
+const managedBulk = bulkSchema.parse({
+  enabled: true,
+  types: [{ ...defaultBulk.types[0], name: "Private member IDs", length: 6, paste: false }],
+});
 
 test("personal options can use managed fields without replacing them", () => {
-  const managed = { ...emptySetup, fields: [{ key: "batch_code", name: "Managed batch" }] };
+  const managed = { ...emptySetup, bulk: managedBulk, fields: [{ key: "batch_code", name: "Managed batch" }] };
   const { setup } = importSetupCsv(
     "type,id,name,stock,barcode_field\ntemplate,my-label,My label,50x25,batch_code", emptySetup, managed,
   );
@@ -16,6 +23,8 @@ test("personal options can use managed fields without replacing them", () => {
     personal: setup, allowCustomization: true, revision: 0,
   });
   assert.ok(setupSchema.safeParse(result.catalog).success);
+  assert.deepEqual(result.catalog.bulk, managedBulk);
+  assert.equal(personalSetupSchema.safeParse({ ...emptySetup, bulk: managedBulk }).success, false);
   assert.equal(result.catalog.templates[0].fields.field, "batch_code");
   assert.throws(() => importSetupCsv("type,id,name\nfield,batch_code,Replace it", setup, managed), /reserved/);
   const disabled = workspaceFromData({
@@ -50,7 +59,7 @@ test("account mapping isolates customers, protects assigned IDs and enforces per
       await db.exec(await readFile(new URL("../supabase/" + name + ".sql", import.meta.url), "utf8"));
     }
     const customers = [
-      { id: "one", name: "First", defaultTemplate: "library", setup: emptySetup },
+      { id: "one", name: "First", defaultTemplate: "library", setup: { ...emptySetup, bulk: managedBulk } },
       { id: "two", name: "Second", defaultTemplate: "retail", setup: emptySetup },
     ];
     const additional = Array.from({ length: 98 }, (_, index) => ({
@@ -98,12 +107,16 @@ test("account mapping isolates customers, protects assigned IDs and enforces per
     await assert.rejects(db.query("select public.read_my_barcode_workspace()"), /permission denied/);
     await db.exec("set role authenticated");
     await db.query("select set_config('request.jwt.claim.sub',$1,false)", [one]);
-    assert.equal((await queryResult("select public.read_my_barcode_workspace() as result")).customer.name, "First");
+    const assigned = await queryResult("select public.read_my_barcode_workspace() as result");
+    assert.equal(assigned.customer.name, "First");
+    assert.deepEqual(workspaceFromData(assigned).catalog.bulk, managedBulk);
     assert.equal(await queryResult("select public.save_my_barcode_options($1,0) as result",[emptySetup]), true);
     assert.equal(await queryResult("select public.save_my_barcode_options($1,0) as result",[emptySetup]), false);
     assert.equal((await db.query("select * from public.barcode_customer_accounts")).rows.length, 0);
     await db.query("select set_config('request.jwt.claim.sub',$1,false)", [two]);
-    assert.equal((await queryResult("select public.read_my_barcode_workspace() as result")).customer.name, "Second");
+    const other = await queryResult("select public.read_my_barcode_workspace() as result");
+    assert.equal(other.customer.name, "Second");
+    assert.equal(other.catalog.bulk, undefined);
     assert.equal(await queryResult("select public.save_my_barcode_options($1,0) as result",[emptySetup]), false);
     for (const user of users) {
       await db.query("select set_config('request.jwt.claim.sub',$1,false)", [user.userId]);

@@ -1,5 +1,6 @@
 import { buildJob, layoutOf, makePdf, pageLabels, parseRecords, position } from './labels.js';
 import { labelTemplates } from './templates.js';
+import { bulkRange, defaultBulk, readBulkIds } from './bulk.js';
 
 const byId = id => document.getElementById(id);
 const form = byId('designer');
@@ -38,6 +39,13 @@ let uploadedFile = null;
 let publishedFields = [];
 const publishedStocks = new Map();
 const fieldNames = new Map();
+let bulkTypes = [];
+let bulkQueues = [];
+let bulkPending = null;
+let bulkRequest = 0;
+let bulkPage = 0;
+let regularMode = contentDefaults.mode;
+const idsPerQueuePage = 30;
 
 function setFields(fields) {
   for (const [name, value] of Object.entries(fields)) form.elements.namedItem(name).value = value;
@@ -72,6 +80,18 @@ function settingsOfForm() {
   return { ...Object.fromEntries(new FormData(form)), fieldNames };
 }
 
+function printSettings() {
+  const settings = settingsOfForm();
+  const type = selectedBulkType();
+  if (settings.mode !== 'bulk' || !type) return settings;
+  const template = labelTemplates.get(type.template);
+  return {
+    ...settings, ...bulkStock(type), ...labelDefaults, ...template?.fields,
+    mode: 'bulk', field: 'serial', bottom: '', barcodePrefix: type.prefix,
+    repeat: byId('bulkCopies').value, startSlot: byId('bulkStart').value,
+  };
+}
+
 function showRelevantFields() {
   const custom = form.elements.format.value === 'custom';
   byId('custom').hidden = !custom;
@@ -79,6 +99,17 @@ function showRelevantFields() {
     form.elements[field].disabled = !custom;
     form.elements[field].required = custom;
   }
+  const type = selectedBulkType();
+  const bulk = form.elements.mode.value === 'bulk' && !!type;
+  if (!bulk) regularMode = form.elements.mode.value;
+  byId('bulkExit').hidden = !bulk;
+  const bulkPrintType = byId('bulkPrintType');
+  bulkPrintType.hidden = !bulk;
+  bulkPrintType.textContent = bulk ? 'From print queue · ' + type.name : '';
+  byId('bulkCopies').disabled = byId('bulkStart').disabled = !bulk;
+  byId('bulkStart').max = type ? bulkStock(type).limit : 1;
+  byId('regularCopies').hidden = byId('regularStart').hidden = byId('slotHint').hidden = bulk;
+  form.elements.repeat.disabled = form.elements.startSlot.disabled = bulk;
   const range = form.elements.mode.value === 'range';
   const manual = form.elements.mode.value === 'manual';
   byId('serialRange').hidden = !range;
@@ -203,14 +234,14 @@ function animatePreview() {
 byId('previewSwitch').addEventListener('change', animatePreview);
 
 function updatePreview() {
-  const settings = settingsOfForm();
+  const settings = printSettings();
   byId('paperTag').textContent = settings.format === 'custom'
     ? settings.paperWidth + ' × ' + settings.paperHeight + ' mm' : settings.format;
   let layout;
   let job;
   try {
     layout = layoutOf(settings);
-    job = buildJob(settings, layout, settings.mode === 'manual' ? null : recordsFor(settings.records));
+    job = buildJob(settings.mode === 'bulk' ? { ...settings, mode: 'all' } : settings, layout, jobRecords(settings));
     message('printStatus', '');
   } catch (error) {
     message('printStatus', error.message, true);
@@ -251,20 +282,20 @@ markStep();
 byId('prevPage').addEventListener('click', () => changePage(-1));
 byId('nextPage').addEventListener('click', () => changePage(1));
 
+function stockSettings(preset) {
+  if (preset === 'a4') return sheetDefaults;
+  if (preset === 'avery-l7160') return averyL7160;
+  const stock = publishedStocks.get(preset);
+  const [width, height] = stock ? [stock.width, stock.height] : preset.split('x').map(Number);
+  return {
+    ...sheetDefaults, name: stock?.name ?? 'Roll – ' + width + ' × ' + height + ' mm', description: 'One label per page',
+    format: 'custom', limit: 1, paperWidth: width, paperHeight: height, width, height,
+    left: 0, right: 0, top: 0, gapX: 0, gapY: 0, font: 7
+  };
+}
+
 function applyStock(preset) {
-  if (preset === 'a4') {
-    setFields(sheetDefaults);
-  } else if (preset === 'avery-l7160') {
-    setFields(averyL7160);
-  } else {
-    const stock = publishedStocks.get(preset);
-    const [width, height] = stock ? [stock.width, stock.height] : preset.split('x').map(Number);
-    setFields({
-      ...sheetDefaults, name: stock?.name ?? 'Roll – ' + width + ' × ' + height + ' mm', description: 'One label per page',
-      format: 'custom', limit: 1, paperWidth: width, paperHeight: height, width, height,
-      left: 0, right: 0, top: 0, gapX: 0, gapY: 0, font: 7
-    });
-  }
+  setFields(stockSettings(preset));
   setFields({ startSlot: 1 });
   loadTemplates();
   message('templateStatus', '');
@@ -277,6 +308,195 @@ byId('stockPreset').addEventListener('change', event => {
   select.value = '';
   refresh();
 });
+
+function selectedBulkType() {
+  return bulkTypes[byId('bulkType').value];
+}
+
+function bulkStock(type) {
+  return stockSettings(type.stock || labelTemplates.get(type.template)?.stock || 'a4');
+}
+
+function selectedQueue() {
+  return bulkQueues[byId('bulkType').value];
+}
+
+function jobRecords(settings) {
+  if (settings.mode === 'manual') return null;
+  if (settings.mode !== 'bulk') return recordsFor(settings.records);
+  const records = new Map([...(selectedQueue() ?? [])].filter(([, selected]) => selected)
+    .map(([serial], index) => [index, { serial }]));
+  if (!records.size) throw Error('Select at least one ID in the print queue.');
+  return records;
+}
+
+function configureBulk(options = defaultBulk) {
+  bulkTypes = options.enabled ? options.types.filter(type => type.enabled) : [];
+  bulkQueues = bulkTypes.map(() => new Map());
+  const select = byId('bulkType');
+  select.replaceChildren(...bulkTypes.map((type, index) => new Option(type.name, index)));
+  byId('bulkPanel').hidden = byId('bulkMode').disabled = byId('bulkMode').hidden = !bulkTypes.length;
+  resetBulkInput();
+}
+
+function resetBulkInput() {
+  bulkPending = null;
+  bulkRequest++;
+  bulkPage = 0;
+  byId('bulkStart').value = 1;
+  byId('bulkText').value = byId('bulkFrom').value = byId('bulkTo').value = '';
+  byId('bulkAdd').hidden = true;
+  message('bulkStatus', '');
+  const type = selectedBulkType();
+  byId('bulkUpload').hidden = !type?.upload;
+  byId('bulkPaste').hidden = !type?.paste;
+  byId('bulkRangeArea').hidden = !type?.range;
+  const rule = type?.format === 'digits' ? 'Digits only'
+    : type?.format === 'alphanumeric' ? 'Letters, digits, hyphens and underscores' : 'Printable ASCII';
+  byId('bulkHelp').textContent = 'One ID per line. Leading zeros are preserved. ' + rule +
+    (type?.length ? ' · Exactly ' + type.length + ' characters.' : '.');
+  renderQueue();
+}
+
+function updateBulkCount(queue) {
+  const selected = [...queue.values()].filter(Boolean).length;
+  byId('bulkCount').textContent = selected + ' of ' + queue.size + ' IDs selected · ' + bulkStock(selectedBulkType()).name;
+}
+
+function renderQueue() {
+  const queue = selectedQueue();
+  const size = queue?.size ?? 0;
+  byId('bulkQueue').hidden = size === 0;
+  const list = byId('bulkRows');
+  list.replaceChildren();
+  if (!size) return;
+  const entries = [...queue];
+  updateBulkCount(queue);
+  const pages = Math.ceil(size / idsPerQueuePage);
+  bulkPage = Math.min(bulkPage, pages - 1);
+  byId('bulkPages').hidden = pages < 2;
+  byId('bulkPrev').disabled = bulkPage === 0;
+  byId('bulkNext').disabled = bulkPage === pages - 1;
+  byId('bulkPageNumber').textContent = 'Page ' + (bulkPage + 1) + ' of ' + pages;
+  for (const [id, checked] of entries.slice(bulkPage * idsPerQueuePage, (bulkPage + 1) * idsPerQueuePage)) {
+    const row = document.createElement('li');
+    const label = document.createElement('label');
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.checked = checked;
+    checkbox.addEventListener('change', () => {
+      queue.set(id, checkbox.checked);
+      updateBulkCount(queue);
+      refresh();
+    });
+    label.append(checkbox, id);
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.textContent = 'Remove';
+    remove.setAttribute('aria-label', 'Remove ' + id);
+    remove.addEventListener('click', () => {
+      queue.delete(id);
+      renderQueue();
+      (list.querySelector('button') ?? byId('bulkType')).focus();
+      refresh();
+    });
+    row.append(label, remove);
+    list.append(row);
+  }
+}
+
+async function reviewBulk(readSource) {
+  const type = selectedBulkType();
+  if (!type) return;
+  const request = ++bulkRequest;
+  bulkPending = null;
+  byId('bulkAdd').hidden = true;
+  try {
+    const source = await readSource();
+    if (request !== bulkRequest) return;
+    if (source.length > 500_000) throw Error('Choose a text file smaller than 500 KB.');
+    const result = readBulkIds(source, type, selectedQueue());
+    const notices = [result.ids.length + ' ready to add'];
+    if (result.duplicates) notices.push(result.duplicates + (result.duplicates === 1 ? ' duplicate skipped' : ' duplicates skipped'));
+    if (result.invalidCount) notices.push(result.invalidCount + ' invalid (' + (result.invalidCount === 1 ? 'line ' : 'lines ') + result.invalid.join(', ') +
+      (result.invalidCount > result.invalid.length ? ', …' : '') + ')');
+    if (!result.ids.length && !result.duplicates && !result.invalidCount) throw Error('Enter at least one ID.');
+    bulkPending = result.ids;
+    message('bulkStatus', notices.join(' · '), !result.ids.length);
+    byId('bulkAdd').hidden = !result.ids.length;
+  } catch (error) {
+    if (request === bulkRequest) message('bulkStatus', error.message, true);
+  }
+}
+
+byId('bulkType').addEventListener('change', () => { resetBulkInput(); refresh(); });
+byId('bulkFile').addEventListener('change', event => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (file) void reviewBulk(() => {
+    if (!/\.txt$/i.test(file.name)) throw Error('Choose a .txt file with one ID per line.');
+    if (file.size > 500_000) throw Error('Choose a text file smaller than 500 KB.');
+    return file.text();
+  });
+});
+byId('bulkCheckPaste').addEventListener('click', () => void reviewBulk(() => byId('bulkText').value));
+byId('bulkCheckRange').addEventListener('click', () => void reviewBulk(() =>
+  bulkRange(byId('bulkFrom').value.trim(), byId('bulkTo').value.trim())));
+for (const id of ['bulkText', 'bulkFrom', 'bulkTo']) {
+  byId(id).addEventListener('input', () => {
+    bulkRequest++;
+    bulkPending = null;
+    byId('bulkAdd').hidden = true;
+    message('bulkStatus', '');
+  });
+}
+function useBulkQueue() {
+  setFields({ mode: 'bulk' });
+  refresh();
+}
+
+byId('bulkAdd').addEventListener('click', () => {
+  if (!bulkPending?.length) return;
+  const queue = selectedQueue();
+  for (const id of bulkPending) queue.set(id, true);
+  message('bulkStatus', bulkPending.length + ' IDs added.');
+  bulkPending = null;
+  byId('bulkAdd').hidden = true;
+  renderQueue();
+  useBulkQueue();
+  byId('bulkPreview').focus();
+});
+byId('bulkPreview').addEventListener('click', () => {
+  useBulkQueue();
+  location.hash = 'preview';
+  byId('preview').focus({ preventScroll: true });
+});
+byId('bulkExit').addEventListener('click', () => {
+  setFields({ mode: regularMode });
+  refresh();
+  byId('bulkPreview').focus();
+});
+byId('bulkClear').addEventListener('click', () => {
+  if (!confirm('Clear the queue for ' + selectedBulkType().name + '?')) return;
+  selectedQueue().clear();
+  resetBulkInput();
+  refresh();
+});
+for (const [id, selected] of [['bulkSelectAll', true], ['bulkDeselectAll', false]]) {
+  byId(id).addEventListener('click', () => {
+    const queue = selectedQueue();
+    for (const key of queue.keys()) queue.set(key, selected);
+    renderQueue();
+    refresh();
+  });
+}
+for (const [id, step] of [['bulkPrev', -1], ['bulkNext', 1]]) {
+  byId(id).addEventListener('click', () => {
+    bulkPage += step;
+    renderQueue();
+    if (byId(id).disabled) byId(step < 0 ? 'bulkNext' : 'bulkPrev').focus();
+  });
+}
 
 function chooseLabelTemplate(id) {
   const template = labelTemplates.get(id);
@@ -520,9 +740,9 @@ form.addEventListener('invalid', event => {
 form.addEventListener('submit', event => {
   event.preventDefault();
   try {
-    const settings = settingsOfForm();
+    const settings = printSettings();
     const layout = layoutOf(settings);
-    const job = buildJob(settings, layout, settings.mode === 'manual' ? null : recordsFor(settings.records));
+    const job = buildJob(settings.mode === 'bulk' ? { ...settings, mode: 'all' } : settings, layout, jobRecords(settings));
     if (currentPdf) URL.revokeObjectURL(currentPdf);
     currentPdf = URL.createObjectURL(makePdf(layout, job));
     byId('pdfLink').href = currentPdf;
@@ -570,14 +790,16 @@ async function loadPublishedCatalog() {
       showAccessPanel('Sign in to open your assigned templates and saved options.');
       return;
     }
-    const response = await fetch(workspaceRequested ? '/api/barcode-workspace' : '/api/barcode-catalog');
+    const response = await fetch(workspaceRequested ? '/api/barcode-workspace' : '/api/barcode-catalog', {
+      signal: AbortSignal.timeout(10000),
+    });
     if (!response.ok) {
       if (workspaceRequested) {
         const needsSignIn = response.status === 401 || response.status === 403;
         showAccessPanel(needsSignIn
           ? 'Sign in to open your assigned templates and saved options.'
           : 'We couldn’t load your assigned templates. Reopen your workspace to try again.');
-      }
+      } else configureBulk();
       return;
     }
     const { catalog, customer } = await response.json();
@@ -592,7 +814,6 @@ async function loadPublishedCatalog() {
       byId('workbench').hidden = false;
       byId('introCopy').textContent = 'Use your assigned templates and export a print-ready PDF.';
     }
-    if (!customer && !catalog.fields.length && !catalog.stocks.length && !catalog.templates.length) return;
     publishedFields = catalog.fields;
     for (const { key, name } of publishedFields) {
       fieldNames.set(key, name);
@@ -607,12 +828,14 @@ async function loadPublishedCatalog() {
       labelTemplates.set(template.id, template);
       labelTemplateSelect.add(new Option(template.name, template.id));
     }
+    configureBulk(catalog.bulk);
     cachedSource = undefined;
     const preset = requestedTemplate || customer?.defaultTemplate;
     if (!labelTemplateSelect.value && labelTemplates.has(preset)) chooseLabelTemplate(preset);
     refresh();
   } catch {
     if (workspaceRequested) showAccessPanel('We couldn’t load your assigned templates. Reopen your workspace to try again.');
+    else configureBulk();
   }
 }
 

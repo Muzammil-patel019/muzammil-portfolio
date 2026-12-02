@@ -2,12 +2,15 @@
 
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { browserClient } from "@/lib/supabase";
-import { barcodeNames, bottomNames, builtInTemplateNames, emptyCatalog, emptySetup, MAX_BARCODE_CUSTOMERS, stockNames, type BarcodeCatalog, type BarcodeSetup, type CustomerSetup } from "@/lib/barcode-catalog";
+import { barcodeNames, bottomNames, builtInTemplateNames, bulkSchema, emptyCatalog, emptySetup, MAX_BARCODE_CUSTOMERS, stockNames, type BarcodeCatalog, type BarcodeSetup, type BulkOptions, type BulkType, type CustomerSetup } from "@/lib/barcode-catalog";
 import { BarcodeCustomerAccess, type Account } from "@/components/BarcodeCustomerAccess";
 import { importSetupCsv, setupCsv } from "@/lib/barcode-catalog-csv";
+import { defaultBulk } from "@/public/barcode-designer/bulk.js";
+
+const defaultBulkOptions = bulkSchema.parse(defaultBulk);
 
 type CatalogState = { catalog: BarcodeCatalog; revision: number };
-type Collection = keyof BarcodeSetup;
+type Collection = "fields" | "stocks" | "templates";
 
 function Choice({ label, value, choices, onChange }: {
   label: string; value: string; choices: [string, string][]; onChange: (value: string) => void;
@@ -50,6 +53,15 @@ export function BarcodeAdmin() {
   const [serverBlockedIds, setServerBlockedIds] = useState<string[]>([]);
   const profile = catalog.customers[scope];
   const setup: BarcodeSetup = profile?.setup ?? catalog;
+  const bulk = setup.bulk ?? defaultBulkOptions;
+  function updateBulk(edit: (options: BulkOptions) => BulkOptions) {
+    updateSetup(current => ({ ...current, bulk: edit(current.bulk ?? defaultBulkOptions) }));
+  }
+
+  function updateBulkTypes(edit: (types: BulkType[]) => BulkType[]) {
+    updateBulk(current => ({ ...current, types: edit(current.types) }));
+  }
+
   const assigned = accounts.find(account => account.customer_id === profile?.id) ?? null;
   const isPublished = published.customers.some(customer => customer.id === profile?.id);
   const dirty = catalog !== published;
@@ -132,7 +144,7 @@ export function BarcodeAdmin() {
         input = await response.text();
       }
       const result = importSetupCsv(input, setup);
-      updateSetup(() => result.setup);
+      updateSetup((current) => ({ ...current, ...result.setup }));
       if (example && profile) updateProfile({ defaultTemplate: "library-a4" });
       setStatus(result.rows + (result.rows === 1 ? " row loaded." : " rows loaded.") + " Review your draft, then publish.");
     } catch (error) {
@@ -278,6 +290,61 @@ export function BarcodeAdmin() {
           <a className="underline" download="barcode-catalog-example.csv"
             href={"data:text/csv;charset=utf-8," + encodeURIComponent(setupCsv)}>Download general catalog CSV</a>
           </div>
+        </details>
+
+        <details className="panel space-y-3">
+          <summary className="cursor-pointer font-semibold">Bulk label settings</summary>
+          <p className="text-sm text-stone-600">
+            Choose which ID types and input methods appear for {profile?.name || (profile ? "this customer" : "public visitors")}.
+          </p>
+          <label className="flex items-center gap-2">
+            <input className="max-w-4" type="checkbox" checked={bulk.enabled}
+              onChange={event => updateBulk(current => ({ ...current, enabled: event.target.checked }))} />
+            Enable Bulk IDs
+          </label>
+          <button type="button" disabled={bulk.types.length >= 20} onClick={() => updateBulkTypes(types => [...types, {
+            name: "", template: "", stock: "a4", prefix: "", format: "alphanumeric", length: null,
+            upload: true, paste: true, range: false, enabled: true,
+          }])}>Add ID type</button>
+          {bulk.types.map((type, index) => {
+            const edit = (patch: Partial<BulkType>) => updateBulkTypes(types =>
+              types.map((item, i) => i === index ? { ...item, ...patch } : item));
+            const move = (step: number) => updateBulkTypes(types => {
+              const next = [...types];
+              [next[index], next[index + step]] = [next[index + step], next[index]];
+              return next;
+            });
+            return <details key={index} className="border-t pt-3">
+              <summary className="cursor-pointer">{type.name || "New ID type"}{type.enabled ? "" : " (hidden)"}</summary>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Entry label="ID type name" value={type.name} onChange={name => edit({ name })} required={false} />
+                <Entry label="Text before the ID on the label" value={type.prefix} onChange={prefix => edit({ prefix })} required={false} />
+                <Choice label="Label template" value={type.template}
+                  choices={[["", "Plain label"], ...builtInTemplateNames, ...setup.templates.map(t => [t.id, t.name] as [string, string])]}
+                  onChange={template => edit({ template })} />
+                <Choice label="Paper or roll preset" value={type.stock}
+                  choices={[["", "Use template stock (or A4)"], ...stockChoices]}
+                  onChange={stock => edit({ stock })} />
+                <Choice label="Allowed characters" value={type.format}
+                  choices={[["digits", "Digits only"], ["alphanumeric", "Letters, digits, hyphens, underscores"], ["text", "Printable ASCII"]]}
+                  onChange={format => edit({ format: format as BulkType["format"] })} />
+                <label>Exact ID length (optional)<input type="number" min="1" max="80" value={type.length ?? ""}
+                  onChange={event => edit({ length: event.target.value ? Number(event.target.value) : null })} /></label>
+              </div>
+              <div className="flex flex-wrap gap-4">
+                {([["enabled", "Show this type"], ["upload", "TXT upload"], ["paste", "Paste IDs"], ["range", "Number range"]] as const)
+                  .map(([key, title]) => <label className="flex items-center gap-2" key={key}>
+                    <input className="max-w-4" type="checkbox" checked={type[key]}
+                      onChange={event => edit({ [key]: event.target.checked })} />{title}
+                  </label>)}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" disabled={index === 0} onClick={() => move(-1)}>Move up</button>
+                <button type="button" disabled={index === bulk.types.length - 1} onClick={() => move(1)}>Move down</button>
+                <button type="button" onClick={() => updateBulkTypes(types => types.filter((_, i) => i !== index))}>Remove ID type</button>
+              </div>
+            </details>;
+          })}
         </details>
 
         <Group title="CSV fields" count={setup.fields.length} guidance="Add a dropdown label and a CSV column key. Both barcode and bottom-field menus use these fields."

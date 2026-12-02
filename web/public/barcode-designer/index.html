@@ -83,10 +83,54 @@
       <details><summary>Paste CSV instead</summary>
         <label>CSV records<textarea name="records" rows="5" spellcheck="false" aria-describedby="csvHelp" placeholder="serial,sku,product&#10;101,SKU-001,Sample item"></textarea></label>
       </details>
+      <details id="bulkPanel" hidden>
+        <summary>Bulk IDs</summary>
+        <p class="hint" id="bulkHelp">One ID per line. Leading zeros are preserved.</p>
+        <div class="grid two bulk-tools">
+          <div><label for="bulkType">ID type</label><select id="bulkType"></select></div>
+          <label id="bulkUpload">Upload TXT<input id="bulkFile" type="file" accept=".txt,text/plain"></label>
+        </div>
+        <div id="bulkPaste" hidden>
+          <label>Paste IDs<textarea id="bulkText" rows="4" spellcheck="false" placeholder="000044&#10;000048"></textarea></label>
+          <button type="button" id="bulkCheckPaste">Review pasted IDs</button>
+        </div>
+        <div id="bulkRangeArea" hidden>
+          <div class="grid two bulk-tools">
+            <label>First number<input id="bulkFrom" inputmode="numeric" maxlength="12" placeholder="000044"></label>
+            <label>Last number<input id="bulkTo" inputmode="numeric" maxlength="12" placeholder="000048"></label>
+          </div>
+          <button type="button" id="bulkCheckRange">Review number range</button>
+        </div>
+        <p id="bulkStatus" class="status" role="status" hidden></p>
+        <button id="bulkAdd" type="button" hidden>Add to queue</button>
+        <section class="bulk-queue" id="bulkQueue" aria-labelledby="bulkQueueHeading" hidden>
+          <h3 id="bulkQueueHeading">Print queue</h3>
+          <p id="bulkCount" class="hint" aria-live="polite"></p>
+          <div class="actions">
+            <button type="button" id="bulkSelectAll">Select all IDs</button>
+            <button type="button" id="bulkDeselectAll">Clear selection</button>
+            <button type="button" class="danger" id="bulkClear">Clear queue</button>
+          </div>
+          <ul id="bulkRows" class="bulk-rows"></ul>
+          <nav class="preview-pages" id="bulkPages" aria-label="Queue pages" hidden>
+            <button type="button" id="bulkPrev">Previous IDs</button>
+            <span id="bulkPageNumber" aria-live="polite"></span>
+            <button type="button" id="bulkNext">Next IDs</button>
+          </nav>
+          <div class="grid two bulk-tools">
+            <label>Bulk copies per ID<input id="bulkCopies" type="number" value="1" min="1" max="5000" required></label>
+            <label>Bulk start position<input id="bulkStart" type="number" value="1" min="1" required></label>
+          </div>
+          <div class="actions">
+            <button type="button" id="bulkPreview">Preview queued IDs</button>
+            <button type="button" id="bulkExit" hidden>Return to regular printing</button>
+          </div>
+        </section>
+      </details>
       <details id="printOptions"><summary>Manual entry and print options</summary>
       <div class="grid two">
-        <label>Records to print<select name="mode"><option value="range">Serial range</option><option value="all">All imported rows</option><option value="manual">Enter one record</option></select></label>
-        <label>Copies per record<input name="repeat" type="number" min="1" max="5000" step="1" required></label>
+        <label>Records to print<select name="mode"><option value="range">Serial range</option><option value="all">All imported rows</option><option value="manual">Enter one record</option><option id="bulkMode" value="bulk" hidden disabled>Bulk ID queue</option></select></label>
+        <label id="regularCopies">Copies per record<input name="repeat" type="number" min="1" max="5000" step="1" required></label>
       </div>
       <div id="serialRange" class="grid two print-fields">
         <label>From Sl.<input name="from" type="text" inputmode="numeric" pattern="[0-9]{1,12}" maxlength="12" required></label>
@@ -96,7 +140,7 @@
         <label><span id="manualBarcodeLabel">Barcode value</span><input name="manualBarcode" maxlength="80" disabled required></label>
         <label id="manualBottomField" hidden><span id="manualBottomLabel">Bottom value</span><input name="manualBottom" maxlength="100" disabled required></label>
       </div>
-      <label class="print-fields">Start at label<input name="startSlot" type="number" min="1" max="1000" step="1" aria-describedby="slotHint" required></label>
+      <label class="print-fields" id="regularStart">Start at label<input name="startSlot" type="number" min="1" max="1000" step="1" aria-describedby="slotHint" required></label>
       <p class="hint" id="slotHint">If the first sheet is partly used, enter the next unused position. Count across each row from the top left.</p>
       </details>
       <a class="mobile-jump" href="#preview">Go to print preview</a>
@@ -176,6 +220,7 @@
       <button type="button" id="nextPage">Next</button>
     </nav>
     <div class="preview-meta"><strong id="printCount"></strong><span id="sheetCapacity"></span></div>
+    <p class="hint" id="bulkPrintType" hidden></p>
     <p class="status" id="printStatus" role="status" hidden></p>
     <button class="primary print-action" form="designer" type="submit">Generate PDF</button>
     <div class="pdf-actions" id="pdfActions" hidden>

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { emptySetup, setupSchema, type BarcodeSetup } from "./barcode-catalog";
 
-export const personalSetupSchema = z.object(setupSchema.shape).strict();
+export const personalSetupSchema = z.object(setupSchema.shape).omit({ bulk: true }).strict();
 
 export const workspaceSchema = z.object({
   catalog: setupSchema,
@@ -14,7 +14,7 @@ export const workspaceSchema = z.object({
 export type BarcodeWorkspace = {
   catalog: BarcodeSetup;
   managed: BarcodeSetup;
-  personal: BarcodeSetup;
+  personal: z.infer<typeof personalSetupSchema>;
   customer: { name: string; defaultTemplate: string };
   allowCustomization: boolean;
   revision: number;
@@ -23,6 +23,7 @@ export type BarcodeWorkspace = {
 
 export function combinedSetup(managed: BarcodeSetup, personal: BarcodeSetup): BarcodeSetup {
   return {
+    ...(managed.bulk ? { bulk: managed.bulk } : {}),
     fields: [...managed.fields, ...personal.fields],
     stocks: [...managed.stocks, ...personal.stocks],
     templates: [...managed.templates, ...personal.templates],
