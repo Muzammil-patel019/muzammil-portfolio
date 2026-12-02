@@ -1,0 +1,66 @@
+import { z } from "zod";
+import { CSV_FIELDS } from "@/public/barcode-designer/labels.js";
+import { labelTemplates } from "@/public/barcode-designer/templates.js";
+
+const label = z.string().trim().min(1).max(60);
+const ascii = (limit: number) => z.string().trim().max(limit).regex(/^[\x20-\x7e]*$/, "Use printable English characters.");
+const id = z.string().regex(/^[a-z][a-z0-9-]{0,29}$/, "Use a lowercase ID with letters, numbers or hyphens.");
+const key = z.string().regex(/^[a-z][a-z0-9_]{0,29}$/, "Use a lowercase CSV key, with underscores as needed.");
+const normalize = (value: string) => value.replace(/_/g, "");
+export const stockNames = {
+  a4: "A4 · 48 labels", "avery-l7160": "Avery L7160 · 21 labels",
+  "40x20": "Roll · 40 × 20 mm", "50x25": "Roll · 50 × 25 mm", "60x40": "Roll · 60 × 40 mm",
+};
+export const barcodeNames = {
+  serial: "Serial number", accession: "Accession number", location: "Location",
+  sku: "SKU / product code", rate: "Rate", mrp: "MRP", margin: "Margin",
+};
+export const bottomNames = { ...barcodeNames, product: "Product name", call: "Call number" };
+const rollSize = z.number().finite().min(20).max(1000);
+
+export const catalogSchema = z.object({
+  fields: z.array(z.object({ key, name: label }).strict()).max(40),
+  stocks: z.array(z.object({ id, name: label, width: rollSize, height: rollSize }).strict()).max(40),
+  templates: z.array(z.object({
+    id, name: label, note: z.string().trim().max(160), stock: z.string().min(1).max(30),
+    fields: z.object({
+      heading: ascii(100), subtitle: ascii(100), field: key, barcodePrefix: ascii(25),
+      bottom: z.union([key, z.literal("")]), bottomPrefix: ascii(25),
+      alignment: z.enum(["center", "left"]),
+    }).strict(),
+  }).strict()).max(40),
+}).strict().superRefine((data, ctx) => {
+  const aliases = new Set(Object.values(CSV_FIELDS).flat());
+  const barcode = new Set(Object.keys(barcodeNames));
+  const bottom = new Set(Object.keys(bottomNames));
+  const stocks = new Set(Object.keys(stockNames));
+  const templates = new Set(labelTemplates.keys());
+  const issue = (message: string, path: (string | number)[]) =>
+    ctx.addIssue({ code: "custom", message, path });
+
+  data.fields.forEach(({ key }, index) => {
+    const cleaned = normalize(key);
+    if (aliases.has(cleaned) || Object.hasOwn(Object.prototype, key)) {
+      issue("CSV field is duplicated or already reserved.", ["fields", index, "key"]);
+    }
+    aliases.add(cleaned);
+    barcode.add(key);
+    bottom.add(key);
+  });
+  data.stocks.forEach(({ id }, index) => {
+    if (stocks.has(id)) issue("Roll ID is already in use.", ["stocks", index, "id"]);
+    stocks.add(id);
+  });
+  data.templates.forEach(({ id, stock, fields }, index) => {
+    if (templates.has(id)) issue("Template ID is already in use.", ["templates", index, "id"]);
+    if (!stocks.has(stock)) issue("Choose an available paper or roll preset.", ["templates", index, "stock"]);
+    if (!barcode.has(fields.field)) issue("Choose an available barcode field.", ["templates", index, "fields", "field"]);
+    if (fields.bottom && !bottom.has(fields.bottom)) {
+      issue("Choose an available bottom field.", ["templates", index, "fields", "bottom"]);
+    }
+    templates.add(id);
+  });
+});
+
+export type BarcodeCatalog = z.infer<typeof catalogSchema>;
+export const emptyCatalog: BarcodeCatalog = { fields: [], stocks: [], templates: [] };

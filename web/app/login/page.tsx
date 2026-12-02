@@ -3,6 +3,7 @@ import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import { browserClient } from "@/lib/supabase";
 export default function Login() {
+  const [barcodeLogin, setBarcodeLogin] = useState(false);
   const [organizerLogin, setOrganizerLogin] = useState(false);
   const [dashboardLogin, setDashboardLogin] = useState(false);
   const [cardsLogin, setCardsLogin] = useState(false);
@@ -10,6 +11,7 @@ export default function Login() {
   const [subscriptionLogin, setSubscriptionLogin] = useState(false);
   useEffect(() => {
     const next = new URLSearchParams(window.location.search).get("next");
+    setBarcodeLogin(next === "barcode");
     setOrganizerLogin(next === "organizer");
     setDashboardLogin(next === "dashboard");
     setCardsLogin(next === "cards");
@@ -29,7 +31,7 @@ export default function Login() {
           ← Portfolio
         </Link>
         <h1 className="mt-6!">
-          {organizerLogin
+          {barcodeLogin ? "Barcode Designer Admin" : organizerLogin
             ? "Your private organizer"
             : dashboardLogin
               ? "Your personal hub"
@@ -42,7 +44,7 @@ export default function Login() {
                     : "Resume studio"}
         </h1>
         <p className="mt-3 text-stone-600">
-          {organizerLogin
+          {barcodeLogin ? "Sign in as the site owner to manage the barcode catalog." : organizerLogin
             ? "Sign in for expenses, applications, savings, reminders and notes."
             : dashboardLogin
               ? "Sign in for your cards, shared plans, renewals and learning overview."
@@ -94,7 +96,9 @@ export default function Login() {
                   );
                 else
                   window.location.assign(
-                    new URLSearchParams(window.location.search).get("next") ===
+                    new URLSearchParams(window.location.search).get("next") === "barcode"
+                      ? "/barcode-designer/admin"
+                      : new URLSearchParams(window.location.search).get("next") ===
                       "organizer"
                       ? "/organizer"
                       : new URLSearchParams(window.location.search).get(

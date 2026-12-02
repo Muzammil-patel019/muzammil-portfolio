@@ -7,7 +7,7 @@ const FIELDS = {
   accession: 'Accession number', call: 'Call number', location: 'Location',
   rate: 'Rate', mrp: 'MRP', margin: 'Margin'
 };
-const CSV_FIELDS = {
+export const CSV_FIELDS = {
   serial: ['serial', 'serialnumber', 'serialno', 'sl', 'slno'],
   sku: ['sku', 'productcode', 'itemcode'],
   accession: ['accession', 'accessionnumber', 'accessionno', 'accn', 'accnno'],
@@ -89,18 +89,19 @@ function serialKey(value) {
   return Number(value);
 }
 
-export function parseRecords(source) {
+export function parseRecords(source, fields = []) {
   if (!source.trim()) return null;
   if (source.length > 2_000_000) throw Error('Use a CSV file smaller than 2 MB.');
   const [header, ...rows] = csvRows(source);
   const keys = header?.map(value => value.toLowerCase().replace(/[\s_.-]/g, ''));
-  const columns = Object.entries(CSV_FIELDS).map(([field, aliases]) => [
+  const custom = fields.map(({ key }) => [key, [key.replace(/_/g, '')]]);
+  const columns = [...Object.entries(CSV_FIELDS), ...custom].map(([field, aliases]) => [
     field, keys?.findIndex(value => aliases.includes(value)) ?? -1
   ]);
   const hasField = name => columns.some(([field, index]) => name === field && index >= 0);
   const hasSerial = hasField('serial');
-  if (!hasSerial && !hasField('sku') && !hasField('accession') && !hasField('location')) {
-    throw Error('Include a serial, SKU, accession, or location column in the CSV.');
+  if (!hasSerial && !['sku', 'accession', 'location', ...fields.map(field => field.key)].some(hasField)) {
+    throw Error('Include a serial, SKU, accession, location, or a published custom column in the CSV.');
   }
   const records = new Map();
   for (const row of rows) {
@@ -140,13 +141,17 @@ function printText(value) {
   return { text, bytes };
 }
 
+function fieldName(settings, key) {
+  return (Object.hasOwn(FIELDS, key) ? FIELDS[key] : settings.fieldNames?.get(key) ?? key).toLowerCase();
+}
+
 function labelContent(settings, layout, record) {
   const { font, width, height } = layout;
   const value = record[settings.field];
-  if (!value) throw Error('Serial ' + record.serial + ' has no ' + FIELDS[settings.field].toLowerCase() + ' value.');
+  if (!value) throw Error('Serial ' + record.serial + ' has no ' + fieldName(settings, settings.field) + ' value.');
   const bottom = settings.bottom ? record[settings.bottom] : '';
   if (settings.bottom && !bottom) {
-    throw Error('Serial ' + record.serial + ' has no ' + FIELDS[settings.bottom].toLowerCase() + ' value for the bottom field.');
+    throw Error('Serial ' + record.serial + ' has no ' + fieldName(settings, settings.bottom) + ' value for the bottom field.');
   }
   const padding = 1.2;
   const codes = barcodeValues(value);
@@ -190,26 +195,29 @@ function labelContent(settings, layout, record) {
 
 export function buildJob(settings, layout, records) {
   const allRecords = settings.mode === 'all';
+  const manual = settings.mode === 'manual';
   const repeat = Number(settings.repeat);
   const startSlot = Number(settings.startSlot ?? 1);
   if (!Number.isInteger(repeat) || repeat < 1) throw Error('Enter a whole number of copies per record.');
   if (!Number.isInteger(startSlot) || startSlot < 1 || startSlot > layout.limit) {
     throw Error('Start at label must be between 1 and ' + layout.limit + '.');
   }
-  if (!records && (allRecords || settings.field !== 'serial' || (settings.bottom && settings.bottom !== 'serial'))) {
+  if (!manual && !records && (allRecords || settings.field !== 'serial' || (settings.bottom && settings.bottom !== 'serial'))) {
     throw Error('Add CSV records for the selected print options.');
   }
-  const from = allRecords ? 0 : serialKey(settings.from);
-  const to = allRecords ? records.size - 1 : serialKey(settings.to);
+  const from = allRecords || manual ? 0 : serialKey(settings.from);
+  const to = manual ? 0 : (allRecords ? records.size - 1 : serialKey(settings.to));
   if (to < from) throw Error('To Sl. must be greater than or equal to From Sl.');
   const recordCount = to - from + 1;
   if (recordCount * repeat > MAX_LABELS) {
     throw Error('Generate up to 5,000 labels per PDF. Reduce the range or repetition.');
   }
 
-  const padded = !allRecords && (/^0[0-9]/.test(settings.from) || /^0[0-9]/.test(settings.to));
+  const padded = !allRecords && !manual && (/^0[0-9]/.test(settings.from) || /^0[0-9]/.test(settings.to));
   const serialLength = padded ? Math.max(settings.from.length, settings.to.length) : 0;
-  const selected = allRecords ? records.values() : serialRange(from, to, serialLength, records);
+  const selected = manual
+    ? [manualRecord(settings)]
+    : (allRecords ? records.values() : serialRange(from, to, serialLength, records));
   const labels = [];
   for (const record of selected) {
     const label = labelContent(settings, layout, record);
@@ -217,6 +225,18 @@ export function buildJob(settings, layout, records) {
   }
   const skipped = startSlot - 1;
   return { labels, skipped, pageCount: Math.ceil((labels.length + skipped) / layout.limit) };
+}
+
+function manualRecord(settings) {
+  const barcode = settings.manualBarcode?.trim();
+  if (!barcode) throw Error('Enter a value for the barcode.');
+  const record = { serial: '1', [settings.field]: barcode };
+  if (settings.bottom && settings.bottom !== settings.field) {
+    const bottom = settings.manualBottom?.trim();
+    if (!bottom) throw Error('Enter a value for the bottom field.');
+    record[settings.bottom] = bottom;
+  }
+  return record;
 }
 
 function* serialRange(from, to, serialLength, records) {
