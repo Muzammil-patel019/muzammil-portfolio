@@ -185,7 +185,22 @@ function changePage(step) {
   if (!pageCount) return;
   previewPage = Math.min(Math.max(previewPage + step, 0), pageCount - 1);
   renderPage();
+  animatePreview();
 }
+
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+function animatePreview() {
+  if (reduceMotion.matches) return;
+  const graphic = byId('showSheet').checked ? byId('sheet') : byId('labelPreview');
+  graphic.getAnimations().forEach(animation => animation.cancel());
+  graphic.animate(
+    [{ opacity: 0.55, transform: 'translateY(5px) scale(.985)' }, { opacity: 1, transform: 'none' }],
+    { duration: 210, easing: 'cubic-bezier(.2,.7,.25,1)' },
+  );
+}
+
+byId('previewSwitch').addEventListener('change', animatePreview);
 
 function updatePreview() {
   const settings = settingsOfForm();
@@ -454,6 +469,11 @@ function loadSampleRecords() {
 }
 
 byId('sample').addEventListener('click', loadSampleRecords);
+byId('enterOne').addEventListener('click', () => {
+  setFields({ mode: 'manual' });
+  refresh();
+  form.elements.manualBarcode.focus();
+});
 
 function uploadCsv(file) {
   if (!file) return;
@@ -527,22 +547,51 @@ const query = new URLSearchParams(location.search);
 const requestedTemplate = query.get('template');
 const workspaceRequested = query.get('workspace') === '1';
 const oldCustomerLink = query.has('customer');
-if (!workspaceRequested && !oldCustomerLink) chooseLabelTemplate(requestedTemplate);
+const customerEntry = workspaceRequested || oldCustomerLink;
+if (customerEntry) {
+  byId('introCopy').textContent = 'Access the templates and print settings assigned to your account.';
+  showAccessPanel();
+} else chooseLabelTemplate(requestedTemplate);
 refresh();
+
+function showAccessPanel(message) {
+  byId('workspaceGate').hidden = false;
+  byId('printingSteps').hidden = true;
+  byId('workbench').hidden = true;
+  if (message) {
+    byId('accessMessage').textContent = message;
+    byId('accessLinks').hidden = false;
+  }
+}
 
 async function loadPublishedCatalog() {
   try {
     if (oldCustomerLink && !workspaceRequested) {
-      message('customerStatus', 'Customer setups now open through Customer workspace. Sign in to access yours.');
+      showAccessPanel('Sign in to open your assigned templates and saved options.');
       return;
     }
     const response = await fetch(workspaceRequested ? '/api/barcode-workspace' : '/api/barcode-catalog');
     if (!response.ok) {
-      if (workspaceRequested) message('customerStatus', 'Open Customer workspace and sign in to load your setup.', true);
+      if (workspaceRequested) {
+        const needsSignIn = response.status === 401 || response.status === 403;
+        showAccessPanel(needsSignIn
+          ? 'Sign in to open your assigned templates and saved options.'
+          : 'We couldn’t load your assigned templates. Reopen your workspace to try again.');
+      }
       return;
     }
     const { catalog, customer } = await response.json();
-    if (customer) message('customerStatus', 'Customer setup · ' + customer.name);
+    if (workspaceRequested && !customer) {
+      showAccessPanel('Sign in to open your assigned templates and saved options.');
+      return;
+    }
+    if (customer) {
+      message('customerStatus', 'Customer setup · ' + customer.name);
+      byId('workspaceGate').hidden = true;
+      byId('printingSteps').hidden = false;
+      byId('workbench').hidden = false;
+      byId('introCopy').textContent = 'Use your assigned templates and export a print-ready PDF.';
+    }
     if (!customer && !catalog.fields.length && !catalog.stocks.length && !catalog.templates.length) return;
     publishedFields = catalog.fields;
     for (const { key, name } of publishedFields) {
@@ -563,7 +612,7 @@ async function loadPublishedCatalog() {
     if (!labelTemplateSelect.value && labelTemplates.has(preset)) chooseLabelTemplate(preset);
     refresh();
   } catch {
-    if (workspaceRequested) message('customerStatus', 'Could not load your workspace. Try opening Customer workspace again.', true);
+    if (workspaceRequested) showAccessPanel('We couldn’t load your assigned templates. Reopen your workspace to try again.');
   }
 }
 

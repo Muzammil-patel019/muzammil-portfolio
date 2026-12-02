@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#122f26">
+<meta name="theme-color" content="#17213a">
 <title>Barcode Designer</title>
 <link rel="stylesheet" href="/barcode-designer/style.css">
 <script type="module" src="/barcode-designer/app.js"></script>
@@ -20,17 +20,25 @@
 </header>
 <main class="wrap">
   <div class="intro">
-    <h1>Design and print barcode labels</h1>
-    <p>Choose a template, add your records, and get a print-ready PDF.</p>
+    <h1>Print barcode labels</h1>
+    <p id="introCopy">Use a template, add your records, and export a print-ready PDF without signing in.</p>
     <p id="customerStatus" class="status" role="status" hidden></p>
   </div>
-  <nav class="workflow" aria-label="Printing steps">
+  <section id="workspaceGate" class="card access-panel" aria-labelledby="accessHeading" hidden>
+    <h2 id="accessHeading">Customer workspace</h2>
+    <p id="accessMessage" role="status">Loading your assigned templates…</p>
+    <div id="accessLinks" class="actions" hidden>
+      <a class="file-button access-signin" href="/barcode-designer/customer">Sign in</a>
+      <a class="file-button" href="/barcode-designer">Use public designer</a>
+    </div>
+  </section>
+  <nav id="printingSteps" class="workflow" aria-label="Printing steps">
     <a href="#templatePanel"><span aria-hidden="true">1</span> Template</a>
     <a href="#recordsPanel"><span aria-hidden="true">2</span> Records</a>
     <a href="#preview"><span aria-hidden="true">3</span> Preview &amp; print</a>
   </nav>
 
-  <div class="workspace">
+  <div class="workspace" id="workbench">
   <form id="designer" aria-label="Barcode settings" tabindex="-1">
     <section class="card" id="templatePanel" aria-labelledby="templateHeading" tabindex="-1">
       <div class="section-title"><h2 id="templateHeading">Choose a template</h2></div>
@@ -69,7 +77,8 @@
       <p class="status" id="csvStatus" role="status" hidden></p>
       <div class="actions">
         <button type="button" id="sample">Try sample records</button>
-        <a class="file-button" id="downloadSample" href="/barcode-designer/sample-labels.csv" download="sample-labels.csv">Download print CSV</a>
+        <button type="button" id="enterOne">Enter one barcode</button>
+        <a class="text-link sample-link" id="downloadSample" href="/barcode-designer/sample-labels.csv" download="sample-labels.csv">Download print CSV</a>
       </div>
       <details><summary>Paste CSV instead</summary>
         <label>CSV records<textarea name="records" rows="5" spellcheck="false" aria-describedby="csvHelp" placeholder="serial,sku,product&#10;101,SKU-001,Sample item"></textarea></label>
@@ -149,7 +158,6 @@
 
   <aside class="card preview" id="preview" aria-labelledby="previewHeading" tabindex="-1">
     <div class="section-title"><h2 id="previewHeading">Print preview</h2><span id="paperTag" class="tag"></span></div>
-    <div class="preview-meta"><strong id="printCount"></strong><span id="sheetCapacity"></span></div>
     <fieldset class="preview-switch" id="previewSwitch" hidden>
       <legend class="sr-only">Preview view</legend>
       <input type="radio" name="preview-view" id="showLabel" checked>
@@ -167,6 +175,7 @@
       <span id="pageNumber" aria-live="polite"></span>
       <button type="button" id="nextPage">Next</button>
     </nav>
+    <div class="preview-meta"><strong id="printCount"></strong><span id="sheetCapacity"></span></div>
     <p class="status" id="printStatus" role="status" hidden></p>
     <button class="primary print-action" form="designer" type="submit">Generate PDF</button>
     <div class="pdf-actions" id="pdfActions" hidden>
