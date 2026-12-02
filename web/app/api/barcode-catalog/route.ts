@@ -64,7 +64,14 @@ export async function PUT(request: NextRequest) {
       .update({ document: catalog, revision: revision + 1 })
       .eq("id", 1).eq("revision", revision).select(columns).maybeSingle();
     if (result.error?.code === "23514" && result.error.message.includes("assigned accounts must keep their ID")) {
-      return json({ error: "An assigned customer's setup ID was changed or removed. Reload the last published catalog before editing. To retire the setup, turn off customer sign-in." }, 409);
+      const { data: accounts } = await db.from("barcode_customer_accounts").select("customer_id");
+      const ids = new Set(catalog.customers.map(customer => customer.id));
+      const blockedIds = (accounts ?? []).map(account => account.customer_id).filter(id => !ids.has(id));
+      const label = blockedIds.length ? blockedIds.join(", ") : "the assigned customer";
+      return json({
+        error: "Can't publish. The draft is missing the setup ID for " + label + ". Restore the assigned setup and try again.",
+        blockedIds,
+      }, 409);
     }
     if (result.error) throw result.error;
     if (!result.data) return json({ error: "The catalog changed in another tab. Reload before publishing again." }, 409);

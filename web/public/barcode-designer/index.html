@@ -112,16 +112,18 @@
       <label class="print-fields">Start at label<input name="startSlot" type="number" min="1" max="1000" step="1" aria-describedby="slotHint" required></label>
       <p class="hint" id="slotHint">If the first sheet is partly used, enter the next unused position. Count across each row from the top left.</p>
       <details id="recordsPanel">
-        <summary>CSV records</summary>
+        <summary>Print from CSV</summary>
         <div class="records">
-          <label>Paste CSV data<textarea name="records" rows="5" spellcheck="false" aria-describedby="csvHelp" placeholder="serial,sku,product,rate,mrp,margin&#10;101,SKU-001,Sample item,120,150,30"></textarea></label>
-          <p class="hint" id="csvHelp">Include a serial, SKU, accession, location, or published custom column. When serials are omitted, row numbers are used.</p>
-          <p class="status" id="csvStatus" role="status" hidden></p>
           <div class="actions">
-            <label class="file-button">Import CSV<input id="file" type="file" accept=".csv,text/csv"></label>
-            <button type="button" id="sample">Load sample records</button>
-            <a class="file-button" id="downloadSample" href="/barcode-designer/sample-labels.csv" download="sample-labels.csv">Download sample CSV</a>
+            <label class="file-button">Import print CSV<input id="file" type="file" accept=".csv,text/csv"></label>
+            <button type="button" id="sample">Try sample records</button>
+            <a class="file-button" id="downloadSample" href="/barcode-designer/sample-labels.csv" download="sample-labels.csv">Download print example</a>
           </div>
+          <p class="hint" id="csvHelp">Upload one record per row. The preview updates when your file loads.</p>
+          <p class="status" id="csvStatus" role="status" hidden></p>
+          <details><summary>Paste CSV instead</summary>
+            <label>CSV records<textarea name="records" rows="5" spellcheck="false" aria-describedby="csvHelp" placeholder="serial,sku,product&#10;101,SKU-001,Sample item"></textarea></label>
+          </details>
         </div>
       </details>
     </section>

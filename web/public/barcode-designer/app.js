@@ -253,10 +253,18 @@ function chooseLabelTemplate(id) {
   const sample = byId('downloadSample');
   sample.href = '/barcode-designer/sample-labels.csv';
   sample.download = 'sample-labels.csv';
+  byId('csvHelp').textContent = 'Upload one record per row. The preview updates when your file loads.';
   if (!template) return;
 
   importRequest++;
   applyStock(template.stock);
+  const libraryPrint = template.fields.field === 'accession' && template.fields.bottom === 'call';
+  if (libraryPrint) {
+    byId('recordsPanel').open = true;
+    byId('csvHelp').textContent = 'Use accession and callno columns. Keep accession numbers as text to preserve leading zeros.';
+    sample.href = '/barcode-designer/library-sample.csv';
+    sample.download = 'library-sample.csv';
+  }
   setFields({ ...labelDefaults, ...template.fields, manualBarcode: '', manualBottom: '' });
   const url = new URL('/barcode-designer', location.origin);
   if (workspaceRequested) url.searchParams.set('workspace', '1');
@@ -358,6 +366,14 @@ async function importRecords(readSource, example = false) {
 
 function loadSampleRecords() {
   const template = labelTemplates.get(labelTemplateSelect.value);
+  if (!template?.sample && template?.fields.field === 'accession' && template.fields.bottom === 'call') {
+    importRecords(async () => {
+      const response = await fetch('/barcode-designer/library-sample.csv');
+      if (!response.ok) throw Error('Could not load the library example. Try again.');
+      return response.text();
+    }, true);
+    return;
+  }
   if (template?.sample) {
     importRecords(() => template.sample, true);
     return;

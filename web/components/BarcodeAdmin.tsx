@@ -46,11 +46,16 @@ export function BarcodeAdmin() {
   const [scope, setScope] = useState(-1);
   const [published, setPublished] = useState<BarcodeCatalog>(emptyCatalog);
   const [accounts, setAccounts] = useState<Account[]>([]);
+  const [serverBlockedIds, setServerBlockedIds] = useState<string[]>([]);
   const profile = catalog.customers[scope];
   const setup: BarcodeSetup = profile?.setup ?? catalog;
   const assigned = accounts.find(account => account.customer_id === profile?.id) ?? null;
   const isPublished = published.customers.some(customer => customer.id === profile?.id);
   const dirty = catalog !== published;
+  const draftIds = new Set(catalog.customers.map(customer => customer.id));
+  const missingIds = [...new Set([...accounts.map(account => account.customer_id), ...serverBlockedIds])]
+    .filter(id => !draftIds.has(id));
+  const restorable = published.customers.filter(customer => missingIds.includes(customer.id));
 
   const endpoint = "/api/barcode-catalog";
   useEffect(() => {
@@ -113,13 +118,21 @@ export function BarcodeAdmin() {
     }));
   }
 
-  async function loadCsv(file?: File) {
-    if (!file || busy) return;
+  async function loadCsv(file?: File, example = false) {
+    if ((!file && !example) || busy) return;
     setBusy(true);
     try {
-      if (file.size > 80000) throw new Error("Use a catalog CSV smaller than 80 KB.");
-      const result = importSetupCsv(await file.text(), setup);
+      if (file && file.size > 80000) throw new Error("Use a catalog CSV smaller than 80 KB.");
+      let input: string;
+      if (file) input = await file.text();
+      else {
+        const response = await fetch("/barcode-designer/library-catalog-example.csv");
+        if (!response.ok) throw new Error("Could not load the library example. Try again.");
+        input = await response.text();
+      }
+      const result = importSetupCsv(input, setup);
       updateSetup(() => result.setup);
+      if (example && profile) updateProfile({ defaultTemplate: "library-a4" });
       setStatus(result.rows + (result.rows === 1 ? " row loaded." : " rows loaded.") + " Review your draft, then publish.");
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Could not import the catalog CSV.");
@@ -130,7 +143,7 @@ export function BarcodeAdmin() {
 
   async function publish(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!db || revision === null || busy) return;
+    if (!db || revision === null || busy || missingIds.length) return;
     setBusy(true);
     setStatus("");
     try {
@@ -142,7 +155,10 @@ export function BarcodeAdmin() {
         body: JSON.stringify({ catalog, revision }),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error ?? "Publishing failed.");
+      if (!response.ok) {
+        if (Array.isArray(data.blockedIds)) setServerBlockedIds(data.blockedIds);
+        throw new Error(data.error ?? "Publishing failed.");
+      }
       const saved: CatalogState = data;
       setCatalog(saved.catalog);
       setPublished(saved.catalog);
@@ -175,6 +191,19 @@ export function BarcodeAdmin() {
 
     {busy && revision === null && <p role="status">Loading catalog…</p>}
     {revision !== null && <>
+      {missingIds.length > 0 && <section className="notice space-y-2" role="alert">
+        <strong>Catalog can’t be published yet</strong>
+        <p>The draft is missing {missingIds.map(id => {
+          const name = published.customers.find(customer => customer.id === id)?.name;
+          return name ? name + " (" + id + ")" : id;
+        }).join(", ")}. A sign-in account is still tied to each missing setup.</p>
+        {restorable.length === missingIds.length
+          ? <button type="button" disabled={busy} onClick={() => {
+            setCatalog(current => ({ ...current, customers: [...current.customers, ...restorable] }));
+            setStatus("Assigned setups restored. Your other draft edits are ready to publish.");
+          }}>Restore assigned setups</button>
+          : <p>Reload Admin to get the latest published setups.</p>}
+      </section>}
       <div className="panel flex flex-wrap items-center justify-between gap-2">
         <span className="text-sm" aria-live="polite">{dirty ? "Unpublished changes" : "Catalog is published"}</span>
         <div className="flex flex-wrap items-center gap-2">
@@ -184,7 +213,7 @@ export function BarcodeAdmin() {
             setScope(-1);
             setStatus("Draft discarded.");
           }}>Discard draft</button>
-          <button type="submit" form="barcode-catalog-editor" className="btn primary" disabled={busy || !dirty}>
+          <button type="submit" form="barcode-catalog-editor" className="btn primary" disabled={busy || !dirty || missingIds.length > 0}>
             {busy ? "Working…" : "Publish catalog"}
           </button>
         </div>
@@ -227,15 +256,19 @@ export function BarcodeAdmin() {
         </section>
 
         <details className="panel space-y-3">
-          <summary className="cursor-pointer font-semibold">Import catalog CSV</summary>
-          <p className="text-sm text-stone-600">Import into the selected draft. Matching type and ID update existing options. Other options stay in the draft.</p>
+          <summary className="cursor-pointer font-semibold">Set up labels from CSV</summary>
+          <p className="text-sm text-stone-600">This CSV sets up templates and dropdowns for {profile?.name || (profile ? "this customer" : "the public designer")}. Matching IDs update existing options.</p>
+          {profile && <button type="button" onClick={() => void loadCsv(undefined, true)}>Use library example</button>}
           <label>Catalog CSV<input type="file" accept=".csv,text/csv" onChange={event => {
             const file = event.currentTarget.files?.[0];
             event.currentTarget.value = "";
             void loadCsv(file);
           }} /></label>
+          <div className="flex flex-wrap gap-3">
+          <a className="underline" download href="/barcode-designer/library-catalog-example.csv">Download library catalog CSV</a>
           <a className="underline" download="barcode-catalog-example.csv"
-            href={"data:text/csv;charset=utf-8," + encodeURIComponent(setupCsv)}>Download catalog example CSV</a>
+            href={"data:text/csv;charset=utf-8," + encodeURIComponent(setupCsv)}>Download general catalog CSV</a>
+          </div>
         </details>
 
         <Group title="CSV fields" count={setup.fields.length} guidance="Add a dropdown label and a CSV column key. Both barcode and bottom-field menus use these fields."
@@ -287,7 +320,7 @@ export function BarcodeAdmin() {
             </div>;
           })}
         </Group>
-        <button type="submit" className="btn primary" disabled={!dirty}>Publish catalog</button>
+        <button type="submit" className="btn primary" disabled={!dirty || missingIds.length > 0}>Publish catalog</button>
       </fieldset>
       </form>
       {db && profile && isPublished && <BarcodeCustomerAccess key={profile.id}
