@@ -2,7 +2,7 @@ import { buildJob, layoutOf, makePdf, pageLabels, parseRecords, position } from 
 import { labelTemplates } from './templates.js';
 import { bulkRange, defaultBulk, readBulkIds } from './bulk.js';
 import { loadSymbologies, symbolReady, symbols } from './symbols.js';
-import { dotsPerMillimetre, makeZpl } from './printer.js';
+import { dotsPerMillimetre, makeZpl, planZpl, zplBatchHint } from './printer.js';
 
 const byId = id => document.getElementById(id);
 const form = byId('designer');
@@ -270,12 +270,31 @@ async function updatePreview(revision) {
   byId('sheetCapacity').textContent = layout ? layout.limit + (layout.limit === 1 ? ' slot per page' : ' slots per page') : '';
   byId('previewSwitch').hidden = !job;
   byId('exportSvg').disabled = !job?.labels?.length;
-  byId('exportZpl').disabled = !job?.labels?.length || layout?.limit !== 1;
-  byId('zplHint').textContent = layout?.limit === 1
-    ? 'Match the resolution to your ZPL-compatible printer. A raw ZPL file is not a PDF.'
-    : 'Select a paper or roll preset with one label per page to enable ZPL.';
   previewState = { layout, job };
+  updateZplAvailability();
   renderPage();
+}
+
+function updateZplAvailability() {
+  const button = byId('exportZpl');
+  const hint = byId('zplHint');
+  const { layout, job } = previewState ?? {};
+  button.disabled = true;
+  if (layout?.limit !== 1) {
+    hint.textContent = 'Select a paper or roll preset with one label per page to enable ZPL.';
+    return;
+  }
+  if (!job?.labels.length) {
+    hint.textContent = 'Add a valid label before exporting ZPL.';
+    return;
+  }
+  try {
+    const plan = planZpl(layout, job, Number(byId('printerDpi').value));
+    hint.textContent = zplBatchHint(plan);
+    button.disabled = plan.groups > plan.maxGroups;
+  } catch (error) {
+    hint.textContent = error.message;
+  }
 }
 
 function refresh() {
@@ -835,6 +854,10 @@ function saveExport(blob, filename) {
 }
 
 symbolSelect.addEventListener('change', refresh);
+byId('printerDpi').addEventListener('change', () => {
+  message('exportStatus', '');
+  updateZplAvailability();
+});
 byId('exportSvg').addEventListener('click', () => {
   try {
     const { layout, job } = previewState;

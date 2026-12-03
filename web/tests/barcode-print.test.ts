@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { buildJob, layoutOf, makePdf, pageLabels } from "../public/barcode-designer/labels.js";
 import { alternativeSymbol, loadSymbologies, symbols } from "../public/barcode-designer/symbols.js";
-import { dotsPerMillimetre, zplFields, zplGraphic } from "../public/barcode-designer/printer.js";
+import { dotsPerMillimetre, planZpl, zplBatchHint, zplFields, zplGraphic } from "../public/barcode-designer/printer.js";
 
 const roll = {
   format: "custom", paperWidth: 76.2, paperHeight: 50.8,
@@ -95,4 +95,22 @@ test("large thermal labels split into the printer's maximum graphic field size",
     rows += Number(size) / Number(bytesPerRow);
   }
   assert.equal(rows, height);
+});
+
+test("thermal preflight reports the per-file limit and counts copies as one record", () => {
+  const settings = { ...roll, paperWidth: 50, paperHeight: 25, width: 50, height: 25,
+    mode: "range", from: "000001", to: "000534", repeat: 2 };
+  const layout = layoutOf(settings);
+  const job = buildJob(settings, layout, null);
+  assert.equal(job.labels.length, 1068);
+  assert.equal(job.labels[94].value, "000048");
+  assert.equal(planZpl(layout, job, 203).maxGroups, 1200);
+  const plan = planZpl(layout, job, 300);
+  assert.equal(plan.groups, 534);
+  assert.equal(plan.maxGroups, 533);
+  assert.match(zplBatchHint(plan), /534 of 533.*Actual Size/);
+  const largeRoll = { ...layout, paperWidth: 101.6, paperHeight: 152.4 };
+  assert.equal(planZpl(largeRoll, job, 203).maxGroups, 96);
+  assert.equal(planZpl(largeRoll, job, 300).maxGroups, 42);
+  assert.throws(() => planZpl(largeRoll, job, 600), /too large.*Actual Size/);
 });

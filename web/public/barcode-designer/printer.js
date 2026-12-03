@@ -33,7 +33,8 @@ export function zplFields(data, width, height) {
   return fields.join('\n');
 }
 
-export function makeZpl(layout, job, dpi, canvas = document.createElement('canvas')) {
+// Hex encoding uses two characters per raster byte. Leave headroom for ZPL commands.
+export function planZpl(layout, job, dpi) {
   if (layout.limit !== 1 || job.skipped) throw Error('Choose a roll preset or set one label per page for ZPL.');
   const scale = dotsPerMillimetre(dpi);
   if (!scale) throw Error('Choose a supported printer resolution.');
@@ -41,15 +42,26 @@ export function makeZpl(layout, job, dpi, canvas = document.createElement('canva
   const height = Math.round(layout.paperHeight * scale);
   const rasterSize = Math.ceil(width / 8) * height;
   if (width > 4000 || height > 6000 || rasterSize > 1_000_000) {
-    throw Error('This roll size is too large for ZPL export. Check the label dimensions and printer DPI.');
+    throw Error('This roll size is too large for ZPL at ' + dpi + ' dpi. Use PDF at Actual Size (100%).');
   }
   let groups = 0;
   for (let i = 0; i < job.labels.length; i++) {
     if (job.labels[i] !== job.labels[i - 1]) groups++;
   }
-  if (2 * rasterSize * groups > 24_000_000) {
-    throw Error('This ZPL batch is too large. Export fewer distinct labels per file.');
-  }
+  const maxGroups = Math.floor(24_000_000 / (2 * rasterSize));
+  return { scale, width, height, groups, maxGroups };
+}
+
+export function zplBatchHint({ groups, maxGroups }) {
+  return 'This job uses ' + groups.toLocaleString() + ' of ' + maxGroups.toLocaleString() +
+    ' label records per ZPL file at this size and resolution. Copies of a record share one slot.' +
+    (groups > maxGroups ? ' Use PDF at Actual Size (100%) or export smaller batches.' : '');
+}
+
+export function makeZpl(layout, job, dpi, canvas = document.createElement('canvas')) {
+  const plan = planZpl(layout, job, dpi);
+  if (plan.groups > plan.maxGroups) throw Error(zplBatchHint(plan));
+  const { scale, width, height } = plan;
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });

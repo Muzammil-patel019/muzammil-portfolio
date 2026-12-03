@@ -51,3 +51,27 @@ test("existing library bulk queue still prints selected IDs and rejects sheet-mo
   await expect(page.getByRole("button", { name: "Download ZPL" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Generate PDF" })).toBeEnabled();
 });
+
+test("library roll shows the ZPL batch limit before export and keeps PDF available", async ({ page }) => {
+  await page.route("**/api/barcode-catalog", route => route.fulfill({ json: {
+    catalog: { fields: [], stocks: [], templates: [], bulk: { enabled: true, types: [{
+      name: "Accession Number", template: "", stock: "50x25", prefix: "Accn No",
+      format: "digits", length: 6, upload: true, paste: true, range: true, enabled: true,
+    }] } },
+  } }));
+  await page.goto("/barcode-designer");
+  await page.getByRole("button", { name: "Print a list of IDs" }).click();
+  await page.locator("#bulkText").fill(Array.from({ length: 534 }, (_, i) =>
+    String(i + 1).padStart(6, "0")).join("\n"));
+  await page.getByRole("button", { name: "Review pasted IDs" }).click();
+  await page.getByRole("button", { name: /add .* queue/i }).click();
+  await expect(page.locator("#printCount")).toContainText("534 labels");
+  await page.getByText("Thermal printers & other exports").click();
+  await expect(page.locator("#zplHint")).toContainText(/534 of 1.?200/);
+  await expect(page.getByRole("button", { name: "Download ZPL" })).toBeEnabled();
+  await page.getByLabel("Printer resolution").selectOption("300");
+  await expect(page.locator("#zplHint")).toContainText("534 of 533");
+  await expect(page.locator("#zplHint")).toContainText("PDF at Actual Size (100%)");
+  await expect(page.getByRole("button", { name: "Download ZPL" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Generate PDF" })).toBeEnabled();
+});
