@@ -61,6 +61,8 @@
               <option value="40x20">Roll · 40 × 20 mm</option>
               <option value="50x25">Roll · 50 × 25 mm</option>
               <option value="60x40">Roll · 60 × 40 mm</option>
+              <option value="76.2x50.8">Roll · 3 × 2 in</option>
+              <option value="101.6x152.4">Roll · 4 × 6 in</option>
             </select>
           </label>
         </div>
@@ -151,7 +153,7 @@
         <label>To Sl.<input name="to" type="text" inputmode="numeric" pattern="[0-9]{1,12}" maxlength="12" required></label>
       </div>
       <div id="manualFields" class="grid two print-fields" hidden>
-        <label><span id="manualBarcodeLabel">Barcode value</span><input name="manualBarcode" maxlength="80" disabled required></label>
+        <label><span id="manualBarcodeLabel">Barcode value</span><input name="manualBarcode" maxlength="1024" disabled required></label>
         <label id="manualBottomField" hidden><span id="manualBottomLabel">Bottom value</span><input name="manualBottom" maxlength="100" disabled required></label>
       </div>
       <label class="print-fields" id="regularStart">Start at label<input name="startSlot" type="number" min="1" max="1000" step="1" aria-describedby="slotHint" required></label>
@@ -235,13 +237,30 @@
     </nav>
     <div class="preview-meta"><strong id="printCount"></strong><span id="sheetCapacity"></span></div>
     <p class="hint" id="bulkPrintType" hidden></p>
+    <label class="format-choice">Barcode format
+      <select name="symbology" id="symbology" form="designer" aria-describedby="symbologyHint"></select>
+    </label>
+    <p class="hint" id="symbologyHint"></p>
     <p class="status" id="printStatus" role="status" hidden></p>
     <button class="primary print-action" form="designer" type="submit">Generate PDF</button>
     <div class="pdf-actions" id="pdfActions" hidden>
       <a id="pdfLink" target="_blank" rel="noopener">Open PDF</a>
       <a id="pdfDownload" download="barcode-labels.pdf">Download PDF</a>
     </div>
-    <p class="hint print-hint">Code 128 · Print at Actual Size (100%).</p>
+    <p class="hint print-hint">Match the paper size in your printer settings. Print at Actual Size (100%), not Fit to page.</p>
+    <details class="printer-options">
+      <summary>Thermal printers &amp; other exports</summary>
+      <p class="hint">PDF works with your normal printer driver. For a printer that accepts raw ZPL, choose its label size and resolution, then send the downloaded file through your printer's utility. The website does not install drivers or send print jobs directly.</p>
+      <label class="format-choice">Printer resolution
+        <select id="printerDpi"><option value="203">203 dpi (8 dots/mm)</option><option value="300">300 dpi (12 dots/mm)</option><option value="600">600 dpi (24 dots/mm)</option></select>
+      </label>
+      <div class="actions">
+        <button type="button" id="exportZpl" disabled>Download ZPL</button>
+        <button type="button" id="exportSvg" disabled>Download first label SVG</button>
+      </div>
+      <p class="hint" id="zplHint" aria-live="polite">ZPL requires a one-label-per-page roll layout and a ZPL-compatible printer.</p>
+      <p class="status" id="exportStatus" role="status" hidden></p>
+    </details>
     <a class="mobile-jump" href="#designer">Back to settings</a>
   </aside>
   </div>

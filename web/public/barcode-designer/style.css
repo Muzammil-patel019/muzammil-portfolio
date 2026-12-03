@@ -295,3 +295,7 @@ label.print-fields{max-width:13rem}
 @media (max-width: 520px) {
   .bulk-source { grid-template-columns: minmax(0, 1fr); }
 }
+
+.format-choice { display: grid; gap: .35rem; }
+.printer-options { margin-top: .75rem; border-top: 1px solid var(--line, #dce6df); padding-top: .65rem; }
+.printer-options .actions { margin-top: .75rem; }
