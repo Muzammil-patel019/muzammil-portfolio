@@ -12,6 +12,7 @@ export default async function Page() {
           <p className="eyebrow">PORTFOLIO / PROJECTS</p>
           <h1>Automation in healthcare software.</h1>
           <p>Selected client work across desktop and web test automation.</p>
+          <p><a href="/tools">Open the browser toolbox →</a></p>
         </div>
         <Projects projects={r.projects} />
       </main>

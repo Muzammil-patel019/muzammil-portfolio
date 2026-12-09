@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; img-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Browser tools for CSV, JSON, images and text, plus Barcode Designer. No file uploads.">
+  <title>Toolbox | Muzammil Patel</title>
+  <link rel="stylesheet" href="/tools/workbench.css">
+  <script defer src="/tools/workbench.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to tools</a>
+<header class="top"><div class="wrap nav">
+  <a class="brand" href="https://muzammilpatel.com"><span class="mark" aria-hidden="true">MP</span> Muzammil Patel</a>
+  <a class="back" href="https://muzammilpatel.com/projects">Portfolio ↗</a>
+</div></header>
+<main class="wrap" id="main">
+  <section class="intro" aria-labelledby="title">
+    <div class="hero">
+      <div class="eyebrow"><span class="dot"></span> THE PERSONAL TOOLBOX</div>
+      <h1 id="title">Everyday tools.<br><em>Right in your browser.</em></h1>
+      <p class="lede">Check a label batch, format JSON, or shrink an image. No account, no uploads.</p>
+      <div class="tags"><span>On-device processing</span><span>No install</span></div>
+    </div>
+    <div id="drop" class="drop">
+      <div class="drop-icon" aria-hidden="true">↓</div>
+      <h2>Drop a file here</h2>
+      <p>CSV, JSON, PNG, JPEG, WebP or plain text. We’ll open the matching tool.</p>
+      <label class="button primary" for="file-input">Choose a file</label>
+      <input id="file-input" class="visually-hidden" type="file" aria-label="Choose a file">
+      <p class="file-note">One file at a time · up to 10 MB</p>
+    </div>
+  </section>
+  <p id="status" class="feedback" role="status" aria-live="polite"></p>
+  <section aria-labelledby="catalog">
+    <div class="section-head">
+      <div><p class="eyebrow">THE COLLECTION</p><h2 id="catalog">Find a tool</h2></div>
+      <label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Search tools" aria-label="Search tools"><kbd>/</kbd></label>
+    </div>
+    <div id="filters" class="filters" aria-label="Tool categories">
+      <button data-filter="All" aria-pressed="true">All tools</button><button data-filter="Data" aria-pressed="false">Data</button><button data-filter="Images" aria-pressed="false">Images</button><button data-filter="Text" aria-pressed="false">Text</button><button data-filter="Labels" aria-pressed="false">Labels</button><button data-filter="Saved" aria-pressed="false">★ Saved</button>
+    </div>
+    <div id="cards" class="cards"></div>
+    <noscript>Enable JavaScript to use the browser tools.</noscript>
+  </section>
+  <section id="workspace" class="workspace" hidden aria-labelledby="tool-title">
+    <div class="section-head"><div><p class="eyebrow">WORKSPACE</p><h2 id="tool-title" tabindex="-1"></h2></div><button id="clear" class="button">Close tool</button></div>
+    <p id="tool-description"></p>
+    <div id="text-work">
+      <label for="source" class="field">Input</label>
+      <textarea id="source" spellcheck="false"></textarea>
+    </div>
+    <div id="image-work" hidden>
+      <label class="field" for="image-format">Output format</label>
+      <select id="image-format"><option value="image/webp">WebP</option><option value="image/jpeg">JPEG</option><option value="image/png">PNG</option></select>
+      <div id="quality-row"><label for="quality" class="field">Quality <output id="quality-value" for="quality">82%</output></label><input id="quality" type="range" value="82" min="20" max="100"></div>
+      <img id="preview" alt="Selected image preview" hidden>
+    </div>
+    <div class="actions">
+      <button class="button primary" id="run">Run tool</button>
+      <button class="button" id="compact" hidden>Minify</button>
+      <button class="button" id="copy" hidden>Copy result</button>
+      <button class="button" id="save" hidden>Download result</button>
+    </div>
+    <p id="result-status" class="feedback" role="status" aria-live="polite"></p>
+    <pre id="result" hidden tabindex="0" aria-label="Tool output"></pre>
+  </section>
+  <footer>Files stay in the current tab. Only saved tool names are remembered in this browser.</footer>
+</main>
+</body>
+</html>
