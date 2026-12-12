@@ -4,22 +4,23 @@
   "email": "muzammilp1162@gmail.com",
   "phone": "+91 7204947143",
   "location": "Bengaluru, India",
-  "summary": "Test Automation Engineer experienced in manual and automated testing of healthcare desktop and web applications for Philips and GE Healthcare. Builds reusable automation with C#, Python, Java, FlaUI, Selenium, and TestComplete.",
+  "summary": "Test Automation Engineer with 2+ years of experience in manual and automated testing for healthcare desktop and web applications. I build system tests with C# and SpecFlow, web tests with Java and Selenium, and desktop tests with Python and TestComplete.",
   "skills": [
     "C#",
     "Python",
     "Java",
     "SQL",
     "FlaUI",
-    "Selenium",
+    "Selenium WebDriver",
     "TestComplete",
     "NUnit",
     "SpecFlow",
-    "Cucumber",
     "Gherkin",
     "BDD",
     "Postman",
     "Agile",
+    "Git",
+    "Jenkins",
     "GitHub Actions",
     "Azure DevOps"
   ],
@@ -28,46 +29,61 @@
       "id": "azurion",
       "name": "IGT Azurion",
       "client": "Philips",
-      "dates": "September 2025 \u2013 Present",
+      "dates": "July 2025 – Present",
       "type": "Desktop",
-      "tools": ["C#", "FlaUI", "NUnit", "SpecFlow"],
+      "tools": [
+        "C#",
+        "SpecFlow",
+        "FlaUI",
+        "Azure DevOps",
+        "Jenkins"
+      ],
       "bullets": [
-        "Developed reusable WPF automation components for UI navigation and synchronization.",
-        "Implemented expected-versus-actual procedure validation across system configurations.",
-        "Built screenshot, OCR, XML/JSON, and failure-investigation helpers."
+        "Developed C# and SpecFlow system tests for patient record creation, study preparation, procedure initiation, and image review.",
+        "Verified diagnostic log generation and export and patient table geometry in service workflows. Used DLL-based adapters to simulate hardware.",
+        "Ran tests from a separate workstation across acquisition and review displays. Used FlaUI on accessible UI controls and image matching and OCR on Sense screens.",
+        "Created and executed manual test cases in Azure DevOps against user stories and acceptance criteria. Logged defects, investigated causes with developers, and retested fixes.",
+        "Integrated automated tests into Jenkins CI/CD, investigated failures, and maintained verification evidence and execution reports.",
+        "Used GitHub Copilot and in-house AI tools to draft Gherkin scenarios and performed basic API checks in Postman."
       ]
     },
     {
       "id": "elever",
-      "name": "Elever",
-      "client": "GE Healthcare",
-      "dates": "April 2025 \u2013 September 2025",
+      "name": "Elevar",
+      "client": "GE HealthCare",
+      "dates": "May 2025 – August 2025",
       "type": "Web",
-      "tools": ["Java", "Selenium"],
+      "tools": [
+        "Java",
+        "Selenium WebDriver",
+        "GitHub Actions"
+      ],
       "bullets": [
-        "Designed manual test cases for functional, regression, UI, validation, boundary, and negative testing.",
-        "Translated user stories and business requirement documents into detailed test scenarios and cases.",
-        "Automated healthcare web workflows using Java and Selenium, with reusable step definitions and feature files.",
-        "Participated in daily stand-ups, sprint planning, and retrospectives to support Agile delivery."
+        "Developed Java and Selenium WebDriver tests for web workflows using the Page Object Model and reusable test utilities.",
+        "Ran cross-browser regression tests in Chrome and Microsoft Edge, investigated failures, and updated tests as workflows changed.",
+        "Supported automated test execution in GitHub Actions and contributed to sprint planning and code reviews."
       ]
     },
     {
       "id": "ct",
       "name": "CT-Incisive",
       "client": "Philips",
-      "dates": "April 2024 \u2013 March 2025",
-      "type": "Web",
-      "tools": ["Python", "TestComplete", "Cucumber", "Gherkin"],
+      "dates": "April 2024 – March 2025",
+      "type": "Desktop",
+      "tools": [
+        "Python",
+        "TestComplete",
+        "BDD",
+        "Gherkin"
+      ],
       "bullets": [
-        "Designed automated web application tests using Python and TestComplete, with execution on CT physical machines.",
-        "Validated complete user workflows through end-to-end, functional, regression, and sanity testing across multiple builds.",
-        "Created common custom methods and parameterized tests, reducing automation maintenance by 40%.",
-        "Implemented BDD with Cucumber and Gherkin; built reusable step definitions and feature files to improve maintainability and scalability.",
-        "Executed manual and automated test cases and batches on CT physical machines; analyzed reports, resolved script issues, and maintained stability.",
-        "Worked with developers and QA teams to investigate defects, and collaborated regularly with clients to develop test cases.",
-        "Mentored junior team members in Java and Cucumber test automation and shared practices for consistent quality."
+        "Developed and maintained Python and TestComplete automation for CT-Incisive desktop workflows.",
+        "Created Gherkin scenarios and reusable TestComplete keywords and Python utilities for repeatable test execution.",
+        "Verified DICOM and imaging workflows, patient table movement, and UI status indicators.",
+        "Executed smoke and regression tests for releases, retested defect fixes, and reviewed test execution reports.",
+        "Investigated failures with developers and improved object identification and UI synchronization."
       ]
     }
   ],
-  "education": "Bachelor of Engineering \u2014 Computer Science Engineering\nVisvesvaraya Technological University | August 2019 \u2013 August 2023 | CGPA: 8.0"
+  "education": "Bachelor of Engineering — Computer Science Engineering\nVisvesvaraya Technological University | August 2019 – August 2023 | CGPA: 7.99"
 }
