@@ -1,0 +1,235 @@
+/* Featured work on the public homepage. */
+.work-showcase {
+  --inset: clamp(16px, 2vw, 28px);
+  --edge: var(--ink);
+  min-width: 0;
+  background: #fffdf8;
+  border: 1.5px solid var(--edge);
+  border-radius: 16px;
+  box-shadow: 6px 6px 0 var(--edge);
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+
+.showcase-topline,
+.showcase-controls,
+.showcase-meta,
+.showcase-tools {
+  display: flex;
+  align-items: center;
+}
+
+.showcase-topline {
+  min-height: 60px;
+  gap: 12px;
+  padding: 8px var(--inset);
+  font: bold 0.78rem/1.4 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.showcase-count {
+  margin-left: auto;
+  color: var(--muted);
+  font-weight: 400;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.showcase-controls {
+  gap: 6px;
+}
+
+.showcase-controls button {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--edge);
+  border-radius: 50%;
+}
+
+.showcase-art {
+  background-color: #e7dffa;
+  background-image: radial-gradient(#c8bbe4 1px, transparent 1px);
+  background-size: 16px 16px;
+  border-block: 1px solid var(--edge);
+  padding: 6px 0 14px;
+}
+
+/* The three icon centers in the 380-unit SVG are 120 units apart. */
+.showcase-art svg {
+  width: min(100%, 340px);
+  margin-inline: auto;
+  color: #26232e;
+}
+
+.showcase-process {
+  width: min(94.737%, 322.1px);
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  text-align: center;
+  font: bold 0.68rem/1.35 var(--mono);
+  letter-spacing: 0.045em;
+}
+
+.showcase-detail {
+  padding: 22px var(--inset) 10px;
+}
+
+.showcase-meta {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font: 0.72rem/1.5 var(--mono);
+  color: var(--muted);
+}
+
+.showcase-category {
+  font-weight: bold;
+  text-transform: uppercase;
+  color: var(--accent);
+  letter-spacing: 0.025em;
+}
+
+.showcase-detail h2 {
+  margin: 8px 0 10px;
+  font-size: clamp(1.875rem, 7.5cqi, 2.5rem);
+  line-height: 1.06;
+  font-weight: 750;
+  letter-spacing: -0.05em;
+}
+
+.showcase-description {
+  margin: 0 0 14px;
+  min-height: 3lh;
+  font-size: 0.96rem;
+  line-height: 1.5;
+}
+
+.showcase-tools {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.showcase-tools span {
+  padding: 4px 8px;
+  background: #f1edf9;
+  border-radius: 5px;
+  font: 0.74rem/1.45 var(--mono);
+}
+
+.showcase-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  min-height: 44px;
+  font-size: 0.9rem;
+  font-weight: 650;
+  color: var(--accent);
+}
+
+.showcase-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.showcase-picker {
+  display: flex;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--edge);
+  border-radius: 0 0 14px 14px;
+  overflow: hidden;
+}
+
+.showcase-picker button {
+  flex: 1 1 7rem;
+  min-width: 0;
+  min-height: 50px;
+  padding: 10px 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.35;
+  outline-offset: -5px;
+}
+
+.showcase-picker button + button {
+  border-left: 1px solid var(--line);
+}
+
+.showcase-picker button[aria-pressed="true"] {
+  color: var(--paper);
+  background: var(--ink);
+}
+
+.work-showcase button:focus-visible {
+  outline-color: currentColor;
+}
+
+@media (hover: hover) {
+  .work-showcase .showcase-controls button:hover,
+  .work-showcase .showcase-picker button[aria-pressed="false"]:hover {
+    background: #e7dffa;
+    color: #26232e;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .showcase-detail {
+    animation: project-in 200ms ease-out;
+  }
+
+  @keyframes project-in {
+    from { opacity: 0.6; transform: translateY(4px); }
+    to { opacity: 1; transform: none; }
+  }
+}
+
+@container (max-width: 365px) {
+  .showcase-topline {
+    font-size: 0.68rem;
+    letter-spacing: 0;
+    padding-inline: 12px;
+    gap: 8px;
+  }
+
+  .showcase-controls button {
+    width: 38px;
+    height: 38px;
+  }
+
+  .showcase-picker button {
+    flex-basis: 30%;
+    font-size: 0.76rem;
+  }
+
+  .showcase-process {
+    font-size: 0.61rem;
+  }
+}
+
+@media screen {
+  html[data-theme="dark"] .hero-actions .button.secondary {
+    background: #302b3c;
+    border-color: #9489a9;
+    color: #f0e9fc;
+  }
+
+  html[data-theme="dark"] .hero-actions .button.secondary:hover {
+    border-color: var(--accent);
+  }
+
+  html[data-theme="dark"] .hero .work-showcase {
+    --edge: #655b75;
+    background: #25232d;
+    box-shadow: 6px 6px 0 #100e17;
+  }
+
+  html[data-theme="dark"] .hero .work-showcase .showcase-art {
+    background-color: #362e49;
+    background-size: 16px 16px;
+    background-image: radial-gradient(#544669 1px, transparent 1px);
+  }
+}

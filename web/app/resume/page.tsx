@@ -8,10 +8,10 @@ export default async function Page() {
   return (
     <>
       <Header />
-      <main id="main" className="subpage-main">
+      <main id="main" className="subpage-main profile-resume">
         <div className="subpage-hero">
           <p className="eyebrow">PORTFOLIO / RESUME</p>
-          <h1>Experience and technical skills.</h1>
+          <h1>{r.name} <em>/ Resume</em></h1>
         </div>
         <div className="resume-toolbar">
           <DownloadResume resume={r} label="Download latest PDF" />

@@ -58,7 +58,7 @@ test("tailored copies preserve the master and export the edited content", async 
     .getByRole("button", { name: "Master profile master", exact: true })
     .click();
   await expect(page.locator("#ct-tools")).toHaveValue(
-    "Python, TestComplete, Cucumber, Gherkin",
+    "Python, TestComplete, BDD, Gherkin",
   );
   await expect(page.locator("#resume-layout")).toHaveValue("comfortable");
   await page
@@ -143,9 +143,57 @@ test("cream portfolio restores the headline and interactive work showcase", asyn
   await expect(
     page.getByRole("button", { name: "Download PDF", exact: true }),
   ).toBeVisible();
-  await page.goto("/projects");
+  const picker = page.locator(".showcase-picker");
+  await expect(picker.locator('[aria-pressed="true"]')).toHaveText("IGT Azurion");
+  await page.getByRole("button", { name: "Next project" }).click();
+  await expect(picker.locator('[aria-pressed="true"]')).toHaveText("Elevar");
+  await picker.getByRole("button", { name: "CT-Incisive" }).click();
+  await expect(page.locator(".showcase-detail h2")).toHaveText("CT-Incisive");
+  await page.getByRole("link", { name: "Explore this project" }).click();
+  await expect(page).toHaveURL(/\/projects#project-ct$/);
+  const names = page.locator(".project-info h2");
   await page.getByRole("button", { name: "Desktop", exact: true }).click();
-  await expect(page.locator(".experience-grid article")).toHaveCount(1);
+  await expect(names).toHaveText(["IGT Azurion", "CT-Incisive"]);
   await page.getByRole("button", { name: "Web", exact: true }).click();
-  await expect(page.locator(".experience-grid article")).toHaveCount(2);
+  await expect(names).toHaveText(["Elevar"]);
+  await page.getByRole("button", { name: "All work" }).click();
+  await expect(names).toHaveCount(3);
+});
+
+test("featured work and resume actions stay distinct in both themes", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await page.goto("/");
+  const background = (selector: string) =>
+    page.locator(selector).first().evaluate((node) => getComputedStyle(node).backgroundColor);
+
+  for (const theme of ["light", "dark"]) {
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    expect(await background(".hero-actions a.button")).not.toBe(await background(".hero-actions .secondary"));
+    expect(await background('.showcase-picker [aria-pressed="true"]')).not.toBe(
+      await background('.showcase-picker [aria-pressed="false"]'),
+    );
+    for (const width of [320, 390, 768, 921, 1440]) {
+      await page.setViewportSize({ width, height: 880 });
+      const labels = await page.locator(".showcase-process span").evaluateAll((nodes) =>
+        nodes.map((node) => node.getBoundingClientRect().toJSON()),
+      );
+      expect(labels).toHaveLength(3);
+      expect(labels[0].right).toBeLessThanOrEqual(labels[1].left + 1);
+      expect(labels[1].right).toBeLessThanOrEqual(labels[2].left + 1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    }
+    if (theme === "light") await page.getByRole("button", { name: "Toggle dark mode" }).click();
+  }
+});
+
+test("homepage PDF download returns a resume and restores the action", async ({ page }) => {
+  await page.goto("/");
+  const button = page.getByRole("button", { name: "Download PDF", exact: true });
+  const file = page.waitForEvent("download");
+  await button.click();
+  const download = await file;
+  expect(download.suggestedFilename()).toBe(resumeFilename());
+  expect((await readFile((await download.path())!)).subarray(0, 5).toString()).toBe("%PDF-");
+  await expect(button).toBeEnabled();
+  await expect(page.locator(".download-status")).toContainText("PDF ready");
 });

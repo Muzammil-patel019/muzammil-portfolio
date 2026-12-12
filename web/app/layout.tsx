@@ -1,7 +1,10 @@
 import { ThemeToggle } from "@/components/ThemeToggle";
 import type { Metadata } from "next";
+import "@fontsource-variable/dm-sans";
 import "./globals.css";
 import "./refinement.css";
+import "./public-profile.css";
+import "./showcase.css";
 export const metadata: Metadata = {
   title: "Muzammil Patel — Test Automation Engineer",
   description:

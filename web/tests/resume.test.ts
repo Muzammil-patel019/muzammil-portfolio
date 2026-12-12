@@ -7,8 +7,8 @@ test("default profile retains approved project timelines", () => {
   assert.deepEqual(
     r.projects.map((p) => p.dates),
     [
-      "September 2025 – Present",
-      "April 2025 – September 2025",
+      "July 2025 – Present",
+      "May 2025 – August 2025",
       "April 2024 – March 2025",
     ],
   );
@@ -52,7 +52,7 @@ test("tailored project tools do not mutate the master", () => {
   assert.deepEqual(master.projects[2].tools, [
     "Python",
     "TestComplete",
-    "Cucumber",
+    "BDD",
     "Gherkin",
   ]);
   assert.deepEqual(resumeSchema.parse(tailored).projects[2].tools, [

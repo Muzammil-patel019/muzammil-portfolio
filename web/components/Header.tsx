@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useEffect, useRef } from "react";
-export function Header() {
+export function Header({ name = "Muzammil Patel" }: { name?: string }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const header = useRef<HTMLElement>(null),
@@ -37,8 +37,8 @@ export function Header() {
         Skip to content
       </a>
       <header className="site-header" ref={header}>
-        <Link className="brand" href="/" aria-label="Muzammil Patel home">
-          mp<span>.</span>
+        <Link className="brand" href="/" aria-label={`${name} home`}>
+          mp<span>.</span><strong>{name}</strong>
         </Link>
         <nav
           id="main-nav"

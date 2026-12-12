@@ -7,10 +7,10 @@ export default async function Page() {
   return (
     <>
       <Header />
-      <main id="main" className="subpage-main">
+      <main id="main" className="subpage-main profile-projects">
         <div className="subpage-hero">
           <p className="eyebrow">PORTFOLIO / PROJECTS</p>
-          <h1>Automation in healthcare software.</h1>
+          <h1>Automation <em>projects.</em></h1>
           <p>Selected client work across desktop and web test automation.</p>
         </div>
         <Projects projects={r.projects} />

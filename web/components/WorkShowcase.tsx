@@ -1,4 +1,5 @@
 "use client";
+import { ArrowUpRight } from "@/components/ArrowUpRight";
 import { useState } from "react";
 import type { Resume } from "@/lib/resume";
 
@@ -13,11 +14,34 @@ export function WorkShowcase({ projects }: { projects: Resume["projects"] }) {
   return (
     <aside className="work-showcase" aria-label="Selected automation work">
       <div className="showcase-topline">
-        <span>INSIDE MY WORK</span>
-        <span>
+        <span>Featured work</span>
+        <span className="showcase-count">
           {String(index + 1).padStart(2, "0")} /{" "}
           {String(projects.length).padStart(2, "0")}
         </span>
+        {projects.length > 1 && (
+          <div className="showcase-controls">
+            {[-1, 1].map((direction) => (
+              <button
+                key={direction}
+                type="button"
+                aria-label={direction < 0 ? "Previous project" : "Next project"}
+                onClick={() => step(direction)}
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d={direction < 0 ? "M20 12H4m7-7-7 7 7 7" : "M4 12h16m-7-7 7 7-7 7"}
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
       <div className="showcase-art" aria-hidden="true">
         <svg viewBox="0 0 380 150" fill="none">
@@ -88,12 +112,13 @@ export function WorkShowcase({ projects }: { projects: Resume["projects"] }) {
         </div>
       </div>
       <div className="showcase-detail" key={project.id}>
-        <p className="showcase-category">
-          {project.type.toUpperCase()} AUTOMATION /{" "}
-          {project.client.toUpperCase()}
-        </p>
+        <div className="showcase-meta">
+          <span className="showcase-category">
+            {project.client} / {project.type} automation
+          </span>
+          <span className="showcase-date">{project.dates}</span>
+        </div>
         <h2>{project.name}</h2>
-        <p className="showcase-date">{project.dates}</p>
         <p className="showcase-description">
           {project.bullets[0] || "Explore the project experience below."}
         </p>
@@ -104,34 +129,8 @@ export function WorkShowcase({ projects }: { projects: Resume["projects"] }) {
         </div>
         <a className="showcase-link" href={`/projects#project-${project.id}`}>
           Explore this project{" "}
-          <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
-            <path
-              d="M5 19 19 5M5 5h14v14"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-            />
-          </svg>
+          <ArrowUpRight />
         </a>
-      </div>
-      <div className="showcase-controls">
-        <span>TAKE A CLOSER LOOK</span>
-        <div>
-          <button
-            type="button"
-            aria-label="Previous project"
-            onClick={() => step(-1)}
-          >
-            ←
-          </button>
-          <button
-            type="button"
-            aria-label="Next project"
-            onClick={() => step(1)}
-          >
-            →
-          </button>
-        </div>
       </div>
       <div
         className="showcase-picker"
@@ -149,7 +148,7 @@ export function WorkShowcase({ projects }: { projects: Resume["projects"] }) {
           </button>
         ))}
       </div>
-      <p className="showcase-announcement" role="status">
+      <p className="showcase-announcement sr-only" role="status">
         Showing {project.name}, {project.client}.
       </p>
     </aside>

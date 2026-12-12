@@ -12,6 +12,7 @@
     "postinstall": "node scripts/copy-statement-worker.mjs && node scripts/copy-barcode-engine.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/dm-sans": "5.3.1",
     "@react-pdf/renderer": "^4.3.1",
     "@supabase/supabase-js": "^2.80.0",
     "@tesseract.js-data/eng": "1.0.0",
