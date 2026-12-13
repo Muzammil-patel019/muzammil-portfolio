@@ -3,6 +3,7 @@ import { groupSkills } from "@/lib/resume-layout";
 import { DownloadResume } from "@/components/DownloadResume";
 import { Header } from "@/components/Header";
 import { WorkShowcase } from "@/components/WorkShowcase";
+import { PortfolioIntro } from "@/components/PortfolioIntro";
 import { Projects } from "@/components/Projects";
 import { publicResume } from "@/lib/server";
 export const dynamic = "force-dynamic";
@@ -39,6 +40,7 @@ export default async function Home() {
           </div>
           <WorkShowcase projects={r.projects} />
         </section>
+        <PortfolioIntro />
         <section className="section" id="experience">
           <div className="section-heading">
             <p className="eyebrow">01 / Experience</p>
