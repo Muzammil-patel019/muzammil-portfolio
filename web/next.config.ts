@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 const config: NextConfig = {
   poweredByHeader: false,
+  // Vercel loads PDFKit's standard fonts via CommonJS at runtime.
+  outputFileTracingIncludes: {
+    "/api/pdf": ["./node_modules/pdfkit/js/standard-fonts/**/*.cjs"],
+  },
   async rewrites() {
     const host = [{ type: "host" as const, value: "lab.muzammilpatel.com" }];
     return {
