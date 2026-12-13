@@ -75,3 +75,43 @@ test("library roll shows the ZPL batch limit before export and keeps PDF availab
   await expect(page.getByRole("button", { name: "Download ZPL" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Generate PDF" })).toBeEnabled();
 });
+
+test("Excel CSV shows its filename and keeps the batch after a malformed upload", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/api/barcode-catalog", route =>
+    route.fulfill({ json: { catalog: { fields: [], stocks: [], templates: [] } } }),
+  );
+  await page.goto("/barcode-designer");
+  await page.getByText("Paper and template options").click();
+  await page.getByLabel("Paper or roll preset").selectOption("50x25");
+  const file = page.getByLabel("Upload print CSV");
+  await file.setInputFiles({
+    name: "excel-export.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from('\uFEFFaccession,callno\r\n000044,"624, BHA"\r\n000048,"005.1 ""DEV"""\r\n000103,519.5 PAT\r\n'),
+  });
+  const status = page.locator("#csvStatus");
+  const count = page.locator("#printCount");
+  const preview = page.locator("#labelPreview");
+  await expect(status).toContainText("excel-export.csv · 3 records loaded");
+  await expect(count).toContainText("3 labels");
+  await expect(preview).toContainText("624, BHA");
+
+  await file.setInputFiles({
+    name: "malformed-export.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from('accession,callno\r\n000777,"Missing closing quote\r\n'),
+  });
+  await expect(status).toContainText("Close the quoted field");
+  await expect(status).toContainText("Your previous records are still loaded.");
+  await expect(count).toContainText("3 labels");
+  await expect(preview).toContainText("000044");
+  await page.getByRole("button", { name: "Generate PDF" }).click();
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("link", { name: "Download PDF" }).click(),
+  ]);
+  const pdf = await readFile(await download.path(), "latin1");
+  expect(pdf).toMatch(/^%PDF-/);
+  expect(pdf).toContain("/Count 3");
+});

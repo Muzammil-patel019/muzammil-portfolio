@@ -746,9 +746,6 @@ async function importRecords(readSource, example = false, fileName = '') {
     if (request !== importRequest) return;
     const records = parseRecords(source, publishedFields);
     if (!records) throw Error('The CSV is empty.');
-    sampleSource = example ? source : null;
-    uploadedFile = fileName ? { name: fileName, source } : null;
-    cachedSource = undefined;
     if (!labelTemplateSelect.value && form.elements.field.value === 'serial' &&
         !form.elements.bottom.value && [...records.values()].every(record => record.accession && record.call)) {
       setFields({ field: 'accession', bottom: 'call', barcodePrefix: 'Accn No', bottomPrefix: 'Call No' });
@@ -758,6 +755,11 @@ async function importRecords(readSource, example = false, fileName = '') {
       records: source, mode: 'all',
       from: records.get(keys[0]).serial, to: records.get(keys[keys.length - 1]).serial
     });
+    // Textareas normalize CSV line endings. Track the value used by the preview.
+    const previewSource = form.elements.records.value;
+    sampleSource = example ? previewSource : null;
+    uploadedFile = fileName ? { name: fileName, source: previewSource } : null;
+    cachedSource = undefined;
     refresh();
   } catch (error) {
     if (request === importRequest) {
