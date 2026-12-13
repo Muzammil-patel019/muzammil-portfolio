@@ -39,7 +39,7 @@
         "Jenkins"
       ],
       "bullets": [
-        "Developed C# and SpecFlow system tests for patient record creation, study preparation, procedure initiation, and image review.",
+        "Automated approximately 30 Azurion test cases in C# and SpecFlow across hospital and service workflows, including patient and procedure setup and image review.",
         "Verified diagnostic log generation and export and patient table geometry in service workflows. Used DLL-based adapters to simulate hardware.",
         "Ran tests from a separate workstation across acquisition and review displays. Used FlaUI on accessible UI controls and image matching and OCR on Sense screens.",
         "Created and executed manual test cases in Azure DevOps against user stories and acceptance criteria. Logged defects, investigated causes with developers, and retested fixes.",
@@ -85,5 +85,8 @@
       ]
     }
   ],
-  "education": "Bachelor of Engineering — Computer Science Engineering\nVisvesvaraya Technological University | August 2019 – August 2023 | CGPA: 7.99"
+  "education": "Bachelor of Engineering — Computer Science Engineering\nVisvesvaraya Technological University | August 2019 – August 2023 | CGPA: 7.99",
+  "employer": "AlgoShack Technologies",
+  "employmentDates": "April 2024 – Present",
+  "website": "https://muzammilpatel.com"
 }

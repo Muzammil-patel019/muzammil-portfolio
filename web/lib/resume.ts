@@ -24,6 +24,8 @@ export const resumeSchema = z.object({
       "Include each resume section once.",
     )
     .optional(),
+  employer: z.string().trim().max(120).optional(),
+  employmentDates: z.string().trim().max(100).optional(),
   linkedin: profileURL.optional(),
   website: profileURL.optional(),
   certifications: z.string().max(3000).optional(),

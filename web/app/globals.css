@@ -168,7 +168,8 @@
 .resume-preview .resume-skill-groups dd {
   margin: 0;
 }
-.resume-preview .resume-project + .resume-project {
+.resume-preview .resume-project + .resume-project,
+.resume-preview .resume-employer + .resume-project {
   margin-top: 22px;
 }
 .resume-preview .resume-project-heading {
@@ -283,7 +284,8 @@
 .resume-comfortable .resume-dates {
   font-size: 11.5px;
 }
-.resume-comfortable .resume-project + .resume-project {
+.resume-comfortable .resume-project + .resume-project,
+.resume-comfortable .resume-employer + .resume-project {
   margin-top: 30px;
 }
 .resume-comfortable li {

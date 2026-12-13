@@ -44,10 +44,12 @@ export default async function Home() {
             <p className="eyebrow">01 / Experience</p>
             <h2>Healthcare <em>automation.</em></h2>
           </div>
-          <div className="employer">
-            <h3>AlgoShack Technologies</h3>
-            <p>Test Automation Engineer · April 2024 – Present</p>
-          </div>
+          {r.employer && (
+            <div className="employer">
+              <h3>{r.employer}</h3>
+              <p>{[r.title, r.employmentDates].filter(Boolean).join(" · ")}</p>
+            </div>
+          )}
           <Projects projects={r.projects} compact />
         </section>
         {r.skills.length > 0 && (

@@ -60,3 +60,14 @@ test("tailored project tools do not mutate the master", () => {
     "Selenium",
   ]);
 });
+
+test("approved employer, overall tenure, portfolio and quantified work survive parsing", () => {
+  const r = resumeSchema.parse(seed);
+  assert.equal(r.employer, "AlgoShack Technologies");
+  assert.equal(r.employmentDates, "April 2024 – Present");
+  assert.equal(r.website, "https://muzammilpatel.com");
+  assert.match(r.projects.find((p) => p.id === "azurion")!.bullets[0], /approximately 30 Azurion test cases/);
+  const { employer, employmentDates, ...legacy } = r;
+  assert.equal(resumeSchema.parse(legacy).employer, undefined);
+  assert.equal(resumeSchema.parse(legacy).employmentDates, undefined);
+});

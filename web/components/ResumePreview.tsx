@@ -20,8 +20,20 @@ export function ResumePreview({ resume: r }: { resume: Resume }) {
       </dl>
     ),
     projects:
-      r.projects.length > 0 &&
-      r.projects.map((p) => (
+      r.projects.length > 0 && (
+      <>
+        {r.employer && (
+          <div className="resume-employer">
+            <div className="resume-project-heading">
+              <div>
+                <h4>{r.employer}</h4>
+                <p className="resume-client">{r.title}</p>
+              </div>
+              {r.employmentDates && <p className="resume-dates">{r.employmentDates}</p>}
+            </div>
+          </div>
+        )}
+        {r.projects.map((p) => (
         <section className="resume-project" key={p.id}>
           <div className="resume-project-heading">
             <div>
@@ -44,7 +56,9 @@ export function ResumePreview({ resume: r }: { resume: Resume }) {
               ))}
           </ul>
         </section>
-      )),
+        ))}
+      </>
+    ),
     education: r.education && <p className="resume-education">{r.education}</p>,
     certifications: textLines(r.certifications).length > 0 && (
       <ul>

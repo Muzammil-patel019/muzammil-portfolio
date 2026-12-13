@@ -631,6 +631,23 @@ export function Editor() {
               Keep the most relevant work first. Describe what you did and the
               result.
             </p>
+            <div className="grid gap-x-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="employer">Employer (optional)</label>
+                <input id="employer" maxLength={120}
+                  value={resume.employer || ""}
+                  onChange={(e) => change({ ...resume, employer: e.target.value })}
+                />
+              </div>
+              <div>
+                <label htmlFor="employmentDates">Overall employment dates (optional)</label>
+                <input id="employmentDates" maxLength={100}
+                  value={resume.employmentDates || ""}
+                  onChange={(e) => change({ ...resume, employmentDates: e.target.value })}
+                  placeholder="April 2024 – Present"
+                />
+              </div>
+            </div>
             {resume.projects.map((p, index) => (
               <fieldset
                 key={p.id}

@@ -157,8 +157,20 @@ export function ResumePDF({ resume: r }: { resume: Resume }) {
                 <Text style={s.section} minPresenceAhead={85}>
                   PROFESSIONAL EXPERIENCE
                 </Text>
+                {r.employer && (
+                  <View style={s.project} wrap={false}>
+                    <View style={s.projectHead}>
+                      <View style={s.projectTitleBlock}>
+                        <Text style={s.title}>{r.employer}</Text>
+                        <Text style={s.client}>{r.title}</Text>
+                      </View>
+                      {r.employmentDates && <Text style={s.dates}>{r.employmentDates}</Text>}
+                    </View>
+                  </View>
+                )}
                 {r.projects.map((p) => (
-                  <View key={p.id} style={s.project} wrap>
+                  <View key={p.id} style={s.project}
+                    wrap={p.bullets.length > 3 || p.bullets.join(" ").length > 600}>
                     <View wrap={false}>
                       <View style={s.projectHead}>
                         <View style={s.projectTitleBlock}>
