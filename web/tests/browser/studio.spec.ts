@@ -132,12 +132,12 @@ test("sticky editor actions save edits and remain reachable while scrolling", as
   ).toBeInViewport();
 });
 
-test("cream portfolio restores the headline and interactive work showcase", async ({
+test("portfolio introduces Muzammil and keeps the interactive work showcase", async ({
   page,
 }) => {
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: "Good software. Bad day for bugs." }),
+    page.getByRole("heading", { name: "Muzammil Patel" }),
   ).toBeVisible();
   await expect(page.locator(".experience-grid article")).toHaveCount(3);
   await expect(

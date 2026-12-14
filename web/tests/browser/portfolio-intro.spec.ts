@@ -1,30 +1,29 @@
 import { expect, test } from "@playwright/test";
 
 for (const width of [390, 1440]) {
-  test(`portfolio intro loads on demand and plays at ${width}px`, async ({ page }) => {
+  test(`portfolio intro is part of the hero and does not load media at ${width}px`, async ({ page, request }) => {
     await page.setViewportSize({ width, height: 900 });
-    const media = page.waitForResponse((r) => new URL(r.url()).pathname === "/media/portfolio-intro.mp4");
     const fetched: string[] = [];
-    page.on("request", (request) => {
-      if (new URL(request.url()).pathname === "/media/portfolio-intro.mp4") fetched.push(request.url());
+    page.on("request", req => {
+      if (new URL(req.url()).pathname === "/media/portfolio-intro.mp4") fetched.push(req.url());
     });
     await page.goto("/");
-    await expect(page.locator("#portfolio-intro video")).toHaveCount(0);
+    const intro = page.getByRole("region", { name: "Muzammil Patel" });
+    await expect(intro.getByRole("heading", { name: "Muzammil Patel", level: 1 })).toBeInViewport();
+    await expect(intro.getByText("Test Automation Engineer", { exact: true })).toBeVisible();
+    await expect(intro.getByRole("link", { name: "Read my resume" })).toBeVisible();
+    await expect(intro.getByRole("link", { name: "Watch intro · 10s" })).toHaveAttribute("href", "/media/portfolio-intro.mp4");
+    await expect(page.locator("details#portfolio-intro, video, #barcode-motion")).toHaveCount(0);
     expect(fetched).toEqual([]);
-    const summary = page.locator("#portfolio-intro summary");
-    await summary.focus();
-    await summary.press("Enter");
-    const video = page.locator("#portfolio-intro video");
-    await expect(video).toBeVisible();
-    expect(await video.evaluate((el: HTMLVideoElement) => el.paused && !el.autoplay && el.playsInline)).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    await video.evaluate((el: HTMLVideoElement) => { void el.play().catch(() => {}); });
-    const response = await media;
-    expect([200, 206]).toContain(response.status());
-    expect(response.headers()["content-type"]).toContain("video/mp4");
-    await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.currentTime)).toBeGreaterThan(0);
-    expect(await video.evaluate((el: HTMLVideoElement) => el.duration)).toBeCloseTo(10, 1);
-    await summary.press("Enter");
-    await expect(video).toHaveCount(0);
+    const media = await request.get("/media/portfolio-intro.mp4", { headers: { Range: "bytes=0-31" } });
+    expect([200, 206]).toContain(media.status());
+    expect(media.headers()["content-type"]).toContain("video/mp4");
   });
 }
+
+test("the signature underline remains static when reduced motion is set", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "dark" });
+  await page.goto("/");
+  await expect(page.locator("#portfolio-intro-title path")).toHaveCSS("animation-name", "none");
+});
