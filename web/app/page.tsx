@@ -3,44 +3,45 @@ import { groupSkills } from "@/lib/resume-layout";
 import { DownloadResume } from "@/components/DownloadResume";
 import { Header } from "@/components/Header";
 import { WorkShowcase } from "@/components/WorkShowcase";
-import { PortfolioIntro } from "@/components/PortfolioIntro";
 import { Projects } from "@/components/Projects";
 import { publicResume } from "@/lib/server";
 export const dynamic = "force-dynamic";
 export default async function Home() {
   const r = await publicResume();
+  const [firstName, ...lastName] = r.name.trim().split(/\s+/);
   return (
     <>
       <Header name={r.name} />
       <main id="main" className="profile-home">
-        <section className="hero">
+        <section className="hero" id="portfolio-intro" aria-labelledby="portfolio-intro-title">
           <div className="hero-copy">
             <p className="eyebrow">
               <span>{r.title}</span>{r.location && <span>{r.location}</span>}
             </p>
-            <h1>
-              Good software.
-              <br />
-              <em>Bad day<svg viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden="true">
-                <path d="M4 16Q105 -2 296 7Q143 7 5 20Z" fill="currentColor" />
-              </svg></em>
-              <br />
-              for bugs<span className="headline-dot">.</span>
+            <h1 id="portfolio-intro-title" className="hero-name">
+              {firstName}{lastName.length > 0 && <>{" "}<em>{lastName.join(" ")}
+                <svg viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                  <path d="M4 15 Q134 1 296 8" fill="none" stroke="currentColor" strokeWidth="4"
+                    strokeLinecap="round" pathLength="1" />
+                </svg>
+              </em></>}
             </h1>
-            <p className="intro">{r.summary}</p>
+            <p className="intro">I test medical imaging systems and web apps. On Philips Azurion and CT, I automate workflows and investigate test failures.</p>
             <div className="hero-actions">
               <a className="button" href="/resume">
                 Read my resume <ArrowUpRight />
               </a>
               <DownloadResume resume={r} secondary />
               <a className="text-link" href="#experience">
-                Explore my experience <span aria-hidden="true">↓</span>
+                See my work <span aria-hidden="true">↓</span>
+              </a>
+              <a className="text-link hero-intro-film" href="/media/portfolio-intro.mp4" type="video/mp4">
+                Watch intro · 10s <ArrowUpRight />
               </a>
             </div>
           </div>
           <WorkShowcase projects={r.projects} />
         </section>
-        <PortfolioIntro />
         <section className="section" id="experience">
           <div className="section-heading">
             <p className="eyebrow">01 / Experience</p>

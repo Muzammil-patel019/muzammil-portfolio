@@ -233,3 +233,23 @@
 @media (prefers-reduced-motion: no-preference) {
   .profile-home .hero-copy > * { animation-duration: 420ms; animation-delay: 0ms; }
 }
+
+/* The homepage opens with the person, not a separate video panel. */
+.profile-home .hero h1.hero-name {
+  font-size: clamp(2.4rem, 7.3vw, 6.2rem);
+  line-height: .99;
+  overflow-wrap: anywhere;
+}
+.hero-name em { position: relative; }
+.hero h1.hero-name em svg { bottom: -.085em; height: .17em; }
+.hero-intro-film { text-underline-offset: 4px; }
+@media (prefers-reduced-motion: no-preference) {
+  .hero-name path {
+    stroke-dasharray: 1 1.1;
+    animation: hero-name-stroke .67s .25s ease-out both;
+  }
+  @keyframes hero-name-stroke {
+    from { stroke-dashoffset: 1.04; }
+    to { stroke-dashoffset: 0; }
+  }
+}
