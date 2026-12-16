@@ -310,3 +310,11 @@ header{margin-top:clamp(2px,1.4vh,20px)} header .tag{font-size:11px;letter-spaci
 .game.underBed #scene{background:linear-gradient(#050605f7 0%,#070807d9 16%,transparent 39%,transparent 62%,#060706db 84%,#030403 100%)}
 .game.underBed #warning{top:78%;background:transparent;letter-spacing:.04em;font:clamp(12px,3.4vh,17px) Mono;max-width:94vw}
 .game.underBed #toast{visibility:hidden}
+
+/* Keep two-line item and breaker notices below the action on short phones. */
+@media (orientation:landscape) and (max-height:425px){
+ .game #toast{bottom:1.6vh;padding:5px 10px;line-height:1.18}
+}
+@media (orientation:portrait) and (max-width:540px){
+ .game #toast{bottom:.6vh;max-width:88vw;padding:4px 10px;line-height:1.18}
+}
