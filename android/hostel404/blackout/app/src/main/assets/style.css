@@ -273,3 +273,21 @@ header{margin-top:clamp(2px,1.4vh,20px)} header .tag{font-size:11px;letter-spaci
  .recordActions .reply button{font-size:14px}
  .recordActions #sharePage{border:1px solid #708380;border-radius:4px}
 }
+
+/* Evidence is readable in either orientation. On short screens scroll the file, not the entire game. */
+.sheet:has(.caseLayout){width:min(94vw,840px);padding:16px}
+.caseLayout{display:grid;grid-template-columns:1.12fr 1fr;gap:20px;margin-top:10px}
+.caseLayout p{font-size:14px;line-height:1.45;margin:9px 0}
+#fileTask{border-left:2px solid #e7b76e;padding-left:12px;color:#ecd9b8;font:14px/1.4 Text}
+.caseLayout article{border-top:1px solid #ffffff25;padding-top:11px;margin-top:12px}
+.caseLayout article small{font:11px Mono;letter-spacing:.06em;color:#ddb78e}
+.sealOrder{font:13px Mono;text-align:center;padding:9px 0;background:#31221d;color:#ffe4ba}
+.stampRows{display:grid;grid-template-columns:.55fr 1fr 1fr;align-items:center;padding:10px 6px 15px;background:#e4d2af;color:#30281d;gap:8px 4px;font:12px Mono}
+.stampRows>small{color:#70533f;letter-spacing:0;font:11px Mono}
+.stampRows>div{display:flex;justify-content:flex-start;align-items:center;gap:3px;min-height:17px}
+.stampRows i{display:block;flex:0 1 9px;aspect-ratio:1;min-width:5px;border:1px solid #413120;border-radius:1px}
+.stampRows i:nth-child(3n){margin-right:2px}
+.stampRows .filled{background:#3d291d}
+.stampRows em{font:11px Mono;color:#794838}
+#caseOpen,#shareCopy,#compare{width:100%;background:#d9c399;color:#24221c;min-height:44px;margin-top:6px;border-radius:2px}
+@media(max-width:690px){.caseLayout{display:block}.caseLayout>div+div{margin-top:16px}.stampRows>div{gap:2px}}

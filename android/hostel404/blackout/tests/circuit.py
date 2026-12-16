@@ -20,7 +20,7 @@ def host():
   from functools import partial
   with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,directory=work.parents[2]/'web/public')) as serv:
    Thread(target=serv.serve_forever,daemon=True).start()
-   yield f'http://127.0.0.1:{serv.server_port}/game/dev/blackout/0.13.0/index.html'
+   yield f'http://127.0.0.1:{serv.server_port}/game/dev/blackout/0.14.0/index.html'
   return
  url=os.environ['HOST_URL']
  assert urlsplit(url).hostname=='127.0.0.1'
@@ -40,10 +40,24 @@ def use(q,expect):
  wait(q,"!document.getElementById('use').hidden")
  actual=q.locator('#actionText').inner_text().lower()
  assert expect in actual,(expect,actual,q.evaluate('state.grid'))
- rev=q.evaluate('state.grid.rev')
+ rev=q.evaluate('state.book.rev' if expect=='unlock' else 'state.grid.rev')
  click(q,'#use')
- if expect not in ('open fuse','read register','enter code'):wait(q,'state.grid.rev>'+str(rev))
+ if expect=='unlock':wait(q,'state.book.rev>'+str(rev))
+ elif expect not in ('open fuse','read register','enter code'):wait(q,'state.grid.rev>'+str(rev))
  return actual
+def decode(q):
+ # Count the differences in the rendered paper, not the server's answer.
+ code=q.evaluate("""()=>{
+ const marks=document.querySelector('.stampRows').children, rows={};
+ for(let i=3;i<marks.length;i+=3){
+  const a=marks[i+1].querySelectorAll('i'),b=marks[i+2].querySelectorAll('i');
+  if(a.length!==9||b.length!==9)throw Error('missing copy');
+  rows[marks[i].textContent]=[...a].filter((el,j)=>el.className!==b[j].className).length;
+ }
+ return document.querySelector('.sealOrder').textContent.split(' · ').map(key=>rows[key]).join('');
+ }""")
+ assert len(code)==4 and code.isdigit()
+ return code
 def note(q):
  s=q.evaluate('state.grid.note').split(' ')
  answer=[0,0,0];amp=int(s[3]);answer['ABC'.index(s[1])]=amp
@@ -158,8 +172,25 @@ def play():
    p.locator('#noteBack').wait_for()
    if p==q:snap(p,'register')
    click(p,'#noteBack')
-  pins=[p.evaluate('state.pin') for p in ([q,g] if multi else [q])]
-  code=''.join(next(v[i] for v in pins if v[i]!='–') for i in range(4))
+  for actor in ([q,g] if multi else [q,q]):
+   wait(actor,'state.book?.spot!==undefined')
+   spot=actor.evaluate('state.book.spot')
+   x,z,tx,tz,title=locations[spot]
+   pose(actor,x,z,tx,tz)
+   use(actor,'unlock')
+  wait(q,'state.book?.complete')
+  if multi:
+   for actor in [q,g]:
+    wait(actor,'state.book.shareable')
+    click(actor,'#mapOpen');click(actor,'#caseOpen')
+    click(actor,'#shareCopy')
+    wait(actor,'!state.book.shareable')
+    click(actor,'#dismiss')
+  wait(q,'state.book.rows.every(r=>r.before&&r.after)')
+  click(q,'#mapOpen');click(q,'#caseOpen')
+  snap(q,'evidence')
+  code=decode(q)
+  click(q,'#dismiss')
   pose(q,-1.15,9.1,-1.64,10.78)
   use(q,'enter code')
   for k in code+'↵':click(q,'[data-num="'+k+'"]')

@@ -4,17 +4,17 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const assert=require('node:assert/strict');
 const src=name=>fs.readFileSync(path.join(__dirname,'..',name),'utf8');
 const floor=src('app/src/main/assets/world.js').split('function buildHostel')[0];
-const patrol=src('../../../web/public/game/dev/blackout/0.13.0/warden.js');
+const patrol=src('../../../web/public/game/dev/blackout/0.14.0/warden.js');
 const adapter=src('tools/solo-adapter.js');
 const game=vm.createContext({});
 vm.runInContext([floor,patrol,adapter,
  'function bits(n){return n.toString(2).split("1").length-1}',
- 'globalThis.api={hidingSpots,startCircuit,circuitView,useItem}'].join('\n'),game);
-const {hidingSpots,startCircuit,circuitView,useItem}=game.api;
+ 'globalThis.api={recordCase,bookView,hidingSpots,startCircuit,circuitView,useItem}'].join('\n'),game);
+const {recordCase,bookView,hidingSpots,startCircuit,circuitView,useItem}=game.api;
 const layouts=new Set(),orders=new Set();
 for(let k=0;k<512;k++){
  const r=startCircuit(0,!!(k%2));
- const places=r.places,ratings=r.order;
+ const places=r.places,ratings=r.order;r.file=recordCase(r.code);
  assert.equal(new Set(places.map(p=>Math.floor(p/2))).size,5);
  layouts.add(places.join(','));
  orders.add(ratings.join(','));

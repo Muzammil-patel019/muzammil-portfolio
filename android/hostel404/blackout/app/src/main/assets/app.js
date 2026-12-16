@@ -116,7 +116,7 @@ function help(){
  'Stay on floor 4. Check the map for your next clue. Face a drawer, bag, bed or locker up close to search it.',
  'Use the brass key and three fuses. The damaged note fixes one slot. Compare the other two ratings. Wrong wiring attracts the Warden.',
  'Hold the switch beside 404 while a friend pulls the laundry starter. Alone, latch it and run. Hide off the corridor when the engine starts.',
- 'A secondary feed is under the reading desk in 402. Recover the missing name, share your digits and reach the stair landing together.'
+ 'A secondary feed is under the reading desk in 402. Compare the missing student’s records. Count changed beds by seal, then enter your deduction at the stairs.'
  ].map((s,i)=>`<div class="step"><b>0${i+1}</b>${s}</div>`).join('')+button('understood','Got it'));
  on('understood',hide);
 }
@@ -147,7 +147,7 @@ function enter(which){
 }
 function home(){
  scene('home');address=customAddress='';
- $('content').innerHTML=`<header>${tag('Hostel 404 &nbsp; / &nbsp; Floor 4 &nbsp; / &nbsp; v0.13.0')}${soundButton()}</header>
+ $('content').innerHTML=`<header>${tag('Hostel 404 &nbsp; / &nbsp; Floor 4 &nbsp; / &nbsp; v0.14.0')}${soundButton()}</header>
  <section class="menuLeft">${brand}
  <div class="actions">${button('host','Host a game','people')}${button('solo','Play solo','person','')}</div>
  <div class="bar"><button id="help" class="slim">${icon('help')}How to play</button><button id="film" class="slim">▶ Aarav’s tape</button></div></section>
@@ -161,7 +161,7 @@ function home(){
 }
 function join(){
  state=null;scene('guest');
- $('content').innerHTML=`<header>${tag('Block D &nbsp;/&nbsp; Guest &nbsp;/&nbsp; v0.13.0')}${soundButton()}</header>${brand}
+ $('content').innerHTML=`<header>${tag('Block D &nbsp;/&nbsp; Guest &nbsp;/&nbsp; v0.14.0')}${soundButton()}</header>${brand}
  <div class="spacer"></div><div class="joinBox"><h2>Sign the register</h2>
  ${/^\d{6}$/.test(code)?`<p>Stay connected to the host’s Wi-Fi or hotspot. Keep this page open while you play.</p>${nameField}${button('submit','Join game','key')}`:'<p>Scan the code on the host’s phone to join a room.</p>'}</div>`;
  bindSound();if($('name'))enter('join');
@@ -324,7 +324,7 @@ function lobbyStatus(old){
 
 function objective(){
  const g=state.grid;
- if(state.stage===3)return state.pin==='––––'?'Read your register page':'Unlock the stair relay';
+ if(state.stage===3)return !state.book?.rows?'Read your page':!state.book.complete?'Recover the rubbings':!state.book.allRead?'Check every page':'Compare the records';
  if(state.stage===4)return 'Gather at the stairs';
  if(state.stage===5)return 'Leave together';
  return ['Find the brass key','Find fuses · '+bits(g.found)+'/3','Find the wiring note','Wire slot '+'ABC'[g.placed],g.held?'Pull the starter':'Arm the switch','Hide from the Warden','Restore the backup','Read the register'][g.phase];
@@ -332,7 +332,7 @@ function objective(){
 function bits(n){return n.toString(2).split('1').length-1}
 function taskHint(){
  const g=state.grid;
- if(state.stage===3)return 'Read your page in 404. Share the digits, then enter the four-digit code on the keypad at the stair landing.';
+ if(state.stage===3)return fileHint();
  if(state.stage>=4)return 'Meet in the middle of the stair landing and wait for the others.';
  if(g.phase===4&&g.single)return 'Latch the switch by 404. Reach the starter in laundry 405 within '+(g.hard?9:15)+' seconds. You can relatch it.';
  if(g.phase===4&&!g.single)return 'Keep holding the switch at 404 until a friend pulls the generator in laundry 405. Hold E or keep your finger down.';
@@ -415,9 +415,48 @@ function journal(){
  show('Aarav’s file · '+bits(state.evidence)+'/6','<div class="journal">'+(pages||'<p>Records you and your friends find will appear here. Check the amber marks on the map.</p>')+'</div><button class="btn" id="backMap">Back to map</button>');
  on('backMap',openMap);
 }
-function shareControl(){
- if(state.solo||state.stage!==3||state.pin==='––––')return '';
- return '<button class="slim" id="sharePage">Share my digits with everyone</button>';
+function fileHint(){
+ const file=state.book;
+ if(!file?.rows)return 'Everyone must read the page in 404. The paper marks show who changed the roll.';
+ if(file.spot!==undefined){
+  const item=hidingSpots[file.spot][2],room=mapRooms[Math.floor(file.spot/2)].n;
+  const owner=state.players[file.owner];
+  const whose=owner.id===state.me?'your':owner.name+'’s';
+  return 'Take '+whose+' key to the '+item+' in '+room+'. Unlock the compartment. Your own evidence goes to the map.';
+ }
+ if(!file.allRead)return 'Every student must read the original roll in 404.';
+ if(!file.complete)return 'The other keys are still out. Share your copy, then help your friends find their locks.';
+ return 'Compare the matching seals in Case file. The changed beds open the stair relay.';
+}
+function caseNotes(){
+ const lines=[
+  ['WARDEN · Departure slip','“Aarav checked out before supper. His bed was stripped.”'],
+  ['KITCHEN · Tray return','“Aarav returned the last tray after lights out. I heard him answer roll call.”'],
+  ['DUTY BOOK · Carbon copy','“Strike him from the roll before inspection.” The same green ink stains the Warden’s thumb.']
+ ];
+ return lines.map(([label,line],i)=>state.fuses&(1<<i)?'<article><small>'+label+'</small><p>'+line+'</p></article>':'').join('');
+}
+function paperGrid(){
+ const b=state.book;
+ if(!b?.rows)return '';
+ const marks=s=>s?Array.from(s,c=>'<i class="'+(c==='x'?'filled':'empty')+'"></i>').join(''):'<em>Missing</em>';
+ return '<div class="sealOrder">'+b.seals.join(' · ')+'</div><div class="stampRows"><small>Seal</small><small>Original</small><small>Altered</small>'+
+  b.rows.map(row=>'<b>'+row.seal+'</b><div>'+marks(row.before)+'</div><div>'+marks(row.after)+'</div>').join('')+'</div>';
+}
+function fileView(){
+ show('Aarav’s file','<div class="caseLayout"><div id="rubbings"></div><div><div id="fileTask"></div><div class="clippings">'+caseNotes()+'</div></div></div>');
+ updateFile();
+}
+function updateFile(){
+ const file=$('rubbings'),book=state.book;
+ if(!file)return;
+ const key=JSON.stringify(book)||'notes';
+ if(file.dataset.key===key)return;
+ file.dataset.key=key;
+ file.innerHTML=book?.rows?paperGrid()+'<p>Read the seals in the order above. For each row, count the beds that changed from full to empty or empty to full. Skip the unused seal.</p>'+
+  (book.shareable?'<button class="slim" id="shareCopy">Share my rubbing</button>':''):'<p>Someone erased my brother from the register. Each fuse uncovers another statement.</p>';
+ $('fileTask').textContent=book?fileHint():taskHint();
+ on('shareCopy',()=>send('shareCopy'));
 }
 function syncPages(){
  const task=$('mapTask');
@@ -425,22 +464,11 @@ function syncPages(){
   const title=objective(),hint=taskHint();
   if(task.textContent!==title)task.textContent=title;
   if($('mapHint').textContent!==hint)$('mapHint').textContent=hint;
-  const panel=$('mapPages');
-  const visible=state.stage===3 && !state.solo;
-  panel.hidden=!visible;
-  if(visible){
-   $('privateCopy').hidden=state.pin==='––––';
-   $('sharePage').hidden=state.pin==='––––';
-  }
+  $('caseOpen').hidden=!state.fuses;
  }
- if($('teamPage'))$('teamPage').textContent='Shared · '+state.teamPage;
- if($('ownPage'))$('ownPage').textContent=state.pin;
- const button=$('sharePage');
- if(!button)return;
- button.disabled=state.stage!==3||[...state.pin].every((n,i)=>n==='–'||n===state.teamPage[i]);
- button.textContent=state.stage!==3?'Relay online':button.disabled?'Digits shared':'Share '+state.pin+' with everyone';
- button.onclick=()=>send('share',{page:state.pin});
+ updateFile();
 }
+
 function uncharted(floor){
  return state.scatter && !(state.discovered & (1<<floor));
 }
@@ -452,20 +480,17 @@ function openMap(){
  }
  show('Fourth floor',`<div class="mapBox"><canvas id="mapCanvas" width="624" height="494"></canvas><div><div id="callList" aria-live="polite"></div><div class="meta red" id="mapTask"></div><p id="mapHint"></p>
  <p class="small" id="directory"></p>
- <section id="mapPages" hidden>
- <div class="meta" id="privateCopy">Private · <span id="ownPage"></span></div>
- <div class="meta" id="teamPage"></div>
- <button class="slim" id="sharePage">Share my digits with everyone</button>
- </section><div id="register"></div></div></div>`);
- syncCalls();syncPages();on("journal",journal);listPlayers();Game.drawMap()
+ <button class="slim" id="caseOpen">Case file</button>
+ <div id="register"></div></div></div>`);
+ syncCalls();syncPages();on("caseOpen",fileView);listPlayers();Game.drawMap()
 }
 function register(){
  show('Night register',`<div class="recordPage"><div class="paper"><div class="meta">Block D &nbsp; / &nbsp; 04 AUG 2004 &nbsp; / &nbsp; WARDEN</div>
- <p>404 · Name scratched out. Hold the page against the emergency light. The old pen marks spell AARAV. Someone knocks three times.</p><div class="fragment" id="ownPage">${state.pin}</div><div class="meta">Gate relay &nbsp; / &nbsp; digit positions 1–4</div></div>
- <div class="recordActions"><p>${state.pin.includes('–')?'Say the visible digits and their positions. Ask your friends to read their own page.':'Remember these digits for the keypad at the stairs.'}</p>
- ${shareControl()}<div class="reply"><button id="noteBack">Stay silent</button>
+ <p>The Warden wrote “left before supper.” Under the ink, my brother’s signature still dents the paper.</p><div class="fragment" id="ownPage">AARAV</div><div class="meta">Late roll · present</div></div>
+ <div class="recordActions"><p id="recordHint"></p>
+ <div class="reply"><button id="noteBack">Stay silent</button>
  ${state.answered?'':'<button id="answer">Knock back</button>'}</div></div></div>`);
- syncPages();on('noteBack',hide);
+ $('recordHint').textContent=fileHint();on('noteBack',hide);
  on('answer',()=>{
   hide();knock(3);
   answerEdition=state.edition;
@@ -473,8 +498,8 @@ function register(){
  });
 }
 function keypad(){
- show('Gate relay',`<div class="padwrap"><section><div class="meta">Your page &nbsp; <span id="ownPage">${state.pin}</span></div><div class="meta" id="teamPage"></div><div id="entry">_ _ _ _</div><p>Enter all four digits in order. Talk to the others to fill any blanks.</p></section><div class="digits">${['1','2','3','4','5','6','7','8','9','⌫','0','↵'].map(n=>`<button data-num="${n}">${n}</button>`).join('')}</div></div>`);
- syncPages();let attempt='';
+ show('Gate relay',`<div class="padwrap"><section><div class="meta">Count changed beds</div><div id="entry">_ _ _ _</div><p>Follow the seal order. Ignore the unused row.</p><button class="slim" id="compare">Compare records</button></section><div class="digits">${['1','2','3','4','5','6','7','8','9','⌫','0','↵'].map(n=>`<button data-num="${n}">${n}</button>`).join('')}</div></div>`);
+ on('compare',fileView);let attempt='';
  for(const btn of document.querySelectorAll('[data-num]'))btn.onclick=()=>{
   const n=btn.dataset.num;
   tone(355+Number.parseInt(n||'0')*12||280,250,.106,.148);
@@ -591,7 +616,7 @@ function syncGame(old){
  if(g.phase===4)detail=g.single?(g.latch>0?'Latch · '+Math.ceil(g.latch/1000)+'s':'404 → laundry'):g.held?'Switch held · pull now':'Hold 404 · pull 405';
  if(g.phase===5)detail='Leave the corridor';
  if(g.phase===6)detail='Reading desk · 402';
- if(g.phase===7)detail=state.stage===3&&state.pin!=='––––'?state.pin.split('').join(' '):state.stage>=4?'Stay together':'Room 404';
+ if(g.phase===7)detail=state.stage===3?'Map · Case file':state.stage>=4?'Stay together':'Room 404';
  if($('task').textContent!==task)$('task').textContent=task;
  if($('detail').textContent!==detail)$('detail').textContent=detail;
  let count=state.players.filter(p=>!p.away).length;

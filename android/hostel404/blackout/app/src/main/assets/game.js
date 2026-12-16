@@ -95,6 +95,7 @@ const Game=(()=>{
   reach=1;
   if(obj===32){wirePanel();return}
   if(obj===33&&!state.grid.single){holding=true;send();return}
+  if(obj>=40){send('use',{item:obj,bookRev:state.book.rev});return}
   if(obj>=20){send('use',{item:obj,rev:state.grid.rev});return}
   if(obj===8){keypad();return}
   if(obj===7&&state.players.find(p=>p.id===state.me).read){register();return}
@@ -208,11 +209,15 @@ const Game=(()=>{
   if(grid.phase===3)near(32,1.46,-10.7,'Open fuse box',1.9);
   if(grid.phase===4){
    near(33,1.46,-10.7,grid.single?'Latch switch':holding?'Holding…':'Hold switch',1.9);
-   near(34,3.55,3.84,'Pull starter',1.66);
+   if(player.z>3.05)near(34,3.55,3.84,'Pull starter',1.66);
   }
   if(grid.phase===6)near(35,-4.51,.11,'Reset backup',1.55);
   if(state.stage>=2)near(7,0,-14.68,'Read register',2.35);
-  if(state.stage===3)near(8,-1.64,10.78,'Enter code',2.29);
+  if(state.stage===3&&state.book?.spot!==undefined){
+   const i=state.book.spot,[x,z,title]=hidingSpots[i];
+   if(Math.abs(player.x)>2.1&&Math.abs(player.z-(6-6*Math.floor(i/4)))<2.97)near(40+i,x,z,'Unlock '+title,1.64);
+  }
+  if(state.stage===3&&state.book?.allRead&&state.book.complete)near(8,-1.64,10.78,'Enter code',2.29);
   if(candidate!==33)holding=false;
   if(candidate!==obj||by('actionText').textContent!==label){
    obj=candidate;by('use').hidden=obj<0;by('actionText').textContent=label;by('focus').classList.toggle('active',obj>=0)

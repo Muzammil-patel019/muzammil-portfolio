@@ -66,17 +66,44 @@ function wire(r,amps,now){
  if(r.placed===3){r.phase=4;return 'Circuit complete. Switch and generator ready.'}
  return 'Slot accepted. Next: '+'ABC'[r.placed]+'.';
 }
+function recordCase(code){
+ const names=shuffled(['KITE','BELL','MOON','LEAF','OWL']);
+ const rows=names.map((seal,index)=>{
+  const a=Array.from({length:9},()=>Math.random()<.5?'x':'o');
+  const b=a.slice(),count=index<4?Number(code[index]):Math.floor(Math.random()*10);
+  for(const i of shuffled([0,1,2,3,4,5,6,7,8]).slice(0,count))b[i]=a[i]==='x'?'o':'x';
+  return {seal,before:a.join(''),after:b.join('')};
+ });
+ return {seals:names.slice(0,4),rows:rows.sort((a,b)=>a.seal.localeCompare(b.seal)),spots:shuffled([1,5,9]),found:0};
+}
+function bookView(r){
+ const {found,seals,rows,spots}=r.file;
+ const view={found,total:2,rev:found,complete:found===2,allRead:r.read};
+ if(!r.read)return view;
+ if(found<2)Object.assign(view,{spot:spots[found],owner:0});
+ return {...view,seals,rows:rows.map(({seal,before,after})=>({seal,...(found>0?{before}:{}),...(found>1?{after}:{})}))};
+}
+function retrieveRecord(r,p,data){
+ const file=r.file,spot=data.item-40;
+ if(!r.read||file.found===2||data.bookRev!==file.found||spot!==file.spots[file.found])return '';
+ const [x,z]=hidingSpots[spot];
+ if(Math.abs(p.x)<=2.1||Math.abs(p.z-(6-6*Math.floor(spot/4)))>=2.97||Math.hypot(p.x-x,p.z-z)>=1.68)return '';
+ file.found++;
+ return file.found===1?'First rubbing. Find the other copy.':'Both copies recovered. Compare them in your case file.';
+}
+
 function useItem(r,p,data,now){
  const near=(x,z,d)=>Math.hypot(p.x-x,p.z-z)<d;
  const i=data.item;
  if(p.floor!==4||now<r.stun)return '';
+ if(i>=40&&i<52&&r.stage===3)return retrieveRecord(r,p,data);
  if(i===7&&r.stage>=2&&near(0,-14.68,2.45)){
   r.read=true;if(r.stage===2)r.stage=3;
   return 'A name has been erased.';
  }
- if(i===8&&p.z<=10.69&&r.stage===3&&near(-1.64,10.78,2.4)&&now>=r.nextTry){
+ if(i===8&&p.z<=10.69&&r.stage===3&&r.file.found===2&&near(-1.64,10.78,2.4)&&now>=r.nextTry){
   r.nextTry=now+1000;
-  if(data.pin!==r.code)return 'Wrong code. Check the register digits.';
+  if(data.pin!==r.code)return 'Wrong code. Count changed beds in seal order.';
   r.stage=4;return 'Relay online. Reach the stair landing.';
  }
  if(data.rev!==r.rev)return '';
@@ -102,7 +129,7 @@ function useItem(r,p,data,now){
 }
 function home(){
  scene('home');
- $('content').innerHTML=`<header>${tag('Browser solo · Floor 4 · v0.13.0')}${soundButton()}</header>
+ $('content').innerHTML=`<header>${tag('Browser solo · Floor 4 · v0.14.0')}${soundButton()}</header>
  <section class="menuLeft">${brand}<div class="actions">${button('solo','Play solo','person')}</div>
  <div class="bar"><button id="help" class="slim">${icon('help')}How to play</button></div></section>`;
  bindSound();on('help',help);on('solo',()=>chooseNight(difficulty=>send('start',{difficulty})));
@@ -112,7 +139,7 @@ function send(op='state',data={}){
  const now=performance.now();
  if(op==='start'){
   if(!Game.ready()){toast('WebGL is required. Try an up-to-date browser.');return}
-  run++;round=startCircuit(now,data.difficulty==='hard');
+  run++;round=startCircuit(now,data.difficulty==='hard');round.file=recordCase(round.code);
  }else if(state?.phase!=='playing')return;
  const r=round;
  if(op==='answer'&&r.read)r.answered=true;
@@ -139,7 +166,7 @@ function send(op='state',data={}){
  const old=state;
  state={run,edition:run,scatter:false,discovered:127,evidence:0,answered:r.answered,solo:true,host:true,
    phase:r.stage===5&&now-r.gateTime>=3200?'won':'playing',players:[p],me:0,
-   stage:r.stage,grid:circuitView(r,now),targets:0,fuses:r.found,pin:r.read?r.code:'––––',teamPage:'––––',
+   stage:r.stage,grid:circuitView(r,now),targets:0,fuses:r.found,pin:'––––',teamPage:'––––',book:r.stage>=3?bookView(r):null,
    encounters:r.hits,elapsed:now-r.start,notice,...warden,witness:bits(r.found)>=2,sighting:bits(r.found)>=2?String(run):null,
    stun:Math.max(0,r.stun-now),danger:r.danger===null?0:Math.max(1,now-r.danger)};
  update(old);

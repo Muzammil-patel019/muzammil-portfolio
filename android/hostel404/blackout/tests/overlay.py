@@ -18,7 +18,10 @@ with t.host() as url,sync_playwright() as pl:
   for coop in (False,True):
    q.evaluate("""coop=>{
     Object.assign(round,{phase:7,stage:3,read:true});send();
-    Object.assign(state,{solo:!coop,pin:coop?'0–1–':'0471'});register();
+    if(coop){
+     state.players.push({id:1,name:'Samar'});state.book.owner=1;state.solo=false;
+    }
+    register();
     toast('The register has an extra name.');
    }""",coop)
    q.wait_for_timeout(330)
