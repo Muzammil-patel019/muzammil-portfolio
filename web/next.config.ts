@@ -9,6 +9,7 @@ const config: NextConfig = {
     const host = [{ type: "host" as const, value: "lab.muzammilpatel.com" }];
     return {
       beforeFiles: [
+        { source: "/game", destination: "/game/index.html" },
         { source: "/barcode-designer", destination: "/barcode-designer/index.html" },
         { source: "/", has: host, destination: "/lab" },
         { source: "/api/health", has: host, destination: "/api/lab/health" },
@@ -28,6 +29,13 @@ const config: NextConfig = {
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "X-Frame-Options", value: "DENY" },
+        ],
+      },
+      {
+        source: "/game/downloads/:file*",
+        headers: [
+          { key: "Content-Disposition", value: "attachment" },
+          { key: "Content-Type", value: "application/vnd.android.package-archive" },
         ],
       },
       {

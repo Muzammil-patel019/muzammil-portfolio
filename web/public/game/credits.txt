@@ -1,0 +1,23 @@
+HOSTEL 404   /   GAME CREDITS
+
+Blackout and Original are Android playtests with solo web editions.
+Scene art and the scripted gameplay tour are from Hostel 404.
+
+Blackout rendering
+Three.js r160 (MIT) — see blackout/Three-LICENSE.txt
+
+Fonts
+Bebas Neue, Inter, DM Mono and Caveat are distributed with the SIL Open Font Licence.
+See fonts/bebas-neue-OFL.txt, fonts/inter-OFL.txt, fonts/dm-mono-OFL.txt and fonts/caveat-OFL.txt.
+
+Textures
+Poly Haven CC0 surface textures have been converted to WebP.
+Dimitrios Savva — https://polyhaven.com/a/worn_tile_floor
+Amal Kumar — https://polyhaven.com/a/blue_plaster_weathered
+Dimitrios Savva — https://polyhaven.com/a/peeling_painted_wall
+Matterfield and Jenelle van Heerden — https://polyhaven.com/a/dirty_tiles
+Amal Kumar — https://polyhaven.com/a/damaged_plaster
+Dimitrios Savva and Rico Cilliers — https://polyhaven.com/a/wood_table_worn
+
+QR Code Generator for JavaScript by Kazuhiko Arase is used only by the Android hosts.
+Its MIT licence is included in both apps.
