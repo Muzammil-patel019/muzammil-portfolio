@@ -21,6 +21,12 @@ Use a trusted network and nicknames. The room uses plain HTTP on local IPv4, usu
 
 Tap the pin beside the map or press **P** in multiplayer. Choose **Meet here**, **Danger** or **Need help**. The host marks your current spot for 12 seconds. Open the map for the list of calls. The location stays hidden until you discover that floor. A new call replaces yours after a three-second cooldown.
 
+## Three knocks · optional multiplayer mystery
+
+Split up and inspect two different records, for example the cassette on 3 and the exposure plate on 5. Stay beside the records. One player taps **Knock three times** to hear and see a private rhythm. Tell your friend the Low and High notes or tap **Share rhythm**. Your friend has 45 seconds to repeat the three notes at their record. The third tap submits. A wrong answer, timeout or the caller walking away ends the attempt. Try again at any pair of records.
+
+Finish the normal escape after solving this mystery for a shared ending. Skipping it keeps the usual ending choices. Solo practice stays unchanged.
+
 ## Team radio · experimental
 
 In a multiplayer round, open **Menu → Team radio**. Choose **Listen with mic off** or **Turn on microphone**. The microphone stays live until muted. Tap **Mute mic** in the upper right to keep listening. Choose **Radio off** to stop both. Headphones reduce echo. Turning off game sound, backgrounding the game, losing contact or ending the round closes the radio.
@@ -51,6 +57,7 @@ Use the map to find the amber record in each new area. Visit the watch office ac
 | Look up, down or around | Drag the view | Drag with the mouse or turn with the arrow keys |
 | Run | Tap the runner to toggle | Hold either Shift or toggle R |
 | Flashlight | Tap the torch | L or F |
+| Signal teammates | Pin icon | P |
 | Interact | Face an object and tap its prompt | E |
 | Floor plan | Tap the map | M to open or close |
 | Repeat tutorial | Menu → Replay tutorial | H |

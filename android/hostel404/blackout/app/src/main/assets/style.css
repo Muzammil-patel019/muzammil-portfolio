@@ -225,3 +225,9 @@ header{margin-top:clamp(2px,1.4vh,20px)} header .tag{font-size:11px;letter-spaci
 #call1{background:#ffad92}
 #call2{background:#ffd688}
 @media(max-width:740px){.hud:has(#signal) #crew{display:none}.hud:has(#signal){gap:5px}}
+
+#pipes:not(:empty){padding:12px;margin-top:10px;border:1px solid #917445;background:#121a19f5;color:#f1d8a7;border-radius:8px}
+#pipes p{margin:6px auto;font-size:14px}
+#pipes .slim{margin:0;color:#ffe4b5}
+#pipes #high{background:#493e2d}
+#pipes #low{background:#19363a}

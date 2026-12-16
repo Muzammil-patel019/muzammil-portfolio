@@ -411,6 +411,49 @@ function keypad(){
   $('entry').textContent=attempt.padEnd(4,'_').split('').join(' ');
  };
 }
+function beat(value,delay=0){
+ tone(value==='1'?820:240,value==='1'?510:112,.24,.29,delay,'triangle');
+}
+function syncPipes(){
+ const panel=$('pipes'),pipe=state.pipe;
+ if(!panel)return;
+ const key=[state.freed,pipe?.id,pipe?.shared,pipe?.sameFloor,state.players.length].join('/');
+ if(panel.dataset.key!==key){
+  panel.dataset.key=key;
+  if(state.freed)panel.textContent='Aarav remembers the way home. Finish the escape together.';
+  else if(state.players.length<2)panel.textContent='';
+  else if(!pipe){
+   panel.innerHTML='<p>Optional · A pipe behind the record hums. Ask a friend to open another record on a different floor.</p><button class="slim" id="knockStart">Knock three times</button>';
+   on('knockStart',()=>send('pipe',{action:'start'}));
+  }else{
+   const mine=pipe.caller===state.me;
+   const rhythm=pipe.pattern?[...pipe.pattern].map(v=>v==='1'?'High':'Low').join(' · '):'Ask your friend for the rhythm';
+   panel.innerHTML='<div class="meta">The pipes · <span id="seconds"></span></div><p id="rhythm">'+rhythm+'</p>';
+   if(mine){
+    panel.innerHTML+='<p>Stay here. A friend must echo the notes at a record on another floor.</p><div class="reply"><button id="replayKnock">Replay</button><button id="sendKnock">Share rhythm</button></div>';
+    $('sendKnock').disabled=pipe.shared;
+    if(pipe.shared)$('sendKnock').textContent='Shared';
+    on('sendKnock',()=>send('pipe',{action:'share',pipeId:pipe.id}));
+    const play=()=>[...pipe.pattern].forEach((v,i)=>beat(v,i*.42));
+    on('replayKnock',play);
+    if(!pipe.shared)play();
+   }else if(pipe.sameFloor)$('rhythm').textContent='Find a record on a different floor.';
+   else{
+    panel.innerHTML+='<div id="notes">Repeat all three notes</div><div class="reply"><button id="low">Low</button><button id="high">High</button><button id="clearBeat">Clear</button></div>';
+    let notes='';
+    const tap=v=>{
+     if(notes.length===3)return;
+     beat(v);notes+=v;
+     $('notes').textContent=[...notes].map(n=>n==='1'?'High':'Low').join(' · ');
+     if(notes.length===3)send('pipe',{action:'reply',pipeId:pipe.id,pattern:notes});
+    };
+    on('low',()=>tap('0'));on('high',()=>tap('1'));
+    on('clearBeat',()=>{notes='';$('notes').textContent='Repeat all three notes'});
+   }
+  }
+ }
+ if(pipe&&$('seconds'))$('seconds').textContent=Math.ceil(pipe.remaining/1000)+'s';
+}
 const calls=['Meet here','Danger','Need help'];
 function callLabel(p){
  const m=p.signal;
@@ -456,7 +499,7 @@ function play(){
 function syncGame(old){
  const me=state.players.find(p=>p.id===state.me),before=old?.players?.find(p=>p.id===state.me);
  if(old)Game.tick(old);
- syncCalls(old);
+ syncCalls(old);syncPipes();
  if(state.scatter && old && old.discovered!==state.discovered){
   knock(1);
   if($('blankMap')&&!uncharted(Game.player.floor))openMap();
@@ -483,6 +526,9 @@ function syncGame(old){
  }else if(missing.length){
   detail='Search · '+missing.map(i=>i===6?'Roof':i||'G').join(' / ');
  }else detail=state.stage===4?'G · past the watch office':'Return to floor 4';
+ if(state.pipe && state.pipe.caller!==state.me && !uncharted(floor)){
+  detail='Answer at another record · '+Math.ceil(state.pipe.remaining/1000)+'s';
+ }
  if($('task').textContent!==task)$('task').textContent=task;
  if($('detail').textContent!==detail)$('detail').textContent=detail;
  let count=state.players.filter(p=>!p.away).length;
@@ -495,10 +541,12 @@ function syncGame(old){
 function ending(){
  scene('end');Game.leave();
  const count=state.players.length;
- const line=state.answered
+ const line=state.freed
+  ? 'The last knock comes from inside the gate. Aarav steps into the rain. At sunrise, Ma finds two pairs of muddy shoes outside her door. For the first time in years, both beds are empty.'
+  : state.answered
   ? 'Six records cleared your name. The camera counted '+(count+1)+' leaving. On the bus home, a boy in your red shirt takes the seat beside you. He knocks three times on the glass.'
   : 'Six records cleared your name. Only '+count+' left through the gate. At dawn the watchman finds a new photo under his door. The boy at the back is still waiting for you to answer.';
- $('content').innerHTML=`<header>${tag('Night report')}${soundButton()}</header><section class="final"><small>D Wing　/　04 AUG　 ·　DAWN</small><h2>${state.answered?'One followed':'No reply'}</h2><p id="epilogue">${line}</p>
+ $('content').innerHTML=`<header>${tag('Night report')}${soundButton()}</header><section class="final"><small>D Wing　/　04 AUG　 ·　DAWN</small><h2>${state.freed?'Both sons home':state.answered?'One followed':'No reply'}</h2><p id="epilogue">${line}</p>
  <div class="stats"><div><b>${clock(state.elapsed)}</b><small>Time</small></div><div><b>${count}</b><small>Escaped</small></div><div><b>${state.encounters}</b><small>Caught</small></div></div>
  ${state.host?button('again','Play again','key')+(state.solo?'':button('lobby','Back to lobby','','')):'<p>Waiting for the next game…</p>'}
  <button id="quit" class="slim">${state.host?'Return to title':'Leave room'}</button></section>`;

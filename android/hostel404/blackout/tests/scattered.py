@@ -19,7 +19,7 @@ def stairs(page, target):
         move(page, floor, -direction, 16)
 
 
-def record(page, floor):
+def record(page, floor, keep=False):
     stairs(page, floor)
     x,z = page.evaluate("n=>Campus.clues[n].slice(0,2)",floor)
     move(page, floor, x, z+1)
@@ -27,7 +27,8 @@ def record(page, floor):
     wait(page, "!document.getElementById('use').hidden")
     click(page,'use')
     wait(page, f"!!(state.evidence & (1<<{floor}))")
-    click(page,'putAway')
+    if not keep:
+        click(page,'putAway')
 
 
 def play(browser, radio_test=None):
@@ -45,8 +46,19 @@ def play(browser, radio_test=None):
     click(guest,'call0')
     wait(host,"state.players[1].signal?.kind===0")
     print("Touch and keyboard signals reached the team without revealing hidden floors")
-    record(host,5)
-    record(guest,3)
+    record(host,5,True)
+    record(guest,3,True)
+    host.locator('#knockStart').tap()
+    wait(guest,"!!state.pipe")
+    assert guest.evaluate('!state.pipe.pattern')
+    click(host,'sendKnock')
+    wait(guest,'state.pipe?.shared')
+    for value in guest.evaluate('state.pipe.pattern'):
+        click(guest,'high' if value=='1' else 'low')
+    for page in (host,guest):
+        wait(page,'!!state.freed')
+        click(page,'putAway')
+    print('Answered the private knock pattern across floors')
     print("Read two records on separate floors")
     stairs(host,4)
     click(guest,'mapOpen')
@@ -94,10 +106,11 @@ def play(browser, radio_test=None):
     move(host,0,0,-32)
     for page in (host, guest):
         wait(page,"state.phase==='won'")
+        assert page.locator('.final h2').text_content()=='Both sons home'
     click(host,'again')
     for page in (host, guest):
         wait(page,"state.run===2 && state.scatter && state.phase==='playing'")
-        assert page.evaluate("!state.discovered && !state.evidence && state.pin==='––––' && state.teamPage==='––––'")
+        assert page.evaluate("!state.freed && !state.pipe && !state.discovered && !state.evidence && state.pin==='––––' && state.teamPage==='––––'")
     print("Escaped together and reset personal maps, copies and shares")
 
 

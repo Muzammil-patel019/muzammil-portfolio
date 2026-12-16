@@ -18,7 +18,12 @@ final class Match {
     private Warden warden;
     private String sighting;
     private int witness = -1;
-    private long gateTime;
+    private long gateTime,pipeUntil;
+    private Player caller;
+    private int pipeFloor,pipeId;
+    private String pattern;
+    private boolean sharedPattern,freed;
+    private static final int[] RECORD_X={0,-6,6,-6,0,6,0},RECORD_Z={-23,-5,-5,5,0,5,-6};
     private boolean scattered;
     private int sharedDigits;
     private int evidence,edition,run,nextId,targets,fuses,stage,encounters;
@@ -36,13 +41,13 @@ final class Match {
         int signal,signalFloor;
         double signalX,signalZ;
         long signalUntil;
-        int discovered,hits,floor=4;
+        int inspected,discovered,hits,floor=4;
         Player(int id,String name,String token){this.id=id;this.name=name;this.token=token;}
         void reset(int i){
             inbox.clear();listening=false;signalUntil=0;
             x=i%2==0?-.58:.58;
             z=new double[]{9.34,6.55,5.29,4.10,7.64,8.17,10.15,9.78}[i];a=b=0;
-            discovered=0;floor=4;lamp=true;copy=read=running=answered=false;hits=0;attempt=stunUntil=dangerSince=shield=0;
+            inspected=discovered=0;floor=4;lamp=true;copy=read=running=answered=false;hits=0;attempt=stunUntil=dangerSince=shield=0;
         }
     }
     static final class Frame {
@@ -91,6 +96,7 @@ final class Match {
         return null;
     }
     private void lobby(){
+        caller=null;freed=false;
         scattered=false;phase="lobby";edition++;gateTime=0;sharedDigits=0;evidence=stage=fuses=targets=encounters=0;notice="";start=finished=0;warden=null;witness=-1;
         for(int i=0;i<people.size();i++)people.get(i).reset(i);
     }
@@ -172,11 +178,10 @@ final class Match {
         if(t<p.stunUntil)return;
         int picked=number(args.get("item"));
         if(p.floor!=4){
-            int[] xs={0,-6,6,-6,0,6,0},zs={-23,-5,-5,5,0,5,-6};
-            if(picked==10+p.floor && dist(p,xs[p.floor],zs[p.floor])<2.4){
+            if(picked==10+p.floor && atRecord(p)){
                 int flag=1<<p.floor;
                 if((evidence&flag)==0)say(p.name+" recovered a record. "+(Integer.bitCount(evidence)+1)+" / 6",t);
-                evidence|=flag;
+                evidence|=flag;p.inspected|=flag;
                 if(scattered){
                     p.copy=true;
                     if(stage==2)stage=3;
@@ -206,6 +211,31 @@ final class Match {
             else say("Wrong code. Compare the register entries.",t);
         }
     }
+    private boolean atRecord(Player p){
+        return p.floor!=4 && dist(p,RECORD_X[p.floor],RECORD_Z[p.floor])<2.4;
+    }
+    private void checkPipe(long t){
+        if(caller!=null && (t>=pipeUntil || t-caller.seen>8000 || caller.floor!=pipeFloor ||
+            !atRecord(caller) || stage>=5 || people.size()<2))caller=null;
+    }
+    private void pipe(Player p,Map<String,String> args,long t){
+        if(solo || people.size()<2 || freed || stage>=5 || !atRecord(p) ||
+            (p.inspected & (1<<p.floor))==0)return;
+        String action=args.get("action");
+        if(caller==null && "start".equals(action)){
+            caller=p;pipeFloor=p.floor;pipeId++;pipeUntil=t+45000;sharedPattern=false;
+            int bits=1+random.nextInt(6);
+            pattern=""+(bits>>2)+((bits>>1)&1)+(bits&1);
+            say(p.name+" knocked. Answer at a record on another floor.",t);
+        }else if(caller!=null && number(args.get("pipeId"))==pipeId){
+            if(caller==p && "share".equals(action))sharedPattern=true;
+            if(caller!=p && pipeFloor!=p.floor && "reply".equals(action)){
+                freed=pattern.equals(args.get("pattern"));
+                caller=null;
+                say(freed?"The pipes fall silent. Aarav remembers the way home.":"Something knocked back wrong. Try again.",t);
+            }
+        }
+    }
     private void tick(long t){
         if(!phase.equals("playing")||stage<4||evidence!=0b1101111)return;
         if(stage==4){
@@ -215,6 +245,7 @@ final class Match {
         if(t-gateTime>=3200){phase="won";finished=t;}
     }
     private void remove(Player p,long t){
+        if(caller==p)caller=null;
         people.remove(p);
         for(Player other:people)other.inbox.removeIf(frame->frame.sender==p.id);
         if(phase.equals("playing"))say(p.name+" left. Code fragments reassigned.",t);
@@ -265,6 +296,7 @@ final class Match {
             return err("Disconnected. Scan the host’s current code to rejoin.").put("expired",true);
         }
         if(me==null)return new JSONObject().put("phase","home").put("host",true);
+        checkPipe(t);
         if(t-me.seen>2500){
             me.dangerSince=0;
             me.running=false;
@@ -295,6 +327,8 @@ final class Match {
                 }
             }
             if(stage<5)move(me,args,t);
+            checkPipe(t);
+            if(op.equals("pipe"))pipe(me,args,t);
             if(!solo && stage<5 && op.equals("signal") && t>=me.stunUntil){
                 int kind=number(args.get("kind"));
                 if(kind>=0 && kind<3 && t>=me.signalUntil-9000){
@@ -315,6 +349,15 @@ final class Match {
             .put("evidence",evidence).put("targets",targets).put("fuses",fuses).put("pin",fragment(me)).put("teamPage",teamPage()).put("encounters",encounters)
             .put("elapsed",start==0?0:(finished!=0?finished:t)-start).put("notice",t<noticeUntil?notice:"")
             .put("danger",me.dangerSince==0?0:Math.max(1,t-me.dangerSince)).put("stun",Math.max(0,me.stunUntil-t));
+        checkPipe(t);
+        if(freed)state.put("freed",true);
+        if(caller!=null){
+            JSONObject pipe=new JSONObject().put("id",pipeId).put("caller",caller.id)
+                .put("remaining",pipeUntil-t).put("sameFloor",me.floor==pipeFloor)
+                .put("shared",sharedPattern);
+            if(me==caller || sharedPattern)pipe.put("pattern",pattern);
+            state.put("pipe",pipe);
+        }
         radio(me,args,t,state);
         if(me.answered)state.put("answered",true);
         if(me.id==witness && phase.equals("playing"))state.put("witness",true).put("sighting",sighting);

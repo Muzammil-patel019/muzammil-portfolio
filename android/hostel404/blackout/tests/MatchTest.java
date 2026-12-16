@@ -278,6 +278,46 @@ public class MatchTest {
         act(0,"lobby");
         ok(act(0,"start","scatter","1").getInt("discovered")==0,"reset discovery");
     }
+    void pipes()throws Exception{
+        start(2);
+        travel(0,3,1,16);
+        travel(1,3,1,16);
+        use(0,13,-6,5,"");
+        use(1,13,-6,5,"");
+        String[] start={"edition",edition,"action","start"};
+        JSONObject first=act(0,"pipe",start).getJSONObject("pipe");
+        String id=""+first.getInt("id"),answer=first.getString("pattern");
+        String[] reply={"edition",edition,"action","reply","pipeId",id,"pattern",answer};
+        ok(!act(0,"pipe",reply).has("freed"),"no self reply");
+        ok(!act(1,"pipe",reply).has("freed"),"different floors required");
+        ok(!snapshot(1).getJSONObject("pipe").has("pattern"),"private rhythm");
+        travel(1,2,1,16);
+        travel(1,2,6,-5);
+        ok(!act(1,"pipe",reply).has("freed"),"inspect record first");
+        use(1,12,6,-5,"");
+        act(1,"pipe","edition",edition,"action","reply","pipeId",id,"pattern","000");
+        ok(!snapshot(0).has("pipe")&&!snapshot(0).has("freed"),"wrong reply resets");
+        act(0,"pipe",start);
+        ok(act(1,"pipe",reply).has("pipe"),"stale attempt rejected");
+        travel(0,3,0,2);
+        ok(!snapshot(1).has("pipe"),"walking away cancels");
+        travel(0,3,-6,5);
+        act(0,"pipe",start);
+        for(int i=0;i<9;i++){
+            clock+=5000;
+            snapshot(0);
+        }
+        ok(!snapshot(1).has("pipe"),"45 second timeout");
+        JSONObject last=act(0,"pipe",start).getJSONObject("pipe");
+        ok(act(1,"pipe","edition",edition,"action","reply","pipeId",""+last.getInt("id"),
+            "pattern",last.getString("pattern")).getBoolean("freed"),"answer without share");
+        act(0,"lobby");
+        ok(!act(0,"start").has("freed"),"ending resets");
+        start(1);
+        travel(0,3,1,16);
+        use(0,13,-6,5,"");
+        ok(!act(0,"pipe","edition",edition,"action","start").has("pipe"),"solo unaffected");
+    }
     void signals()throws Exception{
         start(2);
         act(0,"lobby");
@@ -326,7 +366,7 @@ public class MatchTest {
     }
     public static void main(String[] args)throws Exception{
         MatchTest test=new MatchTest();
-        test.signals();test.radio();test.campus();test.scattered();test.carbonCopies();
+        test.pipes();test.signals();test.radio();test.campus();test.scattered();test.carbonCopies();
         for(int n=1;n<=8;n++)for(int i=0;i<10;i++)test.play(n);
         test.recovery();
         test.patrol();
