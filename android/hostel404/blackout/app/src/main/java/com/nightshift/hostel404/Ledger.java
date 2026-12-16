@@ -11,12 +11,20 @@ final class Ledger {
     private final String[][] paper=new String[2][5];
     private final int packets, extras;
     private int recovered, shared;
+    // A negative key slot means a physical dropped key, not a duplicate.
+    private final int[] keys,owners;
+    private int seats;
     int revision;
 
     Ledger(Random rng,String pin,int count){
         if(count<1||count>8||pin.length()!=4)throw new IllegalArgumentException();
         packets=Math.max(2,count);
         extras=Math.max(0,count-4);
+        seats=count;keys=new int[packets];owners=new int[packets];
+        for(int i=0;i<packets;i++){
+            owners[i]=i%seats;
+            keys[i]=(i+seats-1)%seats;
+        }
         shuffle(rng,order);
         shuffle(rng,lockers);
         for(int i=0;i<5;i++){
@@ -41,10 +49,35 @@ final class Ledger {
         return text.toString();
     }
     // On a departure, surviving players inherit unfinished keys and evidence without duplicating it.
+    void leave(int seat){
+        if(seats<=1)return;
+        seats--;
+        for(int i=0;i<packets;i++){
+            owners[i]=moveSeat(owners[i],seat);
+            keys[i]=moveSeat(keys[i],seat);
+        }
+        revision++;
+    }
+    private int moveSeat(int slot,int left){
+        return slot==left?left%seats:(slot>left?slot-1:slot);
+    }
+    int dropKeys(int seat){
+        int mask=0;
+        for(int i=0;i<packets;i++){
+            if(keys[i]!=seat||(recovered&(1<<i))!=0)continue;
+            mask|=1<<i;keys[i]=-1;
+        }
+        if(mask!=0)revision++;
+        return mask;
+    }
+    void takeKeys(int seat,int mask){
+        for(int i=0;i<packets;i++)if((mask&(1<<i))!=0&&keys[i]==-1)keys[i]=seat;
+        if(mask!=0)revision++;
+    }
     private int next(int player,int count){
         for(int i=0;i<packets;i++){
             if((recovered&(1<<i))!=0)continue;
-            if((i+count-1)%count==player)return i;
+            if(keys[i]==player)return i;
         }
         return -1;
     }
@@ -57,11 +90,11 @@ final class Ledger {
         return true;
     }
     void share(int player,int count){
-        for(int i=player;i<packets;i+=count)shared|=recovered&(1<<i);
+        for(int i=0;i<packets;i++)if(owners[i]==player)shared|=recovered&(1<<i);
     }
     private boolean available(int packet,int player,int count){
         int flag=1<<packet;
-        return (recovered&flag)!=0&&(packet%count==player||(shared&flag)!=0);
+        return (recovered&flag)!=0&&(owners[packet]==player||(shared&flag)!=0);
     }
     private int packetFor(int side,int row){
         if(packets==2)return side;
@@ -69,15 +102,16 @@ final class Ledger {
         return side*2+(row<3?0:1);
     }
     JSONObject view(int player,int count,boolean read)throws Exception{
+        while(count>0&&seats>count)leave(seats-1);
         JSONObject result=new JSONObject().put("rev",revision).put("total",packets)
            .put("found",Integer.bitCount(recovered)).put("complete",complete());
         if(!read)return result;
         int target=next(player,count);
         if(target!=-1){
-            result.put("spot",lockers[target%3]).put("owner",target%count);
+            result.put("spot",lockers[target%3]).put("owner",owners[target]);
         }
         boolean unshared=false;
-        for(int i=player;i<packets;i+=count)if((recovered&~shared&(1<<i))!=0)unshared=true;
+        for(int i=0;i<packets;i++)if(owners[i]==player&&(recovered&~shared&(1<<i))!=0)unshared=true;
         JSONArray rows=new JSONArray(),seals=new JSONArray();
         for(int i=0;i<5;i++){
             JSONObject row=new JSONObject().put("seal",SEALS[i]);

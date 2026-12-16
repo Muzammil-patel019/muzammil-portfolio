@@ -10,6 +10,7 @@ java -cp "$JSON_JAR:$D" com.nightshift.hostel404.MatchTest
 java -cp "$JSON_JAR:$D" com.nightshift.hostel404.PowerChainTest
 java -cp "$JSON_JAR:$D" com.nightshift.hostel404.LedgerTest
 java -cp "$JSON_JAR:$D" com.nightshift.hostel404.CircuitMatchTest
+java -cp "$JSON_JAR:$D" com.nightshift.hostel404.CaptureTest
 if [ "${1:-}" = preview ]; then
     java -cp "$JSON_JAR:$D" com.nightshift.hostel404.Desktop app/src/main/assets
 fi

@@ -31,13 +31,27 @@ final class Match {
     private boolean solo,hard;
     private PowerChain power;
     private Ledger ledger;
+    static final long RETURN_MS=30000;
+    private int dropId,knocks;
+    private final List<Bag> bags=new ArrayList<>();
+    private static final class Bag {
+        final int id,items,keys;
+        final double x,z;
+        final String name;
+        Bag(int id,Player p,int keyMask){
+            this.id=id;items=p.items;keys=keyMask;name=p.name;
+            x=p.x;z=p.z;
+        }
+    }
     private final boolean classic;
     Match(){this(false);}
     // Only the archived regression suite instantiates the old campaign. No LAN switch.
     Match(boolean classic){this.classic=classic;}
     private final List<Player> people=new ArrayList<>();
     static final class Player {
-        int avatar;
+        int avatar,items;
+        boolean trapped;
+        long nextKnock;
         final int id;
         final String name,token;
         // Short-lived LAN audio only. Deliver once to each listening peer.
@@ -53,6 +67,7 @@ final class Match {
         Player(int id,String name,String token){this.id=id;this.name=name;this.token=token;}
         void reset(int i){
             inbox.clear();listening=false;signalUntil=0;
+            trapped=false;items=0;nextKnock=0;
             x=i%2==0?-.58:.58;
             z=new double[]{9.34,6.55,5.29,4.10,7.64,8.17,10.15,9.78}[i];a=b=0;
             inspected=discovered=0;floor=4;lamp=true;copy=read=running=answered=false;hits=0;attempt=stunUntil=dangerSince=shield=0;
@@ -69,7 +84,7 @@ final class Match {
         for(Player peer:people){
             peer.inbox.removeIf(f->!active || t-f.time>350);
         }
-        if(!active || number(args.get("edition"))!=edition)return;
+        if(!active || me.trapped || number(args.get("edition"))!=edition)return;
         me.listening="1".equals(args.get("listen"));
         if(!me.listening){me.inbox.clear();return;}
         JSONArray incoming=new JSONArray();
@@ -108,7 +123,7 @@ final class Match {
         return false;
     }
     private void lobby(){
-        caller=null;freed=broadcast=false;frequency=0;
+        caller=null;freed=broadcast=false;frequency=0;bags.clear();knocks=dropId=0;
         power=null;ledger=null;scattered=false;phase="lobby";edition++;gateTime=0;sharedDigits=0;evidence=stage=fuses=targets=encounters=0;notice="";start=finished=0;warden=null;witness=-1;
         for(int i=0;i<people.size();i++)people.get(i).reset(i);
     }
@@ -190,6 +205,60 @@ final class Match {
     }
     private boolean atGate(Player p){if(power!=null)return p.floor==4&&p.z>=9.6&&p.z<=10.69&&Math.abs(p.x)<1.2;return p.floor==0 && p.z< -30 && Math.abs(p.x)<3;}
     private boolean atPanel(Player p){return p.floor==4&&p.z<=10.69&&p.z>7.32&&Math.abs(p.x)<2;}
+    private int freeCount(){
+        int count=0;
+        for(Player p:people)if(!p.trapped)count++;
+        return count;
+    }
+    private void loseIfCaught(long t){
+        if(power!=null&&phase.equals("playing")&&freeCount()==0){
+            phase="lost";finished=t;
+        }
+    }
+    private void relinquish(Player p){
+        power.release(p.id);
+        int seat=people.indexOf(p);
+        ledger.share(seat,people.size());
+        int keys=p.read?ledger.dropKeys(seat):0;
+        if(p.items!=0||keys!=0){
+            bags.add(new Bag(++dropId,p,keys));
+            p.items=0;
+        }
+    }
+    private void capture(Player p,long t){
+        if(p.trapped||!phase.equals("playing"))return;
+        relinquish(p);
+        p.trapped=true;p.hits++;encounters++;
+        p.x=0;p.z=-14;p.a=Math.PI;p.b=0;
+        p.signalUntil=p.dangerSince=0;p.running=p.lamp=p.listening=false;
+        p.inbox.clear();
+        for(Player other:people)other.inbox.removeIf(f->f.sender==p.id);
+        if(p.id==witness)witness=-1;
+        say(p.name+" is locked in 404. "+(stage<2?"Restore backup power first.":"Release the door latch."),t);
+        loseIfCaught(t);
+    }
+    private void rescue(Player p,long t){
+        if(stage<2||p.floor!=4||p.z<=-11||dist(p,0,-10.9)>1.9)return;
+        for(Player prisoner:people)if(prisoner.trapped){
+            prisoner.trapped=false;prisoner.hits++;
+            prisoner.z=-12.4;prisoner.x=0;prisoner.shield=t+6000;
+            say(p.name+" freed "+prisoner.name+" from 404.",t);
+            return;
+        }
+    }
+    private void retrieve(Player p,int id,long t){
+        for(int k=0;k<bags.size();k++){
+            Bag bag=bags.get(k);
+            if(bag.id!=id||dist(p,bag.x,bag.z)>1.85||p.floor!=4)continue;
+            if((p.z< -11)!=(bag.z< -11)&&Math.abs(p.x)>.94)return;
+            if(p.x< -2&&bag.x< -2&&Math.round(p.z/6)!=Math.round(bag.z/6))return;
+            bags.remove(k);
+            p.items|=bag.items;
+            ledger.takeKeys(people.indexOf(p),bag.keys);
+            say(p.name+" recovered "+bag.name+"’s satchel.",t);
+            return;
+        }
+    }
     private void haunt(Player p,long t){
         if (p.floor!=4 || warden == null || !warden.awake(t) || t < p.shield || !Warden.exposed(p)
                 || (!p.lamp && !p.running && !warden.alarmed(t)) || dist(p, warden.x, warden.z) > 2.45) {
@@ -198,15 +267,21 @@ final class Match {
         }
         if(p.dangerSince==0)p.dangerSince=t;
         if(t-p.dangerSince>=Warden.GRACE_MS){
+            if(power!=null){capture(p,t);return;}
             p.hits++;encounters++;p.z=9.4;p.x=0;p.a=p.b=0;
             p.lamp=p.running=false;p.stunUntil=t+1250;p.shield=t+8000;p.dangerSince=0;
             say(p.name+" was sent back to the stairs.",t);
         }
     }
     private void circuitAction(Player p,int item,Map<String,String> args,long t){
-        int oldNoise=power.noise;
-        power.act(p,item,number(args.get("amps")),number(args.get("rev")),people.size()==1,t);
+        if(!bags.isEmpty()){say("Recover the dropped satchel first. Check the map.",t);return;}
+        int oldNoise=power.noise,oldPhase=power.phase;
+        power.act(p,item,number(args.get("amps")),number(args.get("rev")),freeCount()==1,t);
         if(power.message.isEmpty())return;
+        if(oldPhase==PowerChain.KEY&&power.phase==PowerChain.FUSES)p.items|=1;
+        p.items|=(power.found^fuses)<<1;
+        if(oldPhase==PowerChain.NOTE&&power.phase==PowerChain.BOARD)p.items|=16;
+        if(power.phase>=PowerChain.SWITCH)for(Player student:people)student.items=0;
         say(power.message,t);
         if(fuses==0&&power.found!=0)warden=new Warden(t);
         if(fuses!=power.found&&Integer.bitCount(power.found)==2){witness=p.id;sighting=key();}
@@ -216,7 +291,7 @@ final class Match {
         else if(power.phase>=PowerChain.NOTE)stage=1;
     }
     private boolean allRead(){
-        for(Player student:people)if(!student.read)return false;
+        for(Player student:people)if(!student.read||student.trapped)return false;
         return true;
     }
     private void openCopy(Player p,int spot,int revision,long t){
@@ -229,6 +304,8 @@ final class Match {
     private void act(Player p,Map<String,String> args,long t){
         if(t<p.stunUntil)return;
         int picked=number(args.get("item"));
+        if(power!=null&&picked==60){rescue(p,t);return;}
+        if(power!=null&&picked==61){retrieve(p,number(args.get("bag")),t);return;}
         if(ledger!=null&&picked>=40&&picked<52){
             openCopy(p,picked-40,number(args.get("bookRev")),t);
             return;
@@ -302,7 +379,15 @@ final class Match {
     }
     private void tick(long t){
         if(!phase.equals("playing"))return;
-        if(power!=null&&power.advance(t))say(power.message,t);
+        if(power!=null&&stage<5){
+            // The host owns the room; a reconnecting guest keeps the exact seat for 30 s.
+            for(int k=people.size()-1;k>0;k--){
+                Player guest=people.get(k);
+                if(t-guest.seen>RETURN_MS)remove(guest,t);
+            }
+            if(!phase.equals("playing"))return;
+            if(power.advance(t))say(power.message,t);
+        }
         if(stage<4||(power==null&&evidence!=0b1101111))return;
         if(stage==4){
             for(Player p:people)if(!atGate(p)||t-p.seen>8000)return;
@@ -312,10 +397,13 @@ final class Match {
     }
     private void remove(Player p,long t){
         if(caller==p)caller=null;
-        if(power!=null)power.release(p.id);
-        people.remove(p);
+        if(power!=null&&phase.equals("playing")){
+            if(!p.trapped)relinquish(p);
+            ledger.leave(people.indexOf(p));
+        }
+        people.remove(p);loseIfCaught(t);
         for(Player other:people)other.inbox.removeIf(frame->frame.sender==p.id);
-        if(phase.equals("playing"))say(p.name+(ledger==null?" left. Code fragments reassigned.":" left. Keys and files reassigned."),t);
+        if(phase.equals("playing"))say(p.name+(ledger==null?" left. Code fragments reassigned.":" left. Check the map for dropped items."),t);
     }
     private String fragment(Player p){
         if(ledger!=null)return "––––";
@@ -380,11 +468,11 @@ final class Match {
             int pick=number(args.get("avatar"));
             if(pick>=0 && pick<LIMIT && !taken(pick))me.avatar=pick;
         }
-        if(host&&op.equals("remove")) {
+        if(host&&!me.trapped&&op.equals("remove")) {
             int id=number(args.get("id"));
             for(Player p:new ArrayList<Player>(people))if(id>0&&p.id==id)remove(p,t);
         }
-        if(host&&op.equals("lobby")&&!solo)lobby();
+        if(host&&(!me.trapped||!phase.equals("playing"))&&op.equals("lobby")&&!solo)lobby();
         if(host&&op.equals("start")&&(phase.equals("lobby")||phase.equals("lost")||phase.equals("won"))) {
             if(!solo && people.size()<2)return err("At least two players are needed.");
             for(Player p:people)if(t-p.seen>8000)return err(p.name+" is offline. Reconnect or remove them first.");
@@ -392,7 +480,12 @@ final class Match {
             begin(t);
             if(classic&&!solo && "1".equals(args.get("scatter")))scatter();
         }
-        if(phase.equals("playing")&&number(args.get("edition"))==edition){
+        if(phase.equals("playing")&&me.trapped&&number(args.get("edition"))==edition&&
+                "knock".equals(op)&&t>=me.nextKnock&&number(args.get("hits"))==me.hits){
+            me.nextKnock=t+1500;knocks++;
+            say(me.name+" knocked from 404.",t);
+        }
+        if(phase.equals("playing")&&!me.trapped&&number(args.get("edition"))==edition){
             if(me.id==witness && sighting.equals(args.get("seen")))witness=-1;
             if(me.read && "1".equals(args.get("answer")))me.answered=true;
             // A departure can reassign pages between rendering and pressing Share.
@@ -420,9 +513,9 @@ final class Match {
             }
             if(warden!=null)warden.advance(t,people);
             haunt(me,t);
-            if(power!=null&&people.size()>1)
+            if(power!=null&&!me.trapped&&freeCount()>1)
                 power.heartbeat(me,"1".equals(args.get("hold"))&&number(args.get("hits"))==me.hits,t);
-            if(stage<5 && op.equals("use")&&(power==null||number(args.get("hits"))==me.hits))act(me,args,t);
+            if(!me.trapped&&stage<5 && op.equals("use")&&(power==null||number(args.get("hits"))==me.hits))act(me,args,t);
             tick(t);
         }
         JSONObject state=new JSONObject().put("phase",phase).put("host",host).put("solo",solo)
@@ -432,8 +525,14 @@ final class Match {
             .put("elapsed",start==0?0:(finished!=0?finished:t)-start).put("notice",t<noticeUntil?notice:"")
             .put("danger",me.dangerSince==0?0:Math.max(1,t-me.dangerSince)).put("stun",Math.max(0,me.stunUntil-t));
         checkPipe(t);
-        if(power!=null)state.put("grid",power.view(t,people.size()==1));
-        if(ledger!=null&&stage>=3){
+        if(power!=null){
+            JSONArray dropped=new JSONArray();
+            for(Bag bag:bags)dropped.put(new JSONObject().put("id",bag.id).put("name",bag.name)
+                .put("x",bag.x).put("z",bag.z).put("items",bag.items).put("keys",Integer.bitCount(bag.keys)));
+            state.put("grid",power.view(t,freeCount()==1)).put("trapped",me.trapped).put("knocks",knocks)
+                .put("knockWait",Math.max(0,me.nextKnock-t)).put("items",me.items).put("bags",dropped);
+        }
+        if(ledger!=null&&!me.trapped&&stage>=3){
             JSONObject file=ledger.view(people.indexOf(me),people.size(),me.read);
             state.put("book",file.put("allRead",allRead()));
         }
@@ -460,7 +559,11 @@ final class Match {
         JSONArray players=new JSONArray();
         for(Player p:people){
             JSONObject info=new JSONObject().put("name",p.name).put("id",p.id).put("avatar",p.avatar).put("away",t-p.seen>8000);
-            if(phase.equals("playing")||phase.equals("won"))
+            if(power!=null){
+                info.put("trapped",p.trapped);
+                if(p.id>0&&t-p.seen>8000)info.put("grace",Math.max(0,RETURN_MS-(t-p.seen)));
+            }
+            if(phase.equals("playing")||phase.equals("won")||phase.equals("lost"))
                 info.put("floor",p.floor).put("x",p.x).put("z",p.z).put("a",p.a).put("b",p.b).put("lamp",p.lamp)
                     .put("hits",p.hits).put("studio",inStudio(p)).put("ready",atGate(p)).put("read",p.read);
             if(phase.equals("playing") && stage<5 && t<p.signalUntil && t-p.seen<=8000){

@@ -57,9 +57,12 @@ Run `python tools/build_solo.py` on a fresh checkout to generate web/public/game
 ### Three dorms (after 057357e)
 Only Red, Study and Quiet dorms, the landing, hall and Room 404 are playable. Laundry, washroom and mess remain physically present and locked. The landing generator sits opposite the 404 switch. Twelve close-up hiding places across three dorms; key, one fuse per dorm and note all use distinct shuffled spots. The three fuse changes restage a checkout slip, supper tray and duty notice; each adds a conflicting statement to the case file. PASS 512 Java circuits (484 layouts), 1,024 ledger models, 60 host sequences, 80 archived matches, 512 browser logic cases (508 layouts). The first path test mistook two similarly named lockers on opposite sides of a wall; now checks actual container ID and room. One duplicate preview collided on a local port; reran with a single host. PASS browser and two-client hard incl. shared rubbings, locked-side BFS and all 12 approach points; scripted known-map hard walk 101.41s, 163.1 logged route units plus a short retreat, 0 catches. Real timing and phone/LAN testing outstanding. This source checkpoint is not yet published.
 
+### Capture host rules (after 22231e8)
+Unpublished Java model only. Solo/all captured lose. A trapped player is moved to Room 404 and only knocks; the host rejects movement, radio, signals and puzzle commands. Backup power and a rescuer at the outside latch are mandatory. Last free survivor can latch the generator. Lost circuit items/unused keys fill one recoverable satchel, recovered clues pass on. A guest can reconnect through 30 seconds; after that the seat expires and late tokens cannot recover anything. A live host process and ongoing polling are required, no host migration. Explicit leave/removal is immediate. PASS 48 simulated Java capture/transfer, rescue, reconnect, win, loss and rematch sequences plus prior 1,024 ledger, 512 circuit, 60 host and 80 archived tests. Fixed a stale ledger revision after seat changes. Corrected test client to read the new outage before attempting backup. Run sh tests/run.sh with JSON_JAR. Last playable 0.14.0, PR #57 still under checks; browser/UI for capture not built yet.
+
 ## In progress / next five
-1. Separate capture and loss rules: solo/all caught loss, 404 confinement, knock-only input and powered rescue.
-2. Preserve collected items for 30 seconds across disconnection, then drop and reassign once. Protect fallback and gate eligibility.
+1. Wire loss, 404 confinement, knocks, dropped items and rescue into the UI and browser solo.
+2. Exercise reconnect and expiry with loopback phone clients; retest shared evidence and full routes.
 3. Improve Warden patrol, listening, door noise and dorm searches.
 4. Add PA real/fake names, freeze and bed-check warnings and hiding.
 5. Recheck touch, performance, unexplained skips and two physical phones. Measure a first-time cohort; 15–20 minutes remains unverified.
