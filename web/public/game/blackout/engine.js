@@ -63,7 +63,7 @@ const H=(()=>{
    const attr=(name,array,n)=>geo.setAttribute(name,new T.Float32BufferAttribute(array,n));
    attr('position',this.pos,3);attr('normal',this.nrm,3);attr('pigment',this.color,3);attr('kind',this.kind,1);attr('uv',this.uv,2);
    geo.setIndex(this.idx);geo.computeBoundingSphere();
-   const m=new T.Mesh(geo,mat);parent.add(m);return m
+   const m=new T.Mesh(geo,mat);m.layers.enable(1);parent.add(m);return m
   }
  }
  const atlas=canvas(2048);
@@ -92,12 +92,55 @@ const H=(()=>{
   gl_Position=projectionMatrix*viewMatrix*p;
  }`;
  const fragment=`varying vec3 P,N,C; varying float K;varying vec2 Q;
+ uniform sampler2D mirrorMap,monsoon,torchDepth;
+ uniform mat4 torchVP;
+ uniform float shadows;
+ float visibility(vec3 position,vec3 surface){
+  if(shadows<.5)return 1.;
+  vec4 proj=torchVP*vec4(position+surface*.015,1.);
+  if(proj.w<.18)return 1.;
+  vec3 st=proj.xyz/proj.w*.5+.5;
+  if(st.z>1.||max(abs(st.x-.5),abs(st.y-.5))>.498)return 1.;
+  float sum=0.;
+  for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+   float depth=texture2D(torchDepth,st.xy+vec2(float(i),float(j))/768.).r;
+   sum+=step(st.z-.00018,depth);
+  }
+  return .08+.92*sum/9.;
+ }
+ uniform mat4 mirrorVP;
+ uniform float mirrorOn;
  uniform sampler2D tile, plaster, corrosion, wood, brick, redtile, signMap, shade;
  uniform vec3 eyeDir;
  uniform vec3 others[3],beams[3];
- uniform float torch,tick,power,black,grain;
+ uniform float torch,tick,power,black,grain,storm,alarm;
  float sat(float x){return clamp(x,0.,1.);}
  float noise(vec2 t){return fract(52.982*fract(dot(t,vec2(.06711056,.00583715))));}
+ // Staggered rain trails over a second wing across the courtyard.
+ vec3 windowLight(vec2 uv,vec2 ray){
+  // Project the rainy pane onto the opposite wing, 14 metres away.
+  vec2 site=uv+14.*ray+vec2(0.,12.8);
+  vec2 cell=site/vec2(3.45,3.2)+vec2(.5,0.);
+  vec2 id=floor(cell),inset=abs(fract(cell)-.5);
+  float pane=noise(id);
+  vec3 sky=mix(vec3(.05,.12,.17),vec3(.26,.45,.55),smoothstep(16.,34.,site.y));
+  vec3 view=sky;
+  if(abs(id.x)<=4. && id.y>=0. && id.y<6.){
+   float glass=(1.-smoothstep(.29,.31,max(inset.x,inset.y)))*step(.013,inset.x);
+   vec3 glow=id==vec2(0.,4.)?vec3(.92,.21,.065):vec3(.91,.65,.32)*step(.71,pane);
+   view=vec3(.095,.15,.17)+glass*(glow-vec3(.04));
+   if(inset.y>.44||inset.x>.46||abs(fract(cell.y)-.35)<.016)view*=.42;
+  }
+  if((abs(site.x)<16. && site.y>=19.2 && site.y<20.2) ||
+     (abs(site.x-6.)<1.8 && site.y>=20.2 && site.y<23.) ||
+     (abs(site.x+9.)<2.5 && site.y>=20.2 && site.y<22.6))view=vec3(.042,.069,.078);
+  if(site.y<0.)view=vec3(.04,.08,.09);
+  float column=uv.x*64.+uv.y*.7;
+  float seed=noise(vec2(floor(column),.78));
+  float drop=fract(uv.y*1.4+seed*13.+tick*(.33+2.4*seed));
+  float streak=(1.-smoothstep(.035,.18,abs(fract(column)-.5)))*(1.-smoothstep(.0,.32,drop));
+  return view+vec3(.21,.42,.53)*(.24+streak+storm*1.45);
+ }
  float cone(vec3 v,vec3 f){
   float d=dot(v,f);
   return smoothstep(.888,.987,d)*.18+smoothstep(.95,.972,d)*.49+.36*smoothstep(.967,1.,d)+.12*smoothstep(.67,.968,d);
@@ -112,10 +155,47 @@ const H=(()=>{
   vec2 uv=abs(n.y)>.6?P.xz:abs(n.x)>.5?P.zy:P.xy;
   float k=floor(K+.5), speck=noise(gl_FragCoord.xy+mod(tick,10.));
   vec3 surf=C;float dirt=.5;float wet=0.;
+  if(k>=20.){
+    float y=mod(P.y+.02,3.6);
+    vec4 stain=texture2D(monsoon,uv*.16);
+    vec3 texel=texture2D(brick,uv*.29).rgb;
+    if(k==21.)texel=texture2D(tile,uv*.32).rgb;
+    if(k==22.)texel=texture2D(wood,uv*.43).rgb;
+    vec3 pigment=surf*(.46+texel)*(.74+.47*stain.a);
+    if(k==20.&&y<1.19&&abs(n.y)<.5)pigment*=.63;
+    vec3 offset=vec3(floor(P.x/5.+.5)*5.-P.x,3.05-y,floor(P.z/5.+.5)*5.-P.z);
+    float falloff=1./(1.+.32*dot(offset,offset));
+    vec3 pool=vec3(.72,.85,1.)*(.23+.84*sat(dot(n,normalize(offset))))*falloff;
+    vec3 lit=vec3(.17,.25,.36)+pool*1.45+storm*.5;
+    lit+=beam(n,v,eyeDir,torch*1.25);
+    for(int i=0;i<3;i++)lit+=beam(n,P-others[i],beams[i],.68);
+    vec3 result=k==23.?C*1.12:pigment*lit;
+    if(k==24.){
+      vec2 viewRay=dir.zy/max(.15,abs(dir.x));
+      result=windowLight(vec2(P.z,P.y),viewRay)+vec3(.08,.13,.19);
+    }
+    if(k==21.){
+      vec3 filmNormal=normalize(n+vec3(stain.r-.5,0.,stain.g-.5)*.23);
+      float gloss=pow(sat(dot(reflect(dir,filmNormal),normalize(offset))),28.);
+      result+=vec3(.23,.36,.55)*(falloff*stain.b+gloss*.73);
+      if(P.y< -14. && P.z< -11.){
+        float lamp=length(vec2(P.x,P.z+23.));
+        result+=vec3(.64,.32,.086)*exp(-.82*lamp);
+        vec2 delta=vec2(abs(P.x)-7.,abs(P.z+23.)-5.);
+        result+=vec3(.95,.56,.22)*(.22+stain.b)/(1.+dot(delta,delta)*.48);
+      }
+    }
+    result=mix(result,vec3(.13,.22,.33),1.-exp(-max(l-2.,0.)*.046));
+    gl_FragColor=vec4(result+grain*(speck-.5)*.026,1.);
+    return;
+  }
   if(k==1.||k==8.){
     vec3 s=k==1.?texture2D(tile,uv*.38).rgb:texture2D(redtile,uv*.39).rgb;
     dirt=s.g;surf*=s*(k==1.?2.13:2.5);
-    wet=.84;
+    vec4 film=texture2D(monsoon,uv*.152);
+    wet=.18+.8*smoothstep(.42,.7,film.b);
+    n=normalize(n+vec3(film.r-.5,0.,film.g-.5)*mix(.34,.045,wet));
+    surf*=1.09-.39*wet;
   }else if(k==2.){
     vec3 s=texture2D(plaster,uv*.31).rgb;
     vec3 m=texture2D(brick,uv*.25).rgb;
@@ -125,7 +205,18 @@ const H=(()=>{
     surf=mix(vec3(.33,.30,.28),tone,p)*(.22+1.25*s.g+.55*m.g);
     surf*=.69+.36*wipe;
     surf*=.68+.32*smoothstep(.12,.72,min(P.y,3.32-P.y));
+    vec4 lime=texture2D(monsoon,uv*.159+floor(abs(n.xz)+.3)*.31);
+    float damp=smoothstep(.47,.86,lime.a+.18*smoothstep(2.4,3.3,P.y));
+    surf*=mix(vec3(1.04),vec3(.62,.64,.51),damp);
+    vec3 tangent=abs(n.x)>.5?vec3(0.,0.,1.):vec3(1.,0.,0.);
+    n=normalize(n+.48*(tangent*(lime.r-.5)+vec3(0.,lime.g-.5,0.)));
     dirt=m.r;
+  }else if(k==14.){
+    vec2 threads=abs(fract(Q*vec2(8.,9.))-.5);
+    float plaid=1.-smoothstep(.04,.07,min(threads.x,threads.y));
+    float border=1.-smoothstep(.018,.023,abs(Q.x-.065));
+    surf=mix(C,vec3(.88,.74,.54),.28*plaid+.64*border);
+    surf*=.73+.45*texture2D(monsoon,Q*1.6).a;
   }else if(k==3.){
     surf*=texture2D(wood,uv*.45).rgb*vec3(2.35,2.65,3.5);
   }else if(k==4.||k==12.){
@@ -164,6 +255,8 @@ const H=(()=>{
     vec3 tint=lampZ>0.?vec3(.57,.95,.98):vec3(.46,.79,.8);
     if(lampZ< -6.)tint=vec3(1.,.13,.055);
     float intensity=.54+.32*power;
+    float pulse=alarm*(.64+.24*sin(tick*4.6));
+    tint=mix(tint,vec3(1.32,.19,.055),pulse);
     if(lampZ>1.&&lampZ<6.)intensity*=flicker;
     light+=tint*(.14+.86*sat(dot(n,normalize(tl))))*intensity*2.65/(1.+.34*rr*rr);
     vec3 e=vec3(0.,2.74,-10.61)-P;
@@ -175,7 +268,11 @@ const H=(()=>{
       float glowX=abs(P.x+ref.x*3.14/max(.035,ref.y))+abs(dirt-.34)*1.7;
       float rzErr=abs(mod(rz+4.9,5.5)-2.75);
       float refl=(.13+.87*smoothstep(.13,.52,dirt))*exp(-.77*glowX);
-      F+=(rz< -6.?vec3(1.,.09,.027):vec3(.36,.85,1.))*refl*(.095+.48*exp(-1.25*rzErr));
+      // Broken strips of light in wet tiles follow the alarm and failing fixture.
+      vec3 reflected=mix(rz< -6.?vec3(1.,.09,.027):vec3(.36,.85,1.),vec3(1.32,.19,.055),pulse);
+      float tube=(1.-smoothstep(.02,.16,rzErr))*(1.-smoothstep(.42,.85,glowX));
+      float supply=rz>1.&&rz<6.?flicker:1.;
+      F+=reflected*refl*supply*(.095+.48*exp(-1.25*rzErr)+.52*tube);
       F+=vec3(.39,.028,.012)*exp(-.61*abs(P.x*2.+(dirt-.36)*1.5))*(1.-smoothstep(-8.,1.,z))*refl;
     }
   }else{
@@ -186,43 +283,216 @@ const H=(()=>{
     if(cz< -11.)h=vec3(1.,.52,.21);
     light+=h*(.17+sat(dot(n,normalize(t))))*(1.37+power*.69)/(1.+dot(t,t)*.25);
     light+=vec3(.4,.83,1.26)*(.21+sat(dot(n,normalize(w))))/(1.+dot(w,w)*.19);
-    if(wet>.1)F+=vec3(.043,.14,.215)*exp(-abs(z-cz)*.95)*smoothstep(.12,.42,dirt);
+    // Project the barred window across the floor towards the doorway.
+    float across=z< -11.?P.x:z-cz;
+    float depth=z< -11.?17.+z:8.-ax;
+    float slit=across+.25*depth;
+    float bars=smoothstep(.03,.14,abs(fract(slit*4.72)-.5));
+    float shaft=(1.-smoothstep(1.19,1.47,abs(slit)))*(1.-smoothstep(2.,6.,depth));
+    light+=vec3(.32,.69,1.)*(.25+storm)*shaft*(.18+.82*bars)*max(0.,n.y);
+    light+=vec3(.37,.59,.72)*storm/(1.+.12*dot(w,w));
+    if(wet>.1)F+=vec3(.043,.14,.215)*exp(-abs(across)*.95)*smoothstep(.12,.42,dirt);
+  }
+  if(wet>.1 && mirrorOn>.5){
+    vec4 proj=mirrorVP*vec4(P,1.);
+    vec2 at=proj.xy/proj.w*.5+.5+n.xz*.09;
+    float grazing=pow(1.-sat(dot(-dir,n)),2.);
+    vec3 reflection=texture2D(mirrorMap,at,1.8-wet).rgb;
+    F=F*.45+reflection*(.36+.93*grazing)*wet;
+  }
+  // Warm reading lamps and pools of light beneath the corridor tubes.
+  if(!hall && z> -9.){
+    vec3 bulb=vec3(sign(P.x)*6.56,1.29,cz+.632)-P;
+    light+=vec3(1.,.49,.14)*(.17+sat(dot(n,normalize(bulb))))*2./(1.+5.*dot(bulb,bulb));
   }
   float nonred=smoothstep(-9.7,-4.,z);
   light*=mix(.86,.49,nonred)+.30*power;
   F*=.91;
-  L+=beam(n,v,eyeDir,1.54*torch);
+  float powerAtPoint=beam(n,v,eyeDir,1.72*torch).r;
+  if(powerAtPoint>.001)L+=vec3(1.,.938,.798)*powerAtPoint*visibility(P,normalize(N));
   for(int i=0;i<3;i++){
     vec3 d=P-others[i];
     if(dot(d,d)<100.)L+=beam(n,d,beams[i],.84);
   }
   float shine=sat(dot(reflect(dir,n),eyeDir*-1.));
   vec3 color=surf*(light+L)*ao+(F*ao)+vec3(.21)*pow(shine,24.)*L*(k==4.?.9:.08);
-  if(k==6.)color=surf;
-  if(k==12.)color=surf*(vec3(.35,.38,.366)+.23*torch+light*.47);
+  if(k==17.){
+    // Narrow highlights along the hair fibres. Use the tube circumference for strand spacing.
+    float fibre=noise(vec2(floor(Q.y*82.),floor(Q.x*2.)));
+    float gloss=pow(sat(dot(n,normalize(vec3(-.4,.78,.45)-dir))),8.);
+    color=color*(.75+.38*fibre)+vec3(.049,.043,.042)*gloss*(.28+fibre)
+          +vec3(.038,.076,.095)*pow(1.-sat(dot(-dir,n)),3.);
+  }
+  if(k==15.||k==16.||k==11.){
+    float rim=pow(1.-sat(dot(-dir,n)),3.);
+    float bounce=sat(dot(n,normalize(vec3(-.54,.57,.46))));
+    color+=surf*vec3(.21,.23,.29)*bounce+vec3(.085,.135,.18)*rim*(.5+.5*power);
+    color*=k==11.?.82:.72;
+    if(k==15.||k==16.){
+      color*=.966+.064*noise(Q*172.);
+      if(k==16.){
+        vec2 eye=vec2(abs(Q.x)-.31,Q.y-7.28);
+        float socket=exp(-dot(eye*vec2(4.,6.),eye*vec2(4.,6.)));
+        float lid=abs(eye.y-.106+eye.x*eye.x*1.95);
+        float crease=(1.-smoothstep(.001,.02,lid))*socket;
+        float mouth=length((Q-vec2(0.,6.63))*vec2(3.9,12.5));
+        float lip=1.-smoothstep(.49,1.07,mouth);
+        float grain=noise(floor(Q*85.))-.5;
+        color*=1.-vec3(.33,.41,.37)*crease-vec3(.035,.18,.10)*lip;
+        color+=grain*.047*color;
+        color*=1.-.23*smoothstep(7.52,7.96,Q.y);
+      }
+      if(K>16.125){
+        vec2 cell=Q*29.;
+        float seed=noise(floor(cell));
+        float band=1.-smoothstep(.04,.17,abs(Q.y-7.06));
+        float dotMask=1.-smoothstep(.12,.32,length(fract(cell)-.5));
+        color*=1.-vec3(.24,.38,.42)*band*dotMask*step(.69,seed)*(1.-smoothstep(.46,.62,abs(Q.x)));
+      }
+      color+=vec3(.08,.052,.034)*pow(shine,12.)*L;
+    }
+  }
+  if(k==6.)color=surf*1.45;
+  if(k==4.){
+    float rim=pow(1.-sat(dot(-dir,n)),3.);
+    color+=vec3(.095,.14,.16)*rim*(.42+.58*torch);
+  }
+  if(k==12.){
+    vec3 localN=normalize(mat3(viewMatrix)*n);
+    float soft=sat(dot(localN,normalize(vec3(-.43,.75,.45))));
+    float glint=pow(sat(dot(localN,normalize(vec3(-.28,.88,.36)))),24.);
+    color=C*(vec3(.14,.175,.19)+light*.27+soft*.79)+vec3(.29,.36,.39)*glint;
+    color+=vec3(.07,.105,.12)*pow(1.-sat(dot(-dir,n)),3.);
+  }
   if(k==9.)color=surf*(.69+.48*light);
   if(k==10.)color=surf*(.44+1.18*light+L);
-  if(k==13.)color=surf*(.57+.12*sin(tick*1.8));
+  if(k==13.)color=windowLight(uv,(abs(n.x)>.5?dir.zy:dir.xy)/max(.12,abs(dot(n,dir))));
   float fog=1.-exp(-max(l-2.,0.)*.034);
-  color=mix(color,vec3(.066,.119,.133),fog);
-  color=color/(.885+.22*color);
+  color=mix(color,vec3(.092,.16,.24),fog);
+  if(hall && k!=12.){
+    // Integrate soft luminous haze along the camera ray up to the first surface.
+    for(int i=0;i<4;i++){
+      vec3 source=vec3(0.,2.94,8.85-5.5*float(i))-cameraPosition;
+      vec3 gap=source-dir*clamp(dot(dir,source),0.,l);
+      gap*=vec3(.85,1.65,1.7);
+      color+=(i==3?vec3(.88,.085,.028):vec3(.16,.32,.34))*exp(-2.35*dot(gap,gap));
+    }
+  }
+  color=color/(.835+.31*color);
+  color*=vec3(1.02,1.015,.99);
   color+=grain*(speck-.5)*.024;
   gl_FragColor=vec4(color*(1.-black),1.);
  }`;
- const stores=['tile','plaster','corrosion','wood','brick','redtile'];
+ // Mirror the visible geometry across floor level. Only batch meshes use layer 1.
+ // A small, unlit pass preserves the silhouettes of moving guests, doors and fans.
+ const mirrorCam=new T.PerspectiveCamera(),look=new V(),mirrorMatrix=new T.Matrix4();
+ let poolTarget,mirrorMaterial;
+ function reflections(enabled){
+  shader.mirrorOn.value=enabled?1:0;
+  if(!enabled)return;
+  if(!poolTarget){
+   poolTarget=new T.WebGLRenderTarget(512,288,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
+   mirrorCam.layers.set(1);
+   mirrorMaterial=new T.ShaderMaterial({vertexShader:vertex,fragmentShader:`
+    varying vec3 P,C; varying float K;
+    void main(){
+     if(P.y<.012)discard;
+     float k=floor(K+.5);
+     vec3 c=C*.17;
+     if(k==6.)c=C*1.65;
+     if(k==13.)c=vec3(.34,.64,.81);
+     gl_FragColor=vec4(c,1.);
+    }`});
+  }
+  mirrorCam.position.copy(cam.position);mirrorCam.position.y*=-1;
+  cam.getWorldDirection(look);look.y*=-1;
+  mirrorCam.up.set(0,1,0).applyQuaternion(cam.quaternion);mirrorCam.up.y*=-1;
+  mirrorCam.lookAt(look.add(mirrorCam.position));
+  mirrorCam.projectionMatrix.copy(cam.projectionMatrix);
+  mirrorCam.updateMatrixWorld();
+  mirrorMatrix.multiplyMatrices(mirrorCam.projectionMatrix,mirrorCam.matrixWorldInverse);
+  scene.overrideMaterial=mirrorMaterial;
+  renderer.setRenderTarget(poolTarget);
+  renderer.render(scene,mirrorCam);
+  renderer.setRenderTarget(null);
+  scene.overrideMaterial=null;
+  shader.mirrorMap.value=poolTarget.texture;
+ }
+ // Offset the light from the lens so cast shadows are visible to the player.
+ const lampCam=new T.PerspectiveCamera(74,1,.1,14),lampMatrix=new T.Matrix4();
+ let lampTarget,depthMaterial;
+ function flashlightShadows(enabled){
+  enabled=enabled && renderer.capabilities.isWebGL2;
+  shader.shadows.value=enabled?1:0;
+  if(!enabled)return;
+  if(!lampTarget){
+   lampCam.layers.set(1);
+   lampTarget=new T.WebGLRenderTarget(768,768);
+   lampTarget.depthTexture=new T.DepthTexture(768,768,T.UnsignedIntType);
+   depthMaterial=new T.MeshDepthMaterial({colorWrite:false,side:T.DoubleSide});
+  }
+  lampCam.position.set(.19,-.15,-.08).applyQuaternion(cam.quaternion).add(cam.position);
+  lampCam.quaternion.copy(cam.quaternion);
+  lampCam.updateMatrixWorld();
+  lampMatrix.multiplyMatrices(lampCam.projectionMatrix,lampCam.matrixWorldInverse);
+  scene.overrideMaterial=depthMaterial;
+  renderer.setRenderTarget(lampTarget);
+  renderer.render(scene,lampCam);
+  renderer.setRenderTarget(null);
+  scene.overrideMaterial=null;
+  shader.torchDepth.value=lampTarget.depthTexture;
+ }
+ const stores=['tile','plaster','corrosion','wood','brick','redtile','monsoon'];
  function init(){
   renderer=new T.WebGLRenderer({canvas:document.getElementById('view'),antialias:false,alpha:false,powerPreference:'high-performance'});
   renderer.setClearColor(0x091317);
   const loader=new T.TextureLoader();
-  const files=['fl','peeling_painted_wall','blue_plaster_weathered','wood_table_worn','damaged_plaster','dirty_tiles'];
+  const files=['fl','peeling_painted_wall','blue_plaster_weathered','wood_table_worn','damaged_plaster','dirty_tiles','monsoon'];
   for(let i=0;i<files.length;i++){
    const t=loader.load('./'+files[i]+'.webp');t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;
    shader[stores[i]]={value:t}
   }
   const vec3s=()=>[new V(0,-30,0),new V(0,-30,0),new V(0,-30,0)];
-  Object.assign(shader,{shade:{value:tex(shadow)},signMap:{value:tex(atlas)},tick:{value:0},power:{value:0},black:{value:0},torch:{value:1},grain:{value:1},eyeDir:{value:new V()},others:{value:vec3s()},beams:{value:vec3s()}});
+  Object.assign(shader,{torchDepth:{value:null},torchVP:{value:lampMatrix},shadows:{value:0},mirrorMap:{value:null},mirrorVP:{value:mirrorMatrix},mirrorOn:{value:0},shade:{value:tex(shadow)},signMap:{value:tex(atlas)},tick:{value:0},storm:{value:0},alarm:{value:0},power:{value:0},black:{value:0},torch:{value:1},grain:{value:1},eyeDir:{value:new V()},others:{value:vec3s()},beams:{value:vec3s()}});
   mat=new T.ShaderMaterial({uniforms:shader,vertexShader:vertex,fragmentShader:fragment});
+  H.dust=beamDust();
   return renderer;
+ }
+ // One point batch. Only near-camera motes inside the flashlight contribute.
+ function beamDust(){
+  const positions=[];
+  for(let i=0;i<620;i++)positions.push(Math.random()*12-6,Math.random()*3.25,Math.random()*12-6);
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  const material=new T.ShaderMaterial({
+   uniforms:{tick:shader.tick,torch:shader.torch,eyeDir:shader.eyeDir,black:shader.black},
+   transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+   vertexShader:`
+    uniform float tick,torch,black;
+    uniform vec3 eyeDir;
+    varying float alpha;
+    void main(){
+     vec3 world=position;
+     world.xz+=.11*sin(tick*.62+position.zx*4.);
+     world.y=mod(world.y-tick*.056,3.25);
+     world.xz+=12.*floor((cameraPosition.xz-world.xz+6.)/12.);
+     vec3 ray=world-cameraPosition;
+     float d=length(ray);
+     alpha=.48*torch*(1.-black)*smoothstep(.91,.99,dot(normalize(ray),eyeDir))
+         *smoothstep(.25,1.,d)*(1.-smoothstep(2.,5.5,d));
+     gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
+     gl_PointSize=clamp(3.2/max(d,.01),1.,3.);
+    }`,
+   fragmentShader:`
+    varying float alpha;
+    void main(){
+     gl_FragColor=vec4(1.,.91,.73,alpha*(1.-smoothstep(.08,.51,length(gl_PointCoord-.5))));
+    }`
+  });
+  const dust=new T.Points(geometry,material);
+  dust.frustumCulled=false;
+  scene.add(dust);
+  return dust;
  }
  const bloom=canvas(128),gradient=bloom.createRadialGradient(64,64,0,64,64,64);
  for(let [pos,col] of [[0,'#fff'],[.09,'#ffffffb0'],[.27,'#ffffff55'],[.65,'#ffffff12'],[1,'#ffffff00']])gradient.addColorStop(pos,col);
@@ -239,6 +509,6 @@ const H=(()=>{
    if(Math.max(0,Math.min(l,r),Math.min(t,g))<Math.min(1,Math.max(l,r),Math.max(t,g)))return false
   }return true;
  }
- return {T,V,PI,scene,cam,shader,Batch,canvas,init,rect,rand,solids,walls,doors,lights,fuses,glow,updateAtlas,fans,canSee,tex};
+ return {T,V,PI,scene,cam,shader,Batch,canvas,init,rect,rand,solids,walls,doors,lights,fuses,glow,updateAtlas,flashlightShadows,reflections,fans,canSee,tex};
 })();
 
