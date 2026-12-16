@@ -1,0 +1,81 @@
+# Hostel 404 · Blackout
+
+A first-person Android playtest for 2–8 people on one local network. Play solo to learn the floor. The host runs the game in an Android WebView and serves the same 3D client to friends' browsers. The APK contains all textures, models, typefaces, scripts, and sounds. No account, cloud server, or internet connection is required to play.
+
+## Set up a game
+
+1. Install Hostel404-Blackout-0.2.apk on the host phone. The app is labelled Hostel 404 · Blackout and installs alongside the first version. For USB debugging on a connected, authorised device, use the following command in the download folder.
+
+       adb install "Hostel404-Blackout-0.2.apk"
+
+2. Turn on the host's hotspot and have friends join it. Alternatively, use one private Wi-Fi network that lets devices communicate. The app does not turn on the hotspot for you.
+3. Tap **Host a game**, enter a nickname, then **Create room**. Keep the app open in the foreground. Guests scan the lobby QR code in their camera and open the local HTTP link in a modern WebGL-capable browser. Guests may also type the full address shown under the QR. Everyone should rotate their phone to landscape.
+4. Once the names appear, tap **Start night**. Only players already checked in can join that round. Keep the guest tab open. Reload the same URL in the same browser to recover a session, if local storage is available.
+5. If the QR link fails, verify that the host address belongs to the shared network. Use the address selector or **Change host address**. For a phone hotspot the gateway shown in a guest's Wi-Fi details is usually the host. Stay connected even if Wi-Fi reports that internet access is unavailable. Guest Wi-Fi with client isolation may block the game. Use a different LAN or a phone hotspot in that case.
+
+Use a trusted network and nicknames. The room uses plain HTTP on local IPv4, usually port 8404. The server accepts private, link-local and loopback addresses. The host link printed by the desktop test harness grants control of the room and should stay private. A guest invitation contains a six-digit code. The host can remove a disconnected player from the roster. Closing the host process ends the session. There is no persistent save.
+
+## Explore D Wing
+
+| Action | Touch | Keyboard or mouse |
+| --- | --- | --- |
+| Walk | Drag the left stick | WASD |
+| Look up, down or around | Drag the view | Drag with the mouse or turn with the arrow keys |
+| Run | Tap the runner to toggle | Hold left Shift |
+| Flashlight | Tap the torch | F |
+| Interact | Face an object and tap its prompt | E |
+| Floor plan | Tap the map | M |
+
+Open the menu to adjust look speed, sound, and graphics quality. Use **Performance** to reduce resolution. The menu does not pause other players or the warden.
+
+1. Check the map for three amber rooms. Look for the yellow fuse on each window table. The dormitory, laundry, reading hall, washroom, infirmary and mess hall each have a different layout. Three of them contain fuses in each round.
+2. The first pickup wakes the warden. Keep a lookout down the hall and listen for a heartbeat. Switch off your light or duck into a room when she approaches. If caught you return to the stairs, and the group keeps its progress.
+3. Restore power at the fuse box to the right of Room 404. Walk through the door and read the register on the desk.
+4. Tell the others the digits you see and their positions. Compare pages to assemble the four-digit code. In solo mode you get all four digits. If a guest leaves, the remaining players share the missing digits.
+5. Turn back toward the stairs and enter the code on the keypad there. Everyone must reach the stair landing. Try to escape faster on a rematch.
+
+## Build
+
+The project uses Java, Android SDK 35 and a minimum Android API level of 26. A current Android System WebView with WebGL is necessary. The Android application ID is com.nightshift.hostel404.blackout. The supplied playtest APK was compiled with Eclipse ECJ, AAPT2, D8 and SDK Build Tools 35, aligned, signed with a local test certificate, and checked with apksigner. The test keystore is excluded.
+
+For a development package, open the folder as an Android Studio project or use JDK 17, Gradle 8.9, Android Gradle Plugin 8.7.3 and Android SDK 35. A Gradle wrapper is not bundled. The alternative Gradle build has not been run here.
+
+    gradle :app:assembleDebug
+
+The debug application ID ends in .dev. Use your own signing key for releases. A differently signed package with the same ID cannot update the supplied playtest in place.
+
+## Code and verification
+
+- MainActivity.java opens the host view, handles full-screen mode and owns the server lifecycle.
+- Lan.java handles HTTP, asset delivery, IPv4 discovery and host-only access. Match.java validates interactions, tracks the team, assigns register digits and runs the warden. Clients send short snapshots approximately every 86 ms plus request latency. This is a cooperative prototype for trusted groups. The clients handle fine collision and movement.
+- engine.js contains the WebGL shaders, textures and mesh batching. world.js constructs the building, props and animated characters. game.js handles movement, lighting, remote players, collision and the map. app.js handles the lobby, controls, local audio, reconnection and objectives. The renderer uses the three nearest visible remote flashlight beams alongside the local beam.
+
+With a JDK, set JSON_JAR to the full path of org.json's json-20240303.jar. Android uses its built-in JSON classes. Run the following from the project root.
+
+    export JSON_JAR=/absolute/path/to/json-20240303.jar
+    sh tests/run.sh
+    sh tests/run.sh preview
+
+The first command after export runs 80 randomised rounds from solo through eight players, plus checks for the warden, lost players and stale input. Preview runs the same tests, starts a loopback server and prints a private host URL. Open it to play on the desktop. To run the additional tests, export HOST_URL with the printed URL in quotes in a second terminal. Restart the preview and set the new URL before each independent test.
+
+    python tests/traffic.py
+    python tests/browser.py
+    python tests/walk.py
+
+The traffic test uses the standard Python library to exchange 320 movement and lamp updates across eight concurrent HTTP clients. The last two tests use Python Playwright and Chromium. Install these with pip install playwright and playwright install chromium or set CHROMIUM to a compatible executable. The two-browser test dispatches touch input, then positions the players at objectives to verify shared progress, hidden digits, escape and replay. The separate traversal test exposes the movement functions only inside a test page, checks the locked door and walks a computed route through all rooms using the game's collision system. These are desktop checks. Mobile frame rate, Android installation and a physical hotspot remain unverified.
+
+The accompanying 13-second preview is a scripted in-engine camera tour with an animated teammate and game sounds. The controls are hidden and the middle of the search is skipped. The video is rendered offline and does not measure device performance.
+
+## Credits
+
+The 3D scene, characters, puzzles, procedural sounds and game logic were created for this project. Three.js r160 and Kazuhiko Arase's QR Code Generator are bundled with their MIT licences. Bebas Neue, DM Mono, Caveat and Inter include their SIL Open Font Licences in app/src/main/assets.
+
+The following CC0 diffuse textures from Poly Haven were converted to WebP for offline use.
+
+- [Worn Tile Floor](https://polyhaven.com/a/worn_tile_floor) by Dimitrios Savva, bundled as fl.webp
+- [Blue Plaster Weathered](https://polyhaven.com/a/blue_plaster_weathered) by Amal Kumar
+- [Peeling Painted Wall](https://polyhaven.com/a/peeling_painted_wall) by Dimitrios Savva
+- [Dirty Tiles](https://polyhaven.com/a/dirty_tiles) by Matterfield and Jenelle van Heerden
+- [Damaged Plaster](https://polyhaven.com/a/damaged_plaster) by Amal Kumar
+- [Wood Table Worn](https://polyhaven.com/a/wood_table_worn) by Dimitrios Savva and Rico Cilliers
+

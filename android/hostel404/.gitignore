@@ -1,0 +1,31 @@
+# Android Studio, Gradle and machine-local settings
+.idea/
+*.iml
+.gradle/
+.kotlin/
+local.properties
+build/
+.cxx/
+.externalNativeBuild/
+captures/
+
+# Local signing files and generated packages
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+keystore.properties
+signing.properties
+key.properties
+*.apk
+*.aab
+*.idsig
+
+# Desktop test outputs
+check/
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
