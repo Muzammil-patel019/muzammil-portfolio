@@ -5,8 +5,9 @@ cd "$(dirname "$0")/.."
 D=$(mktemp -d)
 trap 'rm -rf "$D"' EXIT
 J=app/src/main/java/com/nightshift/hostel404
-javac -encoding UTF-8 -cp "$JSON_JAR" -d "$D" "$J/Lan.java" "$J/Match.java" "$J/Warden.java" tests/*.java
+javac -encoding UTF-8 -cp "$JSON_JAR" -d "$D" "$J/Lan.java" "$J/Match.java" "$J/Warden.java" "$J/PowerChain.java" tests/*.java
 java -cp "$JSON_JAR:$D" com.nightshift.hostel404.MatchTest
+java -cp "$JSON_JAR:$D" com.nightshift.hostel404.PowerChainTest
 if [ "${1:-}" = preview ]; then
     java -cp "$JSON_JAR:$D" com.nightshift.hostel404.Desktop app/src/main/assets
 fi

@@ -16,6 +16,9 @@ Never merge this branch into production. Publish only new, versioned files under
 
 Research completed: five fourth-floor options, review and developer links, no code or assets copied.
 
+### Power model checkpoint (after 93a98b3)
+Isolated Java logic only, not enabled in a playable build yet. `PowerChain.java` plus `PowerChainTest.java` are included by `sh tests/run.sh`. PASS: 512 deterministic circuits (488 layouts, all six mappings), hard/easy, no early note, key/fuse/board order, wrong-fit cooldown and noise event, short/same-player/stale holds, expired solo latch, single outage and stable backup. Existing 80 matches still pass. Tests use simulated coordinates, not visibility or walkability. Next wire Match and WebView, mirror browser adapter, test paths and reconnects. The public v0.12.2 is unchanged. Production URL hashes independently verified; standalone Chromium rejected the environment proxy certificate, so screenshots used locally rendered matching files.
+
 ## In progress / next five
 1. New version only: mandatory fourth-floor key → three individually hidden fuses → damaged wiring note and slots; test ordering, wrong placement and bypass attempts on Java host and browser.
 2. Separate switch and generator, cooperative hold or solo timed latch. Noise wakes Warden; one outage changes escape path with a guaranteed alternative.
