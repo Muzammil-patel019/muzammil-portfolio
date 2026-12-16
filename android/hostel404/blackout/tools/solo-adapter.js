@@ -37,11 +37,11 @@ function circuitView(r,now){
   'A torn wiring note is in the '+clue(4)+'.',
   'At the box beside 404, fit A, B, C in order. '+r.note,
   'Arm the switch beside 404, then pull the stair-landing starter.',
-  'Hide in a side room. If the circuit dies, the reading desk has a backup.',
+  'Get under a bed in 401, 402 or 403 before the footsteps stop. Stay until the lights fail.',
   'Main line burnt out. Reset the emergency feed under the reading desk in 402.',
   'Emergency lights on. The register is inside 404.'][r.phase];
  return {hint,phase:r.phase,rev:r.rev,hard:r.hard,found:r.found,checked:r.checked,placed:r.placed,
-  noise:r.noise,trips:r.trips,trip:Math.max(0,r.trip-now),note:r.phase>=3?r.note:undefined,
+  bedTime:r.phase===5?Math.max(0,r.engine+(r.hard?8500:10500)-now):0,noise:r.noise,trips:r.trips,trip:Math.max(0,r.trip-now),note:r.phase>=3?r.note:undefined,
   held:now<r.latch,latch:Math.max(0,r.latch-now),single:true};
 }
 function searchSpot(r,spot,now){
@@ -102,7 +102,13 @@ function retrieveRecord(r,p,data){
 function useItem(r,p,data,now){
  const near=(x,z,d)=>Math.hypot(p.x-x,p.z-z)<d;
  const i=data.item;
- if(p.floor!==4||now<r.stun)return '';
+ if(p.floor!==4||now<r.stun||r.hiding)return '';
+ if(i===62&&r.phase===5&&now<r.engine+(r.hard?8500:10500)&&p.x< -2.1){
+  const spot=bedRows.findIndex(z=>Math.abs(p.z-6*Math.round(z/6))<2.97&&near(-5.41,z,1.82));
+  if(spot<0)return '';
+  r.hiding=spot+1;p.lamp=p.running=false;r.danger=null;
+  return 'Keep still. Wait for the lights to fail.';
+ }
  if(i>=40&&i<52&&r.stage===3)return retrieveRecord(r,p,data);
  if(i===7&&r.stage>=2&&near(0,-14.68,2.45)){
   r.read=true;if(r.stage===2)r.stage=3;
@@ -127,7 +133,7 @@ function useItem(r,p,data,now){
  if(i===34&&r.phase===4&&near(1.56,7.92,1.7)&&p.z>6.9&&p.x<1.8){
   if(r.latch<=now)return 'Latch the switch beside 404 first.';
   r.phase=5;r.engine=now;r.latch=0;r.noise++;r.warden.alarm(now,6);
-  return 'Generator roaring! Hide in a room, away from the hall.';
+  return 'Bed check! Get under a bed in a dorm.';
  }
  if(i===35&&r.phase===6&&near(-4.51,.11,1.6)){
   r.phase=7;r.stage=2;return 'Backup connected. Return to 404.';
@@ -172,14 +178,18 @@ function send(op='state',data={}){
  let notice='';
  let pa=paView(r,p,now);
  const warden=r.warden?.advance(now,p,r.shield)||{};
- if(pa&&!pa.lead&&!pa.outcome)warden.inReach=false;
+ if(r.hiding||(pa&&!pa.lead&&!pa.outcome))warden.inReach=false;
  if(warden.inReach){
   r.danger??=now;
   if(now-r.danger>=1700){
    r.danger=null;r.hits++;r.lost=true;
   }
  }else r.danger=null;
+ if(!r.lost&&r.phase===5&&!r.hiding&&now-r.engine>=(r.hard?8500:10500)){
+  r.lost=true;r.hits++;r.sweepLoss=true;
+ }
  if(r.phase===5&&now-r.engine>=12000){
+  r.hiding=0;
   r.phase=6;r.rev++;notice='The line failed. Find the reading desk in 402.';
  }
  if(!r.lost&&op==='use'&&now>=r.stun){
@@ -190,7 +200,7 @@ function send(op='state',data={}){
  if(r.stage===4&&p.ready){r.stage=5;r.gateTime=now}
  if(!pa&&!r.pa)pa=paView(r,p,now);
  const old=state;
- state={pa,run,edition:run,scatter:false,discovered:127,evidence:0,answered:r.answered,solo:true,host:true,
+ state={pa,hiding:r.hiding||0,sweepLoss:r.sweepLoss,run,edition:run,scatter:false,discovered:127,evidence:0,answered:r.answered,solo:true,host:true,
    phase:r.lost?'lost':r.stage===5&&now-r.gateTime>=3200?'won':'playing',players:[p],me:0,
    stage:r.stage,grid:circuitView(r,now),targets:0,fuses:r.found,pin:'––––',teamPage:'––––',book:r.stage>=3?bookView(r):null,
    encounters:r.hits,elapsed:now-r.start,notice,...warden,witness:bits(r.found)>=2,sighting:bits(r.found)>=2?String(run):null,

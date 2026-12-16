@@ -115,7 +115,7 @@ function help(){
  'Walk with the stick or WASD. Drag to look. Hold Shift or toggle R to run. L or F switches the light. E interacts. M opens the map. H repeats the tutorial.',
  'Stay on floor 4. Check the map for your next clue. Face a drawer, bag, bed or locker up close to search it.',
  'Use the brass key and three fuses. The damaged note fixes one slot. Compare the other two ratings. Wrong wiring attracts the Warden.',
- 'Hold the switch beside 404 while a friend pulls the stair-landing starter. Alone, latch it and run. Hide off the corridor when the engine starts.',
+ 'Hold the switch beside 404 while a friend pulls the stair-landing starter. Alone, latch it and run. When the engine starts, face a bed in 401, 402 or 403 and tap Hide before the footsteps stop.',
  'The PA reads two names. One is made up. If yours is called, stop for five seconds. Leave your flashlight as it is.',
  'Doors creak. Running draws her closer. If the keys stop rattling, turn off the light and stay away from the dorm entrance. Watch the warning text if sound is off.',
  'If she catches you alone, the night ends. With friends, knock from 404. Restore backup power and lift the latch outside the room to free a friend.',
@@ -327,6 +327,7 @@ function lobbyStatus(old){
 
 
 function objective(){
+ if(state.grid.phase===5)return state.hiding?'Under the bed':'Bed check · '+Math.ceil(state.grid.bedTime/1000)+'s';
  if(state.bags?.length)return 'Recover the satchel';
  if(state.stage>=2&&state.players.some(p=>p.trapped))return 'Free the prisoners';
  const g=state.grid;
@@ -637,6 +638,7 @@ function syncGame(old){
  if(old&&state.knocks>old.knocks)knock(2);
  $('cell').hidden=!state.trapped;
  $('app').classList.toggle('captive',!!state.trapped);
+ $('app').classList.toggle('underBed',!!state.hiding);
  if(state.trapped){
   if(!old?.trapped){hide();Radio.off();Game.reset()}
   const text=state.stage<2?'Your team must restore backup power. Knock so they know you’re still here.':'The lights came back. A friend can now lift the latch outside.';
@@ -665,11 +667,11 @@ function syncGame(old){
  let detail='Map · next clue';
  if(g.phase===3)detail=g.trip>0?'Tripped · '+Math.ceil(g.trip/1000)+'s':'Box beside 404';
  if(g.phase===4)detail=g.single?(g.latch>0?'Latch · '+Math.ceil(g.latch/1000)+'s':'404 → stairs'):g.held?'Switch held · pull now':'Hold 404 · stairs';
- if(g.phase===5)detail='Leave the corridor';
+ if(g.phase===5)detail=state.hiding?'Don’t move':'Face a bed · tap Hide';
  if(g.phase===6)detail='Reading desk · 402';
  if(g.phase===7)detail=state.stage===3?'Map · Case file':state.stage>=4?'Stay together':'Room 404';
  if(state.bags?.length)detail='Map · diamond';
- else if(state.players.some(p=>p.trapped))detail=state.stage>=2?'Latch outside 404':'404 · needs power';
+ else if(g.phase!==5&&state.players.some(p=>p.trapped))detail=state.stage>=2?'Latch outside 404':'404 · needs power';
  if($('task').textContent!==task)$('task').textContent=task;
  if($('detail').textContent!==detail)$('detail').textContent=detail;
  let count=state.players.filter(p=>!p.away).length;
@@ -682,7 +684,7 @@ function syncGame(old){
 function ending(){
  scene('end');Game.leave();
  const count=state.players.length,lost=state.phase==='lost';
- const line=lost?(state.solo?'One more line of green ink. The Warden has crossed out your name too.':'The last knock went unanswered. Every name on this floor is crossed out.'):state.answered?'Someone has written Aarav back into the register. A third knock answers from the stairwell.':'The erased name shows through the page again. '+count+' left the floor. The register counts '+(count+1)+'.';
+ const line=lost?(state.sweepLoss?'The dorm lights caught you standing. When the starter roars, get under a bed before the footsteps stop.':state.solo?'One more line of green ink. The Warden has crossed out your name too.':'The last knock went unanswered. Every name on this floor is crossed out.'):state.answered?'Someone has written Aarav back into the register. A third knock answers from the stairwell.':'The erased name shows through the page again. '+count+' left the floor. The register counts '+(count+1)+'.';
  $('content').innerHTML=`<header>${tag('Night report')}${soundButton()}</header><section class="final"><small>D Wing　/　04 AUG　 ·　${lost?'04:04':'DAWN'}</small><h2>${lost?'Erased':state.broadcast?'Last transmission':state.freed?'Both sons home':state.answered?'One followed':'No reply'}</h2><p id="epilogue">${line}</p>
  <div class="stats"><div><b>${clock(state.elapsed)}</b><small>Time</small></div><div><b>${lost?0:count}</b><small>Escaped</small></div><div><b>${state.encounters}</b><small>Caught</small></div></div>
  ${state.host?button('again','Play again','key')+(state.solo?'':button('lobby','Back to lobby','','')):'<p>Waiting for the next game…</p>'}
@@ -706,7 +708,7 @@ function update(old){
  if(state.notice&&state.notice!==old?.notice)toast(state.notice);
 }
 window.goBack=()=>{
- if(state?.phase==='playing'&&state.trapped)return true;
+ if(state?.phase==='playing'&&(state.trapped||state.hiding))return true;
  if(!$('cover').hidden){hide();return true}
  if(!state||state.phase==='home')return false;
  if(state.phase==='playing')menu();else if(state.solo)send('close');else confirmLeave();

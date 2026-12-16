@@ -29,7 +29,7 @@ final class Match {
     private int frequency;
     private int sharedDigits;
     private int evidence,edition,run,nextId,targets,fuses,stage,encounters;
-    private boolean solo,hard;
+    private boolean solo,hard,swept;
     private PowerChain power;
     private Ledger ledger;
     static final long RETURN_MS=30000;
@@ -52,7 +52,7 @@ final class Match {
     // Only network timeouts reserve a return identity, never an explicit leave/kick.
     private final List<Player> missing=new ArrayList<>();
     static final class Player {
-        int avatar,items,withheld;
+        int avatar,items,withheld,hiding;
         boolean returned;
         boolean trapped;
         long nextKnock;
@@ -71,7 +71,7 @@ final class Match {
         Player(int id,String name,String token){this.id=id;this.name=name;this.token=token;}
         void reset(int i){
             inbox.clear();listening=false;signalUntil=0;
-            returned=trapped=false;items=withheld=0;nextKnock=0;
+            returned=trapped=false;items=withheld=hiding=0;nextKnock=0;
             x=i%2==0?-.58:.58;
             z=new double[]{9.34,6.55,5.29,4.10,7.64,8.17,10.15,9.78}[i];a=b=0;
             inspected=discovered=0;floor=4;lamp=true;copy=read=running=answered=false;hits=0;attempt=stunUntil=dangerSince=shield=0;
@@ -127,7 +127,7 @@ final class Match {
         return false;
     }
     private void lobby(){
-        caller=null;freed=broadcast=false;frequency=0;bags.clear();missing.clear();knocks=dropId=0;
+        caller=null;freed=broadcast=false;frequency=0;bags.clear();missing.clear();swept=false;knocks=dropId=0;
         power=null;ledger=null;scattered=false;phase="lobby";edition++;gateTime=0;sharedDigits=0;evidence=stage=fuses=targets=encounters=0;notice="";start=finished=0;warden=null;pa=null;witness=-1;
         for(int i=0;i<people.size();i++)people.get(i).reset(i);
     }
@@ -136,6 +136,9 @@ final class Match {
         frequency=881+2*random.nextInt(100);
         pin=String.valueOf(1000+random.nextInt(9000));
         if(!classic){
+            // Keep every initial spawn on the landing, not in a lit patrol lane.
+            double[] rows={9.34,8.54,7.74,10.14};
+            for(int i=0;i<people.size();i++)people.get(i).z=rows[i/2];
             power=new PowerChain(random,hard);
             ledger=new Ledger(random,pin,people.size());
             return;
@@ -177,7 +180,7 @@ final class Match {
         return Math.abs(x)<=2.06&&Math.abs(z-6*Math.round(z/6.0))<.82&&Math.abs(z)<8;
     }
     private void move(Player p,Map<String,String> args,long t){
-        if(t<p.stunUntil||number(args.get("hits"))!=p.hits)return;
+        if(p.hiding!=0||t<p.stunUntil||number(args.get("hits"))!=p.hits)return;
         int floor=args.containsKey("floor")?number(args.get("floor")):p.floor;
         if(floor<0||floor>6||power!=null&&floor!=4)return;
         double x=read(args.get("x"),p.x,-16.5,16.5), z=read(args.get("z"),p.z,-35,17.4);
@@ -266,7 +269,7 @@ final class Match {
         }
     }
     private void haunt(Player p,long t){
-        if(pa!=null&&pa.obeying(p,t)){p.dangerSince=0;return;}
+        if(p.hiding!=0||(pa!=null&&pa.obeying(p,t))){p.dangerSince=0;return;}
         boolean checked=warden!=null&&warden.checking(p);
         if (p.floor!=4 || warden == null || !warden.awake(t) || t < p.shield ||
                 (!checked&&(!Warden.exposed(p)||warden.x< -1.95))
@@ -314,7 +317,15 @@ final class Match {
     }
     private void act(Player p,Map<String,String> args,long t){
         if(t<p.stunUntil)return;
+        if(p.hiding!=0)return;
         int picked=number(args.get("item"));
+        if(power!=null&&picked==62){
+            if(!swept&&power.checkLeft(t)>0){
+                p.hiding=PowerChain.bedNear(p);
+                if(p.hiding!=0){p.lamp=p.running=false;p.dangerSince=0;}
+            }
+            return;
+        }
         if(power!=null&&picked==60){rescue(p,t);return;}
         if(power!=null&&picked==61){retrieve(p,number(args.get("bag")),t);return;}
         if(ledger!=null&&picked>=40&&picked<52){
@@ -401,7 +412,16 @@ final class Match {
                 }
             }
             if(!phase.equals("playing"))return;
-            if(power.advance(t))say(power.message,t);
+            if(!swept&&power.phase==PowerChain.RUNNING&&power.checkLeft(t)==0){
+                swept=true;
+                // Do not confiscate items from disconnected guests during their grace period.
+                for(Player p:people)if(!p.trapped&&p.hiding==0&&(p.id==0||t-p.seen<=2000))capture(p,t);
+                if(!phase.equals("playing"))return;
+            }
+            if(power.advance(t)){
+                for(Player p:people)p.hiding=0;
+                say(power.message,t);
+            }
         }
         if(stage<4||(power==null&&evidence!=0b1101111))return;
         if(stage==4){
@@ -571,7 +591,7 @@ final class Match {
             JSONArray dropped=new JSONArray();
             for(Bag bag:bags)dropped.put(new JSONObject().put("id",bag.id).put("name",bag.name)
                 .put("x",bag.x).put("z",bag.z).put("items",bag.items).put("keys",Integer.bitCount(bag.keys)));
-            state.put("grid",power.view(t,freeCount()==1)).put("trapped",me.trapped).put("knocks",knocks)
+            state.put("sweepLoss",swept&&phase.equals("lost")&&power.phase==PowerChain.RUNNING&&solo).put("hiding",me.hiding).put("grid",power.view(t,freeCount()==1)).put("trapped",me.trapped).put("knocks",knocks)
                 .put("knockWait",Math.max(0,me.nextKnock-t)).put("items",me.items).put("bags",dropped).put("returned",me.returned);
         }
         if(pa!=null&&!me.trapped)state.put("pa",pa.view(me,t));
@@ -605,7 +625,7 @@ final class Match {
         for(Player p:people){
             JSONObject info=new JSONObject().put("name",p.name).put("id",p.id).put("avatar",p.avatar).put("away",t-p.seen>8000);
             if(power!=null){
-                info.put("trapped",p.trapped);
+                info.put("trapped",p.trapped).put("hiding",p.hiding);
                 if(p.id>0&&t-p.seen>8000)info.put("grace",Math.max(0,RETURN_MS-(t-p.seen)));
             }
             if(phase.equals("playing")||phase.equals("won")||phase.equals("lost"))

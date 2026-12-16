@@ -66,7 +66,11 @@ public final class CircuitMatchTest {
         use(solo||leave?0:1,34,.5,8.2,0);
         check(grid().getInt("phase")==5&&grid().getInt("noise")==2,"start engine");
         use(0,7,0,-13,0);check(response.getInt("stage")==1,"skip outage");
+        use(0,62,0,5,0);check(response.getInt("hiding")==0,"hall hiding");
+        use(0,62,-5.4,4.96,0);check(response.getInt("hiding")==1,"hide in 401");
+        if(!solo&&!leave)use(1,62,-5.4,-7,0);
         time+=12005;call(0,"state");
+        check(response.getInt("hiding")==0&&response.getInt("encounters")==0,"safe after sweep");
         check(grid().getInt("phase")==6,"outage");
         use(0,35,-3.38,.11,0);check(response.getInt("stage")==2,"emergency route");
         int active=solo||leave?1:2;
@@ -103,7 +107,23 @@ public final class CircuitMatchTest {
         }
         call(0,"start");check(grid().getInt("phase")==0&&grid().getInt("noise")==0,"rematch");
     }
+    private void safeStart()throws Exception{
+        String code=call(0,"host","name","Host").getString("code");
+        for(int i=1;i<8;i++){
+            ids[1]="";call(1,"join","name","Guest"+i,"code",code);
+        }
+        call(0,"start");
+        java.util.Set<String> spaces=new java.util.HashSet<>();
+        for(int i=0;i<8;i++){
+            JSONObject p=response.getJSONArray("players").getJSONObject(i);
+            double x=p.getDouble("x"),z=p.getDouble("z");
+            check(z>=7.32&&z<10.69&&Math.abs(x)<1,"initial patrol exposure");
+            spaces.add(x+"/"+z);
+        }
+        check(spaces.size()==8,"overlapping spawn");
+    }
     public static void main(String[] args)throws Exception{
+        new CircuitMatchTest().safeStart();
         for(int i=0;i<60;i++)new CircuitMatchTest().play(i%3==0,i%2==0,i%3==2);
         System.out.println("PASS: 60 host request sequences through the fourth-floor exit, including guest departure, stale classic items, hard/easy and replay.");
     }

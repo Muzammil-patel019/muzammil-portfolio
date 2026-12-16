@@ -87,14 +87,14 @@ const Game=(()=>{
   if(panel.textContent!==hint){panel.textContent=hint;lesson.since=ms}
   panel.hidden=obj!==-1||!by('cover').hidden||state.stage===5||!!state.danger||t>50||ms-lesson.since>6500;
  }
- function enabled(){return active&&!state.trapped&&state.stage!==5&&!document.hidden&&by('cover').hidden&&!state.stun}
+ function enabled(){return active&&!state.trapped&&!state.hiding&&state.stage!==5&&!document.hidden&&by('cover').hidden&&!state.stun}
  function aim(dx,dy){
   const sc=dragSpeed*2.76/Math.max(320,innerHeight);
   player.a=wrap(player.a-dx*sc);player.b=clamp(player.b-dy*sc,-1.23,1.22);
  }
  const sync=()=>active?{hold:holding?1:0,floor:player.floor,x:player.x.toFixed(3),z:player.z.toFixed(3),a:player.a.toFixed(3),b:player.b.toFixed(3),hits:player.hits,running:player.running?1:0,lamp:player.lamp?1:0}:{};
  function light(){
-  if(!active||state.trapped)return;player.lamp=!player.lamp;
+  if(!active||state.trapped||state.hiding)return;player.lamp=!player.lamp;
   tone(675,125,.112,.18,0,'triangle');tone(390,100,.087,.14,.05);
   send();uiLight()
  }
@@ -115,6 +115,7 @@ const Game=(()=>{
   reach=1;
   if(obj===32){wirePanel();return}
   if(obj===33&&!state.grid.single){holding=true;send();return}
+  if(obj===62){send('use',{item:62});return}
   if(obj===61){send('use',{item:61,bag:bagChoice});return}
   if(obj===60){send('use',{item:60});return}
   if(obj>=40){send('use',{item:obj,bookRev:state.book.rev});return}
@@ -217,7 +218,7 @@ const Game=(()=>{
   if(t-lastKnock>23){lastKnock=t;knock(1+Math.floor(3*Math.random()))}
  }
  function interaction(){
-  if(state.trapped)return;
+  if(state.trapped||state.hiding)return;
   let candidate=-1,label='',best=10;
   function near(id,x,z,text,r=2.12){
    const dx=x-player.x,dz=z-player.z,d=Math.hypot(dx,dz);
@@ -237,6 +238,9 @@ const Game=(()=>{
   if(grid.phase===4){
    near(33,1.46,-10.7,grid.single?'Latch switch':holding?'Holding…':'Hold switch',1.9);
    if(player.z>6.9&&player.x<1.8)near(34,1.56,7.92,'Pull starter',1.66);
+  }
+  if(grid.phase===5&&grid.bedTime>0&&player.x< -2.1){
+   for(const z of bedRows)if(Math.abs(player.z-6*Math.round(z/6))<2.97)near(62,-5.41,z,'Hide under bed',1.78);
   }
   if(grid.phase===6)near(35,-4.51,.11,'Reset backup',1.55);
   if(state.stage>=2)near(7,0,-14.68,'Read register',2.35);
@@ -284,6 +288,10 @@ const Game=(()=>{
  function tick(oldState){
   if(!active)return;
   syncSatchels();
+  if(state.hiding&&!oldState?.hiding){
+   reset();hide();player.lamp=false;uiLight();
+   tone(630,57,.26,.09,0,'triangle');tone(180,45,.43,.22,.1);
+  }
   if(state.stage===5&&!finishAt){
    finishAt=performance.now();hide();reset();
    if(state.broadcast){
@@ -325,7 +333,7 @@ const Game=(()=>{
     group.set(p.id,o);
    }
    if(!o.visible||o.dest?.hits!==p.hits)o.position.set(p.x,0,p.z);
-   o.visible=!p.away&&p.floor===player.floor;o.dest=p;
+   o.visible=!p.away&&!p.hiding&&p.floor===player.floor;o.dest=p;
   }
   group.forEach((m,id)=>{
    if(list.has(id))return;
@@ -349,6 +357,17 @@ const Game=(()=>{
   else if(mode==='approach')hint='She’s heading for '+room;
   else if(mode==='check')hint='Checking '+room+' · keep back';
   else if(state.marked&&mode!=='retreat')hint=mode==='hunt'?'She sees your light':'She heard you run';
+  if(state.grid.phase===5){
+   const remaining=state.grid.bedTime;
+   if(state.hiding)hint=remaining>0?'Her keys are getting closer…':'Hold your breath.';
+   else if(!state.danger)hint='Under a bed · 401, 402 or 403';
+   if(oldState&&Math.floor(oldState.grid.bedTime/550)!==Math.floor(remaining/550)&&remaining>0){
+    const volume=.08+.22*(1-Math.min(1,remaining/10500));
+    const pan=Math.sin(remaining/2700);
+    tone(109,36,.196,volume,0,'triangle',pan);tone(78,34,.138,volume*.64,.094,'sine',pan);
+    tone(1580,707,.082,volume*.18,.16,'triangle',pan);
+   }
+  }
   cue.hidden=!hint;
   cue.classList.toggle('urgent',!!state.danger||mode==='check');
   if(hint&&cue.textContent!==hint)cue.textContent=hint;
@@ -360,7 +379,7 @@ const Game=(()=>{
   const k=1-Math.exp(-dt*15);
   let lamps=[];
   for(const actor of group.values()){
-   actor.visible=!actor.dest.away && actor.dest.floor===player.floor;
+   actor.visible=!actor.dest.away&&!actor.dest.hiding && actor.dest.floor===player.floor;
    if(!actor.visible)continue;
    actor.position.y=Campus.elevation(actor.dest);
    const p=actor.dest,pos=actor.position,dx=p.x-pos.x,dz=p.z-pos.z;
@@ -481,7 +500,12 @@ const Game=(()=>{
     cam.rotation.set(.085-.08*shot,0,0,'YXZ');
     }
    }
-   hand.visible=!finishAt&&!state.trapped;
+   if(state.hiding){
+    const z=bedRows[state.hiding-1];
+    cam.position.set(-4.92,.16+.009*Math.sin(t*3),z);
+    cam.rotation.set(.013,-PI/2+Math.sign(z-6*Math.round(z/6))*.42,0,'YXZ');
+   }
+   hand.visible=!finishAt&&!state.trapped&&!state.hiding;
    hand.position.set(.237+.014*roll-.05*stride,-.174+.008*bob+.004*Math.sin(t*2)-.039*stride-.085*grasp,-.382-.009*bob-.048*grasp);
    hand.rotation.z=.045*roll-.24*stride-.25*grasp;
    hand.rotation.x=.27-.009*bob+.006*Math.sin(t*2.1);hand.spark.visible=player.lamp;

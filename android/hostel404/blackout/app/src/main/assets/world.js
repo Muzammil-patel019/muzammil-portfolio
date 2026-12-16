@@ -10,6 +10,7 @@ const hidingSpots=[
  [-4.51,.11,'bag'],[-6.83,.42,'drawer'],[-5.41,-2.16,'bedding'],[-2.87,-2.51,'locker'],
  [-5.41,-8.16,'bedding'],[-2.87,-3.49,'locker'],[-6.83,-6.62,'bag'],[-6.83,-5.58,'drawer']
 ];
+const bedRows=[3.84,8.16,-2.16,-8.16,-3.84];
 function buildHostel(){
  const {T,V,PI,scene,shader,Batch,canvas,rect,rand,doors,lights,fuses,glow,fans}=H;
  const brass=0xbb9048,metal=0x363f3c,shadow=0x182224,steel=0x8e9791,ivory=0xc6c1aa,rust=0x75452e,teal=0x305854;

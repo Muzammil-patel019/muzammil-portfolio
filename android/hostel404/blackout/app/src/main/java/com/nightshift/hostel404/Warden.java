@@ -115,7 +115,7 @@ final class Warden {
         double bestScore = Double.POSITIVE_INFINITY;
         boolean seen = false;
         for (Match.Player p : players) {
-            if (p.trapped || p.floor!=4 || now < p.shield || now - p.seen > 1000) continue;
+            if (p.trapped || p.hiding!=0 || p.floor!=4 || now < p.shield || now - p.seen > 1000) continue;
             double range = Math.hypot(p.x - x, p.z - z);
             boolean light = p.lamp && exposed(p) && range <= 7;
             boolean steps = p.running && (exposed(p) || Math.abs(p.x) >= 1.9 && p.z > -9) && range <= 10;

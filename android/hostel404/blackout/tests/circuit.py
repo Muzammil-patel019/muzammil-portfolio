@@ -47,7 +47,8 @@ def use(q,expect):
  assert expect in actual,(expect,actual,q.evaluate('state.grid'))
  rev=q.evaluate('state.book.rev' if expect=='unlock' else 'state.grid.rev')
  click(q,'#use')
- if expect=='unlock':wait(q,'state.book.rev>'+str(rev))
+ if expect=='hide':wait(q,'state.hiding>0')
+ elif expect=='unlock':wait(q,'state.book.rev>'+str(rev))
  elif expect not in ('open fuse','read register','enter code'):wait(q,'state.grid.rev>'+str(rev))
  return actual
 def decode(q):
@@ -236,7 +237,7 @@ def play():
    snap(q,'check')
    wait(q,"state.pursuit==='retreat'")
    wait(q,"state.listenRoom===0")
-   assert q.evaluate("state.phase==='playing'&&state.encounters===0")
+   assert q.evaluate("state.phase==='playing'&&state.encounters===0"),q.evaluate("state.players.map(p=>[p.id,p.x,p.z,p.trapped])")
    print('Warden stopped, warning visible, through door into '+room+' and back; staying deep in room was safe.')
   answer=note(q)
   pose(q,1.27,-9.4,1.46,-10.7)
@@ -260,8 +261,24 @@ def play():
   if normalTeam:client.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
   wait(q,'state.grid.phase===5')
   print('Engine running')
-  pose(q,-3.36,.11,-4.51,.11)
+  if 'missbed' in sys.argv:
+   assert web and not multi
+   wait(q,"state.phase==='lost'")
+   assert q.evaluate('state.sweepLoss')
+   assert 'footsteps' in q.locator('#epilogue').inner_text()
+   assert not errors,errors
+   b.close();print('PASS missed the sweep, solo loss with recovery hint');return
+  if normalTeam:
+   pose(q,-5.4,-7,-5.41,-8.16)
+   use(q,'hide')
+  pose(pull,-5.4,4.95,-5.41,3.84)
+  use(pull,'hide')
+  assert pull.locator('#torch').is_hidden()
+  snap(pull,'under-bed')
   wait(q,'state.grid.phase===6')
+  assert q.evaluate('!state.hiding')
+  print('Bed check survived; controls restored after outage')
+  pose(q,-3.36,.11,-4.51,.11)
   use(q,'reset')
   wait(q,'state.stage===2')
   if capture:

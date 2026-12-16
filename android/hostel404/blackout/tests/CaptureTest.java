@@ -83,6 +83,7 @@ public final class CaptureTest {
         use(0,33,1.4,-9.7);t+=5000;
         use(0,34,.5,8.2);
         check(grid().getInt("phase")==5,"last survivor latch");
+        use(0,62,-5.4,4.95);
         t+=12005;send(0,"state");use(0,35,-3.38,.11);
         check(state.getInt("stage")==2,"power");
     }
@@ -150,6 +151,7 @@ public final class CaptureTest {
         for(int fuse:PowerChainTest.solve(grid().getString("note")))use(0,32,1.4,-9.7,"amps",""+fuse);
         send(0,"state","hold","1");t+=500;send(0,"state","hold","1");t+=350;
         use(1,34,.5,8.2);
+        use(0,62,-5.4,-7);use(1,62,-5.4,4.95);
         t+=12005;send(0,"state");use(0,35,-3.38,.11);
         use(0,7,0,-13);use(1,7,0,-13);
         JSONObject file=send(0,"state").getJSONObject("book");
@@ -170,6 +172,28 @@ public final class CaptureTest {
         send(0,"state","x","0","z","10");check(state.getInt("stage")==4,"late guest missing from exit");
         send(1,"state","x","0","z","10");check(state.getInt("stage")==5,"late guest escape");
     }
+    private void bedCheck(boolean solo)throws Exception{
+        untilNote(0);
+        for(int f:PowerChainTest.solve(grid().getString("note")))use(0,32,1.4,-9.7,"amps",""+f);
+        if(solo)use(0,33,1.4,-9.7);
+        else{
+            send(0,"state","hold","1");t+=500;send(0,"state","hold","1");t+=350;
+        }
+        use(solo?0:1,34,.5,8.2);
+        check(grid().getLong("bedTime")==10500,"warning");
+        if(!solo){
+            use(0,62,-5.4,-7);check(state.getInt("hiding")==4,"hide in 403");
+            send(0,"state","x","0","z","4","lamp","1");check(player(0).getDouble("z")==-7&&!player(0).getBoolean("lamp"),"moving under bed");
+        }
+        t+=10499;send(solo?0:1,"state");check(state.getString("phase").equals("playing"),"early bed catch");
+        t++;send(0,"state");
+        if(solo)check(state.getString("phase").equals("lost"),"missed bed check");
+        else{
+            check(player(1).getBoolean("trapped")&&!player(0).getBoolean("trapped"),"missed player");
+            t+=1500;send(0,"state");use(0,35,-3.38,.11);use(0,60,0,-10);
+            check(!player(1).getBoolean("trapped")&&state.getInt("encounters")==1,"single rescue");
+        }
+    }
     private void lost(boolean solo)throws Exception{
         untilNote(0);caught(0);
         if(!solo)caught(1);
@@ -181,9 +205,11 @@ public final class CaptureTest {
             new CaptureTest(false).trapped();
             new CaptureTest(false).timeout();
             new CaptureTest(false).lateEvidence();
+            new CaptureTest(false).bedCheck(false);
+            new CaptureTest(true).bedCheck(true);
             new CaptureTest(true).lost(true);
             new CaptureTest(false).lost(false);
         }
-        System.out.println("PASS 60 capture, satchel, rescue, grace/late return, solo/team loss, rematch and escape sequences.");
+        System.out.println("PASS 84 capture, satchel, rescue, bed checks, grace/late return, solo/team loss, rematch and escape sequences.");
     }
 }

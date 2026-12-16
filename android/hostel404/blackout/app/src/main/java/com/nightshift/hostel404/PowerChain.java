@@ -12,6 +12,18 @@ final class PowerChain {
     static final double[] X={-5.41,-2.87,-6.83,-6.83,-4.51,-6.83,-5.41,-2.87,-5.41,-2.87,-6.83,-6.83};
     static final double[] Z={3.84,8.51,5.38,6.42,.11,.42,-2.16,-2.51,-8.16,-3.49,-6.62,-5.58};
     static final int[] AMPS={5,10,15};
+    static final double[] BEDS={3.84,8.16,-2.16,-8.16,-3.84};
+    static int bedNear(Match.Player p){
+        if(p.floor!=4||p.x>=-2.1)return 0;
+        for(int i=0;i<BEDS.length;i++){
+            double bed=BEDS[i],room=6*Math.round(bed/6);
+            if(Math.abs(p.z-room)<2.97&&near(p,-5.41,bed,1.82))return i+1;
+        }
+        return 0;
+    }
+    long checkLeft(long t){
+        return phase==RUNNING?Math.max(0,engineAt+(hard?8500:10500)-t):0;
+    }
     private static final String[] CLUE={"where the red shirt dries","among the rows of books","beside the first-aid cross"};
     private final int[] places=new int[5], order={5,10,15};
     final boolean hard;
@@ -59,7 +71,7 @@ final class PowerChain {
         if(phase==NOTE)return "A torn wiring note is in the "+clue(4)+".";
         if(phase==BOARD)return "At the box beside 404, fit A, B, C in order. "+note;
         if(phase==SWITCH)return "Hold the switch beside 404. Pull the generator cord by the stair landing.";
-        if(phase==RUNNING)return "Hide in a side room. If the circuit dies, the reading desk has a backup.";
+        if(phase==RUNNING)return "Get under a bed in 401, 402 or 403 before the footsteps stop. Stay until the lights fail.";
         if(phase==OUTAGE)return "Main line burnt out. Reset the emergency feed under the reading desk in 402.";
         return "Emergency lights on. The register is inside 404.";
     }
@@ -125,7 +137,7 @@ final class PowerChain {
         }else if(item==PULL&&phase==SWITCH&&near(p,1.56,7.92,1.7)&&p.z>6.9&&p.x<1.8){
             if(!held(t)||(!single&&(holder<0||holder==p.id))||(single&&holder>=0))return;
             phase=RUNNING;noise++;engineAt=t;until=0;holder=-1;
-            message="Generator roaring! Hide in a room, away from the hall.";
+            message="Bed check! Get under a bed in a dorm.";
         }else if(item==RESET&&phase==OUTAGE&&near(p,-4.51,.11,1.6)){
             phase=BACKUP;message="Backup connected. Return to 404.";
         }
@@ -139,7 +151,7 @@ final class PowerChain {
     }
     JSONObject view(long t,boolean single)throws Exception{
         JSONObject result=new JSONObject().put("phase",phase).put("hint",hint()).put("found",found)
-           .put("checked",searched).put("placed",installed).put("rev",revision).put("trips",trips)
+           .put("bedTime",checkLeft(t)).put("checked",searched).put("placed",installed).put("rev",revision).put("trips",trips)
            .put("noise",noise).put("hard",hard).put("single",single).put("held",held(t))
            .put("latch",Math.max(0,until-t)).put("trip",Math.max(0,trippedUntil-t));
         if(phase>=BOARD)result.put("note",note);

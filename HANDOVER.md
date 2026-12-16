@@ -2,7 +2,7 @@
 Branch: `dev/blackout-night`. Previous public build checkpoint: `9114bcf11c1ca6221270015b30263d5e676987e9` (v0.12.2); Android parent `0552cca41f6dcce2a6d683bff117d72872a40868`, web solo source `ea762c521aaf55b7926fe641692c3a19de763e3a`.
 Never merge this branch into production. Publish only new, versioned files under `web/public/game/dev/` from a clean main-based branch. Leave all old URLs and the games page unchanged.
 
-## Dev: 0.15.0 · local PA, Warden, rescue and reconnect, not yet on the website
+## Dev: 0.15.0 · bed check, PA, Warden, rescue and reconnect verified locally
 
 ## Latest release: v0.14.0 | three dorms and the erased student
 Last working source and tests: 5c57bb219d708e112c4413bf3bb7b69ad48e8659. [Signed Android playtest](web/public/game/dev/blackout/0.14.0/Hostel404-Blackout-0.14.0.apk) · [Solo browser files](web/public/game/dev/blackout/0.14.0/index.html). Published via [additive PR #57](https://github.com/Muzammil-patel019/muzammil-portfolio/pull/57), merge 1020eb2, dev 22231e8. [Browser solo](https://www.muzammilpatel.com/game/dev/blackout/0.14.0/index.html) · [APK](https://www.muzammilpatel.com/game/dev/blackout/0.14.0/Hostel404-Blackout-0.14.0.apk). A separate renewal-history UI test failed once; retry passed unmodified. Vercel linked the verified merge automatically. All 34 new files and 12 legacy URLs matched over HTTPS. Local full-render solo reached the report in 105.01s with synthetic positions; this is not a walked time.
@@ -74,10 +74,13 @@ The dev-only campaign adds listening stops, door/footfall warnings and a path in
 ### PA checkpoint (after dae2108)
 After the second fuse, the PA chimes and displays a real player and an unused name. The named student has a 1.8s warning, then must stand still and not touch the torch for five seconds. A violation calls the Warden once. Others may move. Text plus a local chime, not voiced names. PASS 256 Java challenges with 1–8 players, 120 browser fixtures and prior suites. Browser hard violate demonstrated the lamp alert and recovered through escape. Two clients hard capture saw the same pair, exactly one named, froze for five seconds, then completed the capture and rescue route. Use python tests/circuit.py web hard violate or a fresh HOST_URL for multi hard capture. Local only. Added PA response in the walking harness; no new timing claim yet.
 
+### Bed check and safe spawn (after aa6fc39)
+The existing 12-second generator interval now includes a timed sweep. Hide at a real bedside before the footsteps stop (8.5s hard, 10.5s easy). The camera moves under the bed. Miss it and the Warden takes you. Solo loses; a teammate can still restore the backup and rescue you. An early two-client check found an unexpected capture with a guest waiting in an exposed initial position. Moved all eight starting positions to distinct safe points at the landing; rerun passed. PASS 84 capture/grace/bed sequences, 256 PA, 1,024 ledger, 512 Java circuit, 60 matches, 80 archived matches, 6+6 patrol cases; 512 browser circuits, 120 PA, dialog bounds at four sizes solo and team, solo missbed loss, two-client hard listen→401→bed→exit and full-render solo with synthetic poses. Known-map movement hard with PA and bed: 100.89s, 148.7 units, no catches. Updated PLAYTEST.md. Not a first-play timing; no real phone, hotspot or FPS certification. Signing and release pending.
+
 ## In progress / next five
-1. Bed-check warnings, footsteps and hiding.
-2. Recheck the practiced route with the new pressure events.
-3. Integrate and verify a new versioned APK and solo build.
+1. Sign and verify the integrated build for isolated publication.
+2. Check guest reconnection and control responsiveness on a real phone pair.
+3. Test all role counts with real teammates, check clue comprehension and mobile readability.
 4. Recheck touch/performance, unexplained skips and two physical phones.
 5. Measure a first-time cohort; 15–20 minutes remains unverified.
 After every task push code and this file together on the dev branch. Never force-push or replace earlier builds. Work only with existing free access.
