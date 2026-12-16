@@ -1,16 +1,23 @@
 # Hostel 404: Blackout | development handover
-Branch: `dev/blackout-night`. Last working checkpoint: `9114bcf11c1ca6221270015b30263d5e676987e9` (v0.12.2); Android parent `0552cca41f6dcce2a6d683bff117d72872a40868`, web solo source `ea762c521aaf55b7926fe641692c3a19de763e3a`.
+Branch: `dev/blackout-night`. Previous public build checkpoint: `9114bcf11c1ca6221270015b30263d5e676987e9` (v0.12.2); Android parent `0552cca41f6dcce2a6d683bff117d72872a40868`, web solo source `ea762c521aaf55b7926fe641692c3a19de763e3a`.
 Never merge this branch into production. Publish only new, versioned files under `web/public/game/dev/` from a clean main-based branch. Leave all old URLs and the games page unchanged.
+
+## Current: v0.13.0 | fourth-floor power-chain playtest
+Last working code and tests: `26fa6b186d53a84ac15e948f877610e22e729516`. Built from UI checkpoint `acecd04`; matching APK and web in this commit.
+- [Signed APK](web/public/game/dev/blackout/0.13.0/Hostel404-Blackout-0.13.0.apk) · [Browser solo files](web/public/game/dev/blackout/0.13.0/index.html) · [First-play checklist](android/hostel404/blackout/PLAYTEST.md). Public v0.13.0 links pending isolated additive PR.
+- 4,237,929 bytes; SHA-256 `0cc9ef700646aa909c0a74f120e59c03138702f40be3a2bef8a96ac25cbf85a6`. Same playtest identity and signing certificate as v0.12.2, code 130, v2/v3, SDK 26–35, non-debug. Alignment and all 32 assets verified, plus exact browser parity of students.jpg, portrait.js, world.js and game.js. External APK, not an app store install.
+- Android host/guest and browser solo now require the key, three fuses, note, wiring, latch or cooperative switch, starter, one outage, backup and register. Wrong slots trip the breaker and trigger the Warden. Easy/hard differ in clue detail and latch window. All screens stay on the fourth floor.
+- This is not the final layout or mystery. Six previous side rooms remain open rather than only three dorms. The register still reveals digits, the Warden remains a corridor threat, and being caught resets position. No PA, rescue, bed search or 30-second item transfer yet. Real devices, local network and first-time timing unverified.
 
 ## v0.12.2
 - [Signed playtest APK](web/public/game/dev/blackout/0.12.2/Hostel404-Blackout-0.12.2.apk) · [Browser files](web/public/game/dev/blackout/0.12.2/index.html). Website published as `ffae59f` through [additive PR #55](https://github.com/Muzammil-patel019/muzammil-portfolio/pull/55): [APK](https://www.muzammilpatel.com/game/dev/blackout/0.12.2/Hostel404-Blackout-0.12.2.apk), [browser solo](https://www.muzammilpatel.com/game/dev/blackout/0.12.2/index.html).
 - SHA-256 `73ffb00e823eb1e0a3f77cfa38bf703f63565d7227ad74afe62e7073cf3be892`; v2/v3 signed, code 122, SDK 26–35. Independent `com.nightshift.hostel404.blackout.playtest` avoids replacing older signed builds. No signing material in git. Keep Android protections on. No Roll Call scratch files used.
 - Done: version labels on host, guest and web HUD. No gameplay changes. Confirmed 32 APK assets and exact students.jpg, portrait.js, world.js and game.js parity. Eight portraits rendered in host lobby. The public browser starts in solo; no lobby picker there.
 - Passed: 80 randomized Java matches, Chromium desktop simulation of phone sizes 844×390 and 390×844, browser solo routes, gate, replay and radio ending. Two loopback clients verified cast selection, scatter, movement, light, shared fuses, reload, endings and replay with drawing stubbed for that test only. Separate screen captures used real WebGL software rendering. No physical install, phone FPS, hotspot or microphone test.
-- Known issues: current live gameplay is multi-floor and reveals all fuse room numbers; placement is predictable. Previous Android debug APK lacks current art. No duration claim. Failed setup: system Chromium wrapper lacked a binary; use a working Playwright browser. Direct ECJ compilation needs SDK core-lambda-stubs.jar on bootclasspath.
+- Known issues in 0.12.2: gameplay is multi-floor and reveals all fuse room numbers; placement is predictable. Previous Android debug APK lacks current art. No duration claim. Failed setup: system Chromium wrapper lacked a binary; use a working Playwright browser. Direct ECJ compilation needs SDK core-lambda-stubs.jar on bootclasspath.
 
 ## Build and run
-1. Checkout this branch. From repo root: `python -m http.server 8060 --bind 127.0.0.1 --directory web/public`; open `http://127.0.0.1:8060/game/dev/blackout/0.12.2/index.html`. Solo state runs locally; do not serve on public interfaces.
+1. Checkout this branch. From repo root: `python -m http.server 8060 --bind 127.0.0.1 --directory web/public`; open `http://127.0.0.1:8060/game/dev/blackout/0.13.0/index.html`. Solo state runs locally; do not serve on public interfaces.
 2. Android project: `cd android/hostel404/blackout`. JDK 17, Gradle 8.9, SDK/build tools 35, AGP 8.7.3: `gradle :app:assembleDebug` for a separate debug app; release: `gradle :app:assembleRelease`, zipalign, sign externally with apksigner, verify with `apksigner verify --verbose --print-certs` and `aapt dump badging`. This build used ECJ 8 bytecode, D8, AAPT2 and those SDK signing tools, not Gradle. Never expose a key. Preserve each version folder.
 3. Set JSON_JAR to an absolute org.json 20240303 jar path. `sh tests/run.sh` then `sh tests/run.sh preview`. Keep the printed loopback host URL private. In another terminal set HOST_URL to it, install Playwright and Chromium, set CHROMIUM to the browser executable. Run `CAST=1 SCATTER=1 SKIP_DRAW=1 python tests/browser.py` against a fresh preview; run `python tests/solo.py` independently. Use full rendering for visual QA.
 
@@ -35,11 +42,11 @@ Fixed a repeatable register problem: 6 of 8 fixtures clipped or obscured digits,
 [First play checklist](android/hostel404/blackout/PLAYTEST.md) includes separate controls for an unbiased first play, simulator tests, and physical phones. PASS `python tests/practiced_route.py hard` 77.48s (134.3 world units); easy 92.85s (158.0 world units). One random layout each; timing differences are not difficulty comparisons. Full browser routes used the real clock, regular walk keys, look handler, map and taps without position writes, with drawing suppressed and a path planner that knows the map. The planner originally stopped closer to a neighbouring drawer and now allows a clearance margin. Neither run was caught with the torch off. This is a short practiced route, not a 15–20 minute first play. No deliberate delays were added. `node tests/web_skips.js`: 512 browser fixtures passed (504 layouts, six mappings, early PIN/reset, wrong order, trip and expired latch); logic, not anti-cheat. Last UI commit acecd04. Next: checkpoint the signed build and preserve earlier releases.
 
 ## In progress / next five
-1. New version only: mandatory fourth-floor key → three individually hidden fuses → damaged wiring note and slots; test ordering, wrong placement and bypass attempts on Java host and browser.
-2. Separate switch and generator, cooperative hold or solo timed latch. Noise wakes Warden; one outage changes escape path with a guaranteed alternative.
-3. Audit touch, collision, graphics and audio on small viewports. Use the five selected ideas and effort estimates in [IDEAS.md](IDEAS.md).
-4. Erased-student register, two-half puzzles, pursuit, capture/rescue, solo fallback, easy/hard. Never strand a disconnected team.
-5. Full solo and simulated multiplayer regression, speed/skip tests, screenshots and fresh version. Target 15–20 min first solo run; only a real playtest measures this.
+1. Verify isolated public paths, then strengthen the mystery with two-part evidence, order and elimination clues. No direct PIN display.
+2. Consolidate searchable areas into three dorms plus corridor, stairs and Room 404. Lock rather than remove side rooms, remap clues and repeat the reachability audit.
+3. LAN cross-player locker items; changes and conflicting records for every recovered fuse. Solo discovers both halves separately.
+4. Capture/rescue, item transfer, 30-second reconnect and explicit win/loss tests. No late duplication.
+5. Expand Warden AI, sound, PA and bed checks; repeat fresh human timing versus scripted routes. Target 15–20 min first solo, unverified.
 After every task push code and this file together on the dev branch. Never force-push or replace earlier builds. Work only with existing free access.
 
 ## Assets
