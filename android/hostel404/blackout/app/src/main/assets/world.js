@@ -112,7 +112,6 @@ function buildHostel(){
   for(let i=-6;i<=6;i++)part(1.86,i*.212,i%3===0?.058:.017,1.89,.128,shadow);
   for(let j=0;j<4;j++)part(.97+j*.601,0,2.65,.042,.143,metal);
   part(.817,0,3,.084,.28,steel);
-  for(let j=0;j<90;j++)part(1+rand()*1.77,rand()*2.6-1.3,.004,.036+.228*rand(),.091,0x78bbcc,13);
   glow(x-(side*.2),1.82,c+(side?0:.2),0x76bfd1,3.2,3,.19)
  }
  function lamp(x,z){
@@ -342,7 +341,14 @@ function makePerson(id,name,ghost=false){
  torso.ball(0,1.602,-.143,.019,.034,.023,skin);
  const head=ghost?0xe7edf0:0x241a16;
  for(let s of [-1,1]){
-  torso.ball(s*.045,1.64,-.139,.021,.009,.012,head,ghost?6:0);
+  if(ghost){
+   torso.ball(s*.045,1.637,-.138,.04,.024,.012,0x161113);
+   for(let i=0;i<3;i++){
+    const x=s*(.028+i*.016);
+    torso.line([[x,1.627,-.144],[x+.003,1.602,-.143],[x-s*.005,1.57+i*.016,-.126]],.004,0x321419);
+   }
+  }
+  torso.ball(s*.045,1.64,-.149,.018,.008,.009,head,ghost?6:0);
   torso.ball(s*.044,1.664,-.139,.031,.006,.008,0x191714,11,0,0,.12*s);
   torso.ball(s*.12,1.617,-.003,.02,.035,.027,skin,11);
   torso.ball(s*.102,1.693,-.048,.036,.082,.06,0x191617,11);
@@ -363,9 +369,22 @@ function makePerson(id,name,ghost=false){
   torso.ball(0,.889,.01,.206,.112,.135,pants,11)
  }else{
   torso.form(new T.CylinderGeometry(.19,.407,1.26,13),0,.738,.038,1,1,1,0x241f20,11);
+  // A faded maroon sash, an embroidered hem and brass keys on the warden's wrist.
+  for (const edge of [-1,1]) {
+   torso.line([[-.21+edge*.06,1.48,-.099],[-.08+edge*.07,1.31,-.16],
+    [.106+edge*.07,1.08,-.161],[.225+edge*.045,.921,-.113]],.012,0xc0904d,10);
+  }
+  torso.line([[-.21,1.48,-.087],[-.08,1.31,-.134],[.106,1.08,-.135],[.225,.921,-.093]],.069,0x672124,11);
+  for(const y of [.171,.217]){
+   const radius=.41-(y-.11)*.17;
+   torso.form(new T.CylinderGeometry(radius-.005,radius,.023,24,1,true),0,y,.038,1,1,1,0xbd8040,10);
+  }
+  torso.ball(0,1.68,-.15,.009,.012,.005,0x962a1b);
+  torso.box(-.111,1.343,-.135,.117,.054,.013,0xb79a67,4);
+  for(let j=0;j<3;j++)torso.box(-.111,1.331+j*.012,-.144,.084,.005,.003,0x181211);
   torso.ball(0,1.578,.086,.174,.327,.174,0x111314);
   for(let i=0;i<25;i++){
-   const s=i%2?1:-1,x=s*(.05+rand()*.128);
+   const s=i%2?1:-1,x=s*(.073+rand()*.096);
    torso.line([[x*.3,1.823,-.078],[x,1.676,-.137],[x*1.1,1.45,-.122],[x*1.37,1.16+rand()*.27,-.196]],.008,0x100e11)
   }
   for(let i=0;i<18;i++){
@@ -398,7 +417,22 @@ function makePerson(id,name,ghost=false){
    arm.rod(0,-.265,-.492,.071,.076,steelColor(),4,PI/2);
   }else{
    arm.ball(.029*s,-.459,-.035,.067,.188,.079,coat,11,0,.212);
-   arm.ball(.022*s,-.633,-.084,.052,ghost?.141:.084,.058,skin,11);
+   arm.ball(.022*s,-.633,-.084,.052,.084,.058,skin,11);
+   if(ghost){
+    for(let digit=0;digit<4;digit++){
+     const offset=s*(digit-.9)*.022;
+     arm.line([[offset,-.653,-.103],[offset,-.731,-.115],
+      [offset+.005*s,-.795+Math.abs(1-digit)*.014,-.143]],.009,skin,11);
+    }
+   }
+  }
+  if(ghost && s===1){
+   arm.form(new T.TorusGeometry(.062,.008,5,16),.02,-.738,-.101,1,1,1,0xd5b379,10);
+   for(let i=-1;i<=1;i++){
+    const x=.02+i*.046;
+    arm.rod(x,-.837,-.101,.009,.14,0xd6ac68,10);
+    arm.box(x+.012,-.892,-.101,.032,.031,.009,0xb98d57,10);
+   }
   }
   let m=arm.build(spine);m.position.set(.241*s,1.401,0);arms.push(m);
   if(lit){
@@ -423,6 +457,7 @@ function makePerson(id,name,ghost=false){
  root.walk=(dt,speed,t,pitch,lamp)=>{
   if(ghost){
    spine.position.y=.043+.048*Math.sin(3*t);
+   spine.rotation.x+=(-.17*speed-spine.rotation.x)*Math.min(1,dt*5);
    arms[0].rotation.x=.38+.13*Math.cos(3.2*t);
    arms[1].rotation.z=.28;arms[1].rotation.x=1.08+.21*Math.sin(2.6*t);return;
   }
@@ -440,6 +475,17 @@ function makePerson(id,name,ghost=false){
   root.flare.visible=root.lens.visible=lamp
  };
  return root
+}
+function disposePerson(actor) {
+ H.scene.remove(actor);
+ actor.traverse(node => {
+  if (node.isMesh) node.geometry.dispose();
+  // The scene shader, sprite geometry and glow texture are shared by all avatars.
+  if (node.isSprite || node.material?.isMeshBasicMaterial) {
+   if (node === actor.tag || node.isMesh) node.material.map?.dispose();
+   node.material.dispose();
+  }
+ });
 }
 function steelColor(){return 0x333832}
 // First person model stays in camera space, with independent step sway.
@@ -461,8 +507,15 @@ function handLamp(){
  b.rod(0,.052,-.033,.016,.009,0x9e4324,12);
  const obj=b.build(cam);
  obj.rotation.set(.23,.38,.05,'YXZ');obj.scale.setScalar(.692);obj.visible=false;
+ // Draw the hand after world transparency. Clearing depth earlier would
+ // expose every glow and player name behind the walls.
+ obj.material=new T.ShaderMaterial({
+  vertexShader:obj.material.vertexShader,fragmentShader:obj.material.fragmentShader,
+  uniforms:H.shader,transparent:true
+ });
  obj.renderOrder=10;obj.onBeforeRender=renderer=>renderer.clearDepth();
  obj.spark=H.glow(0,.062,-.035,0x9affbc,.054,.051,.7,obj);
+ obj.spark.renderOrder=11;
  return obj;
 }
 

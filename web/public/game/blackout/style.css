@@ -95,6 +95,9 @@ header{margin-top:clamp(2px,1.4vh,20px)} header .tag{font-size:11px;letter-spaci
 #mapCanvas{width:100%;max-height:69vh;object-fit:contain}
 .mapBox p{font-size:13px;line-height:1.44}.mapBox p.small{color:#98b4ad;font-size:12px}
 #panelControls{justify-content:flex-end}.prefs{display:flex;gap:12px}.prefs label{flex:1;margin:12px 0;font-size:11px}.prefs select{margin-top:6px;padding:9px;font-size:14px}
+.metrics{display:flex;align-items:center;gap:9px;margin:2px 0 12px;min-height:32px;cursor:pointer}
+.metrics input{width:19px;height:19px;accent-color:var(--ivory);margin:0}
+#meter{position:absolute;bottom:max(1vh,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);pointer-events:none;white-space:nowrap;color:#cddad2;background:#040a09c9;padding:2px 7px;font:10px Mono}
 #panelControls button:first-child{margin-right:auto}
 .menuLeft{width:clamp(244px,min(32vw,69vh),406px);margin:auto 0 auto 3.5vw;padding-bottom:2.9vh}
 .brand{display:grid;grid-template-columns:max-content auto;align-items:center;justify-content:center;position:relative;width:100%;margin:0 auto clamp(20px,6vh,54px)}
@@ -151,7 +154,8 @@ header{margin-top:clamp(2px,1.4vh,20px)} header .tag{font-size:11px;letter-spaci
 #torch svg{width:28px;height:28px;transform:rotate(31deg)}
 #torch.on,#run.on{background:#f5ebd9df;color:#222525;border-color:#fff3cb}
 #use{position:absolute;bottom:18%;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:11px;height:52px;color:#171a1a;background:#f6e8c9;box-shadow:0 4px 25px #0006;padding:0 22px;font:23px Head;letter-spacing:.03em;border-radius:2px;white-space:nowrap}
-#warning{position:absolute;left:50%;top:27%;transform:translateX(-50%);text-shadow:0 2px 8px #000;color:#ffe4c9;font:24px Ink;pointer-events:none;white-space:nowrap}
+#warning{position:absolute;left:50%;top:9%;transform:translateX(-50%);color:#f8d5a7;font:clamp(11px,2vh,15px) Mono;letter-spacing:.09em;text-transform:uppercase;pointer-events:none;white-space:nowrap;padding:7px 16px;background:linear-gradient(90deg,transparent,#0d1010dc 16% 84%,transparent);text-shadow:0 1px 3px #000}
+#warning.urgent{color:#fff1dd;background:linear-gradient(90deg,transparent,#8e2e1be6 16% 84%,transparent)}
 #lesson{pointer-events:none;position:absolute;inset:0;animation:hint 4s forwards}
 #lesson span{font:11px Mono;color:#f7edd8;letter-spacing:.11em;position:absolute;text-transform:uppercase;text-shadow:0 2px 5px #000;bottom:calc(9vh + var(--size) + 10px)}
 #lesson span:first-child{left:5.9vw;width:var(--size);text-align:center}
@@ -172,6 +176,7 @@ header{margin-top:clamp(2px,1.4vh,20px)} header .tag{font-size:11px;letter-spaci
 .stats{display:flex;justify-content:space-between;padding:8px 0;margin-bottom:10px;border:solid var(--line);border-width:1px 0}
 .stats b{display:block;font:26px Head}
 @media(max-height:405px){.waiting h2{margin-top:0}.player{height:33px}.waiting p.intro{font-size:12px}.guest .brand{margin-top:0}.sheet .btn{margin-top:9px}.final .stats{margin:5px 0}.final p{margin:6px 0;font-size:13px}header{margin:0}.sheet p{margin:9px 0}.menuLeft{padding:0}.menuLeft .bar{margin:0}.waiting{gap:4vw}}
+@media(max-width:850px){#warning{top:24%}}
 @media(orientation:portrait){
  #scene{background:linear-gradient(90deg,#040707c9,transparent),linear-gradient(#0004,transparent,#000a)}
  .waiting,.mapBox{display:block}.waiting{max-width:440px}.menuLeft,.guest .joinBox,.guest .brand,.final{margin-left:auto;margin-right:auto}
@@ -181,6 +186,6 @@ header{margin-top:clamp(2px,1.4vh,20px)} header .tag{font-size:11px;letter-spaci
  .objective{max-width:60%}.hud{gap:5px}.hud .circle{width:39px;height:39px}
  #crew{display:none}#pad{bottom:8vh}#run{right:7vw;bottom:calc(8vh + 106px)}#torch{bottom:8vh}
  #use{bottom:32%}.game #toast{max-width:80vw;bottom:1.5%}
- .padwrap{display:block}#warning{font-size:20px}#lesson span+span{bottom:41%}
+ .padwrap{display:block}#warning{top:23%;font-size:11px}#lesson span+span{bottom:41%}
 }
 

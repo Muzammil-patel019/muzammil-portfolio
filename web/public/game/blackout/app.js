@@ -89,7 +89,7 @@ function help(){
  'You’re playing solo in your browser. The Android app also lets you host a group over local Wi-Fi.',
  'Left thumb moves. Drag anywhere else to look. Tap the runner to sprint and the flashlight to go dark. On a keyboard, use WASD, drag to look, Shift to run and F for light.',
  'The map marks three rooms in amber. Walk up to the yellow fuses, face them and tap Take fuse. On a keyboard press E. Restore power at the box beside 404.',
- 'The warden patrols the hall after the first pickup. Turn off your flashlight near her or duck into a room. If caught, you return to the stairs with your items.',
+ 'The first fuse wakes the warden. She follows light in the hall and hears you run, even inside rooms. Walk in the dark or shelter in a room. If caught, you keep your fuses.',
  'Read the register inside 404. Memorise all four digits. Return to the opposite end of the corridor to unlock the stairs.'
  ].map((s,i)=>`<div class="step"><b>0${i+1}</b>${s}</div>`).join('')+button('understood','Got it'));
  on('understood',hide);
@@ -108,7 +108,7 @@ function send(op='state',data={}){
   run++;
   let targets=0;
   for(let row=0;row<3;row++)targets|=1<<(2*row+Math.floor(Math.random()*2));
-  round={start:now,targets,code:String(1000+Math.floor(Math.random()*9000)),alert:null,
+  round={start:now,targets,code:String(1000+Math.floor(Math.random()*9000)),warden:null,
    danger:null,stun:0,shield:0,nextTry:0,hits:0,read:false,stage:0,fuses:0};
  }else if(!state||state.phase!=='playing')return;
  const r=round;
@@ -116,24 +116,21 @@ function send(op='state',data={}){
    ?{x:-.58,z:9.34,a:0,b:-.052,lamp:op==='start'}
    :{...Game.player};
  const near=(x,z,d)=>Math.hypot(p.x-x,p.z-z)<d;
- let ghost,notice='';
- if(r.alert!==null&&now-r.alert>1000){
-  const t=now-r.alert;
-  ghost=[.46*Math.sin(.00051*t),-8.5*Math.cos(.000175*t)];
-  if(p.lamp&&now>r.shield&&Math.abs(p.x)<1.9&&p.z<7.32&&near(...ghost,2.45)){
-   r.danger??=now;
-   if(now-r.danger>=1700){
-    r.danger=null;r.stun=now+1250;r.shield=now+8000;r.hits++;
-    Object.assign(p,{x:0,z:9.4,a:0,b:0,lamp:false});
-    notice='Back at the stairs. Your fuses are safe.';
-   }
-  }else r.danger=null;
- }
+ let notice='';
+ const warden = r.warden?.advance(now, p, r.shield) || {};
+ if (warden.inReach) {
+  r.danger ??= now;
+  if(now-r.danger>=1700){
+   r.danger=null;r.stun=now+1250;r.shield=now+8000;r.hits++;
+   Object.assign(p,{x:0,z:9.4,a:0,b:0,lamp:false,running:false});
+   notice='Back at the stairs. Your fuses are safe.';
+  }
+ } else r.danger=null;
  if(op==='use'&&now>=r.stun){
   const i=data.item;
   if(i>=0&&i<6&&r.stage===0&&((r.targets&~r.fuses)&1<<i)&&near(i%2?6.65:-6.65,6-6*Math.floor(i/2),2.25)){
-   r.alert??=now;r.fuses|=1<<i;
-   notice='Fuse recovered. Keep your light off near the warden.';
+   r.warden??=new Warden(now);r.fuses|=1<<i;
+   notice='Fuse recovered. Walk in the dark to stay hidden.';
    if(r.fuses===r.targets)r.stage=1;
   }else if(i===6&&r.stage===1&&near(1.53,-10.75,2.4)){
    r.stage=2;notice='Power restored. Room 404 is open.';
@@ -149,7 +146,7 @@ function send(op='state',data={}){
  const old=state;
  state={run,solo:true,host:true,phase:r.stage===4?'won':'playing',players:[p],me:0,
    stage:r.stage,targets:r.targets,fuses:r.fuses,pin:r.read?r.code:'––––',
-   encounters:r.hits,elapsed:now-r.start,notice,ghost,stun:Math.max(0,r.stun-now),danger:r.danger===null?0:now-r.danger};
+   encounters:r.hits,elapsed:now-r.start,notice,...warden,witness:bits(r.fuses)>=2,stun:Math.max(0,r.stun-now),danger:r.danger===null?0:Math.max(1,now-r.danger)};
  update(old);
 }
 
@@ -177,10 +174,16 @@ function taskHint(){
 function menu(){
  show('Night watch',`<div class="meta red">${objective()}</div><p>${taskHint()}</p>
  <div class="row" id="panelControls"><button id="help" class="slim">${icon('help')}Guide</button>${soundButton()}${circle('fit','full','Full screen')}</div>
- <div class="prefs"><label>Graphics<select id="quality"><option value=".72">Performance</option><option value="1">Balanced</option><option value="1.32">High</option></select></label>
+ <div class="prefs"><label>Graphics<select id="quality"><option value=".72">Low</option><option value="1">Medium</option><option value="1.32">High</option><option value="1.6">Ultra</option></select></label>
  <label>Look speed<select id="sens"><option value=".64">Slow</option><option value="1">Normal</option><option value="1.56">Fast</option></select></label></div>
+ <label class="metrics"><input id="metrics" type="checkbox">Show performance stats</label>
  ${state.solo?'':''}
  ${button('resume','Resume')}${button('quit','Back to games','','')}`);
+ $('metrics').checked=!$('meter').hidden;
+ $('metrics').onchange=e=>{
+  $('meter').hidden=!e.target.checked;
+  saved('metrics',e.target.checked?'on':'off');
+ };
  $('quality').value=saved('quality')||'1';$('sens').value=saved('sens')||'1';
  $('quality').onchange=e=>{saved('quality',e.target.value);Game.quality(+e.target.value)};
  $('sens').onchange=e=>{saved('sens',e.target.value);Game.speed(+e.target.value)};
@@ -190,7 +193,7 @@ function menu(){
 function listPlayers(){}
 function openMap(){
  show('Floor 04',`<div class="mapBox"><canvas id="mapCanvas" width="624" height="494"></canvas><div><div class="meta red">${objective()}</div><p>${taskHint()}</p>
- <p class="small">Amber rooms contain fuses. Your marker has a white outline. Switch off your light near the warden.</p>
+ <p class="small">Amber rooms hold fuses. You have a white outline. Trust the map if you see someone twice.</p>
  </div></div>`);
  listPlayers();Game.drawMap()
 }
@@ -219,10 +222,11 @@ function play(){
  $('content').innerHTML=`<div id="look"></div><div id="bleed"></div>
  <div class="objective"><span class="meta" id="location">D Wing</span><div id="task"></div><span id="detail"></span></div>
  <div class="hud"><span id="crew"></span>${circle('mapOpen','map','Floor map')}${circle('menu','menu','Menu')}</div>
+ <span id="meter" ${saved('metrics')==='on'?'':'hidden'}></span>
  <div id="focus"></div><div id="pad"><div id="knob"></div></div>
  ${circle('run','run','Toggle sprint')}${circle('torch','torch','Toggle flashlight')}
  <button id="use" hidden>${icon('hand')}<span id="actionText"></span></button>
- <div id="warning" hidden>Switch off your light!</div>
+ <div id="warning" hidden>Walk with your light off</div>
  <div id="lesson"><span>Move</span><span>Drag to look</span></div>
  <div id="caught" hidden>She found you.</div>`;
  on('menu',menu);Game.enter();

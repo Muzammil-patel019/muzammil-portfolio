@@ -1,12 +1,14 @@
-# Hostel 404 · Blackout
+# Hostel 404 · Blackout 0.3 development build
 
 A first-person Android playtest for 2–8 people on one local network. Play solo to learn the floor. The host runs the game in an Android WebView and serves the same 3D client to friends' browsers. The APK contains all textures, models, typefaces, scripts, and sounds. No account, cloud server, or internet connection is required to play.
 
+See the [technical audit and playtest plan](PLAYTEST-0.3.md) for the engine decision, changes, evidence and remaining work.
+
 ## Set up a game
 
-1. Install Hostel404-Blackout-0.2.apk on the host phone. The app is labelled Hostel 404 · Blackout and installs alongside the first version. For USB debugging on a connected, authorised device, use the following command in the download folder.
+1. Install the development APK on the host phone. The app is labelled **Hostel 404 · Blackout Dev** and installs alongside the published 0.2 game. Use the Dev icon to host this version. For USB debugging on a connected, authorised device, use the following command in the download folder.
 
-       adb install "Hostel404-Blackout-0.2.apk"
+       adb install "Hostel404-Blackout-0.3.0-dev.apk"
 
 2. Turn on the host's hotspot and have friends join it. Alternatively, use one private Wi-Fi network that lets devices communicate. The app does not turn on the hotspot for you.
 3. Tap **Host a game**, enter a nickname, then **Create room**. Keep the app open in the foreground. Guests scan the lobby QR code in their camera and open the local HTTP link in a modern WebGL-capable browser. Guests may also type the full address shown under the QR. Everyone should rotate their phone to landscape.
@@ -26,29 +28,29 @@ Use a trusted network and nicknames. The room uses plain HTTP on local IPv4, usu
 | Interact | Face an object and tap its prompt | E |
 | Floor plan | Tap the map | M |
 
-Open the menu to adjust look speed, sound, and graphics quality. Use **Performance** to reduce resolution. The menu does not pause other players or the warden.
+Open the menu to adjust look speed, sound, and graphics quality. Use **Low** to reduce the resolution cap and switch off airborne dust. **Show performance stats** displays the recent frame rate and render size. In a group it also shows the last round trip to the host in milliseconds. On the host this is a loopback request. The menu does not pause other players or the warden.
 
 1. Check the map for three amber rooms. Look for the yellow fuse on each window table. The dormitory, laundry, reading hall, washroom, infirmary and mess hall each have a different layout. Three of them contain fuses in each round.
-2. The first pickup wakes the warden. Keep a lookout down the hall and listen for a heartbeat. Switch off your light or duck into a room when she approaches. If caught you return to the stairs, and the group keeps its progress.
+2. The first pickup wakes the warden. Listen for her keys. She follows lit players down the hall and investigates running footsteps, even in side rooms. Turn off the light and walk, or hide in a room. The group keeps its progress if you are sent back to the stairs. After the second pickup, compare the people you see with the map. You can shine your torch on a suspicious figure, but the warden may see the beam.
 3. Restore power at the fuse box to the right of Room 404. Walk through the door and read the register on the desk.
 4. Tell the others the digits you see and their positions. Compare pages to assemble the four-digit code. In solo mode you get all four digits. If a guest leaves, the remaining players share the missing digits.
 5. Turn back toward the stairs and enter the code on the keypad there. Everyone must reach the stair landing. Try to escape faster on a rematch.
 
 ## Build
 
-The project uses Java, Android SDK 35 and a minimum Android API level of 26. A current Android System WebView with WebGL is necessary. The Android application ID is com.nightshift.hostel404.blackout. The supplied playtest APK was compiled with Eclipse ECJ, AAPT2, D8 and SDK Build Tools 35, aligned, signed with a local test certificate, and checked with apksigner. The test keystore is excluded.
+The project uses Java, Android SDK 35 and a minimum Android API level of 26. A current Android System WebView with WebGL is necessary. The Android application ID is com.nightshift.hostel404.blackout. The published 0.2 playtest APK was compiled with Eclipse ECJ, AAPT2, D8 and SDK Build Tools 35, aligned, signed with a local test certificate, and checked with apksigner. The test keystore is excluded.
 
-For a development package, open the folder as an Android Studio project or use JDK 17, Gradle 8.9, Android Gradle Plugin 8.7.3 and Android SDK 35. A Gradle wrapper is not bundled. The alternative Gradle build has not been run here.
+For a development package, open the folder as an Android Studio project or use JDK 17, Gradle 8.9, Android Gradle Plugin 8.7.3 and Android SDK 35. A Gradle wrapper is not bundled. The following tasks build the development APK and app bundle, and run Android lint.
 
-    gradle :app:assembleDebug
+    gradle :app:assembleDebug :app:bundleDebug :app:lintDebug
 
-The debug application ID ends in .dev. Use your own signing key for releases. A differently signed package with the same ID cannot update the supplied playtest in place.
+Gradle writes `app/build/outputs/apk/debug/app-debug.apk` and `app/build/outputs/bundle/debug/app-debug.aab`. The debug application ID ends in .dev. Use your own signing key for releases. A differently signed package with the same ID cannot update the supplied playtest in place.
 
 ## Code and verification
 
 - MainActivity.java opens the host view, handles full-screen mode and owns the server lifecycle.
-- Lan.java handles HTTP, asset delivery, IPv4 discovery and host-only access. Match.java validates interactions, tracks the team, assigns register digits and runs the warden. Clients send short snapshots approximately every 86 ms plus request latency. This is a cooperative prototype for trusted groups. The clients handle fine collision and movement.
-- engine.js contains the WebGL shaders, textures and mesh batching. world.js constructs the building, props and animated characters. game.js handles movement, lighting, remote players, collision and the map. app.js handles the lobby, controls, local audio, reconnection and objectives. The renderer uses the three nearest visible remote flashlight beams alongside the local beam.
+- Lan.java handles HTTP, asset delivery, IPv4 discovery and host-only access. Match.java validates interactions, tracks the team, assigns register digits and chooses the witness. Warden.java advances the shared patrol, search and hunt. Clients send short snapshots approximately every 86 ms plus request latency. This is a cooperative prototype for trusted groups. The clients handle fine collision and movement.
+- engine.js contains the WebGL shaders, textures and mesh batching. world.js constructs the building, props and animated characters. game.js handles movement, lighting, remote players, collision and the map. haunting.js handles the private double, storm and directional keys. app.js handles the lobby, controls, local audio, reconnection and objectives. The renderer uses the three nearest visible remote flashlight beams alongside the local beam.
 
 With a JDK, set JSON_JAR to the full path of org.json's json-20240303.jar. Android uses its built-in JSON classes. Run the following from the project root.
 
@@ -62,9 +64,9 @@ The first command after export runs 80 randomised rounds from solo through eight
     python tests/browser.py
     python tests/walk.py
 
-The traffic test uses the standard Python library to exchange 320 movement and lamp updates across eight concurrent HTTP clients. The last two tests use Python Playwright and Chromium. Install these with pip install playwright and playwright install chromium or set CHROMIUM to a compatible executable. The two-browser test dispatches touch input, then positions the players at objectives to verify shared progress, hidden digits, escape and replay. The separate traversal test exposes the movement functions only inside a test page, checks the locked door and walks a computed route through all rooms using the game's collision system. These are desktop checks. Mobile frame rate, Android installation and a physical hotspot remain unverified.
+The traffic test uses the standard Python library to exchange 320 movement and lamp updates across eight concurrent HTTP clients. The last two tests use Python Playwright and Chromium. Install these with pip install playwright and playwright install chromium or set CHROMIUM to a compatible executable. The two-browser test checks the performance display and touch input, then positions the players at objectives to verify the private sighting, shared progress, hidden digits, escape and replay. The separate traversal test exposes the movement functions only inside a test page, checks the locked door and walks a computed route through all rooms using the game's collision system. These are desktop checks. Mobile frame rate, Android installation and a physical hotspot remain unverified.
 
-The accompanying 13-second preview is a scripted in-engine camera tour with an animated teammate and game sounds. The controls are hidden and the middle of the search is skipped. The video is rendered offline and does not measure device performance.
+The published 0.2 website’s 13-second preview is a scripted in-engine camera tour with an animated teammate and game sounds. The controls are hidden and the middle of the search is skipped. The video is rendered offline and does not measure device performance.
 
 ## Credits
 

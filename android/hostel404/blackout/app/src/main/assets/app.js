@@ -90,13 +90,13 @@ function help(){
  'One phone hosts. Friends join the same Wi-Fi or hotspot and scan the QR code with their cameras. Keep the host open.',
  'Left thumb moves. Drag anywhere else to look. Tap the runner to sprint and the flashlight to go dark. On a keyboard, use WASD, drag to look, Shift to run and F for light.',
  'The map marks three rooms in amber. Walk up to the yellow fuses, face them and tap Take fuse. On a keyboard press E. Restore power at the box beside 404.',
- 'The warden patrols the hall after the first pickup. Turn off your flashlight near her or duck into a room. If caught, you return to the stairs with your items.',
+ 'The first fuse wakes the warden. She follows light in the hall and hears you run, even inside rooms. Walk in the dark or shelter in a room. If caught, you keep your fuses.',
  'Read the register inside 404. Each phone gets part of the door code. Share the digits, unlock the stairs at the opposite end, and meet there to escape.'
  ].map((s,i)=>`<div class="step"><b>0${i+1}</b>${s}</div>`).join('')+button('understood','Got it'));
  on('understood',hide);
 }
 const hostKey=location.hash.slice(1),code=location.pathname.split('/')[1],localKey='guest-'+code;
-let token=hostKey||saved(localKey),state=null,busy=false,pending=null,loop,stamp=0,failures=0;
+let token=hostKey||saved(localKey),state=null,busy=false,pending=null,loop,failures=0;
 function enter(which){
  $('name').value=saved('lastName');
  function submit(){
@@ -138,6 +138,7 @@ function send(op='state',extra={}){
  request(cmd);
 }
 async function request(cmd){
+ const sent=performance.now();
  busy=true;
  const abort=new AbortController(),tm=setTimeout(()=>abort.abort(),3200);
  let data;
@@ -155,7 +156,8 @@ async function request(cmd){
   else if(data.left)forget();
   else{
    if(data.token&&!hostKey){token=data.token;saved(localKey,token)}
-   const old=state;state=data;stamp=performance.now();update(old);
+   data.roundTrip=Math.round(performance.now()-sent);
+   const old=state;state=data;update(old);
   }
  }
  if(pending){const p=pending;pending=null;request(p);return}
@@ -259,10 +261,16 @@ function taskHint(){
 function menu(){
  show('Night watch',`<div class="meta red">${objective()}</div><p>${taskHint()}</p>
  <div class="row" id="panelControls"><button id="help" class="slim">${icon('help')}Guide</button>${soundButton()}${circle('fit','full','Full screen')}</div>
- <div class="prefs"><label>Graphics<select id="quality"><option value=".72">Performance</option><option value="1">Balanced</option><option value="1.32">High</option></select></label>
+ <div class="prefs"><label>Graphics<select id="quality"><option value=".72">Low</option><option value="1">Medium</option><option value="1.32">High</option><option value="1.6">Ultra</option></select></label>
  <label>Look speed<select id="sens"><option value=".64">Slow</option><option value="1">Normal</option><option value="1.56">Fast</option></select></label></div>
+ <label class="metrics"><input id="metrics" type="checkbox">Show performance stats</label>
  ${state.solo?'':'<div id="register"></div>'}
  ${button('resume','Resume')}${button('quit',state.solo?'End solo game':state.host?'Close room':'Leave game','','')}`);
+ $('metrics').checked=!$('meter').hidden;
+ $('metrics').onchange=e=>{
+  $('meter').hidden=!e.target.checked;
+  saved('metrics',e.target.checked?'on':'off');
+ };
  $('quality').value=saved('quality')||'1';$('sens').value=saved('sens')||'1';
  $('quality').onchange=e=>{saved('quality',e.target.value);Game.quality(+e.target.value)};
  $('sens').onchange=e=>{saved('sens',e.target.value);Game.speed(+e.target.value)};
@@ -276,7 +284,7 @@ function listPlayers(){
 }
 function openMap(){
  show('Floor 04',`<div class="mapBox"><canvas id="mapCanvas" width="624" height="494"></canvas><div><div class="meta red">${objective()}</div><p>${taskHint()}</p>
- <p class="small">Amber rooms contain fuses. Your marker has a white outline. Switch off your light near the warden.</p>
+ <p class="small">Amber rooms hold fuses. You have a white outline. Trust the map if you see someone twice.</p>
  <div id="register"></div></div></div>`);
  listPlayers();Game.drawMap()
 }
@@ -305,10 +313,11 @@ function play(){
  $('content').innerHTML=`<div id="look"></div><div id="bleed"></div>
  <div class="objective"><span class="meta" id="location">D Wing</span><div id="task"></div><span id="detail"></span></div>
  <div class="hud"><span id="crew"></span>${circle('mapOpen','map','Floor map')}${circle('menu','menu','Menu')}</div>
+ <span id="meter" ${saved('metrics')==='on'?'':'hidden'}></span>
  <div id="focus"></div><div id="pad"><div id="knob"></div></div>
  ${circle('run','run','Toggle sprint')}${circle('torch','torch','Toggle flashlight')}
  <button id="use" hidden>${icon('hand')}<span id="actionText"></span></button>
- <div id="warning" hidden>Switch off your light!</div>
+ <div id="warning" hidden>Walk with your light off</div>
  <div id="lesson"><span>Move</span><span>Drag to look</span></div>
  <div id="caught" hidden>She found you.</div>`;
  on('menu',menu);Game.enter();

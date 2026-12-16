@@ -4,7 +4,7 @@ Open either project folder in Android Studio. Each is an independent Gradle proj
 
 | Game | Android project | Application ID | Solo website |
 | --- | --- | --- | --- |
-| Blackout 0.2.0 · first-person 3D | [blackout](blackout/) | `com.nightshift.hostel404.blackout` | [Blackout web client](../../web/public/game/blackout/) |
+| Blackout 0.3.0-dev · first-person 3D | [blackout](blackout/) | `com.nightshift.hostel404.blackout` | [Blackout web client](../../web/public/game/blackout/) |
 | Original 0.1.0 · room puzzles | [original](original/) | `com.nightshift.hostel404` | [Original web client](../../web/public/game/original/) |
 
 ## Where to make changes
@@ -15,6 +15,7 @@ Start in [Blackout](blackout/README.md) for the 3D game or [Original](original/R
 | --- | --- |
 | Android activity and WebView | `app/src/main/java/com/nightshift/hostel404/MainActivity.java` |
 | Local HTTP server, discovery and guest connections | `app/src/main/java/com/nightshift/hostel404/Lan.java` |
+| Blackout patrol and pursuit | `app/src/main/java/com/nightshift/hostel404/Warden.java` |
 | Host game rules, lobby and player state | `app/src/main/java/com/nightshift/hostel404/Match.java` |
 | Game client served to the host and guests | `app/src/main/assets/` |
 | Blackout rendering, rooms and controls | `app/src/main/assets/engine.js`, `world.js`, `game.js` |

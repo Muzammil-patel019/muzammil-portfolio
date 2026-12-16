@@ -95,9 +95,24 @@ const H=(()=>{
  uniform sampler2D tile, plaster, corrosion, wood, brick, redtile, signMap, shade;
  uniform vec3 eyeDir;
  uniform vec3 others[3],beams[3];
- uniform float torch,tick,power,black,grain;
+ uniform float torch,tick,power,black,grain,storm,alarm;
  float sat(float x){return clamp(x,0.,1.);}
  float noise(vec2 t){return fract(52.982*fract(dot(t,vec2(.06711056,.00583715))));}
+ // Staggered rain trails over a second wing across the courtyard.
+ vec3 windowLight(vec2 uv){
+  vec2 cell=uv*vec2(1.9,2.7);
+  float pane=noise(floor(cell));
+  vec2 inset=abs(fract(cell)-.5);
+  float windowMask=1.-smoothstep(.21,.30,max(inset.x,inset.y));
+  vec3 sky=mix(vec3(.047,.096,.13),vec3(.33,.55,.67),smoothstep(.8,3.,uv.y));
+  vec3 flats=mix(vec3(.06,.10,.12),vec3(.96,.61,.24),windowMask*step(.72,pane));
+  vec3 view=mix(flats,sky,smoothstep(2.09,2.16,uv.y));
+  float column=uv.x*64.+uv.y*.7;
+  float seed=noise(vec2(floor(column),.78));
+  float drop=fract(uv.y*1.4+seed*13.+tick*(.33+2.4*seed));
+  float streak=(1.-smoothstep(.035,.18,abs(fract(column)-.5)))*(1.-smoothstep(.0,.32,drop));
+  return view+vec3(.21,.42,.53)*(.24+streak+storm*1.45);
+ }
  float cone(vec3 v,vec3 f){
   float d=dot(v,f);
   return smoothstep(.888,.987,d)*.18+smoothstep(.95,.972,d)*.49+.36*smoothstep(.967,1.,d)+.12*smoothstep(.67,.968,d);
@@ -164,6 +179,8 @@ const H=(()=>{
     vec3 tint=lampZ>0.?vec3(.57,.95,.98):vec3(.46,.79,.8);
     if(lampZ< -6.)tint=vec3(1.,.13,.055);
     float intensity=.54+.32*power;
+    float pulse=alarm*(.64+.24*sin(tick*4.6));
+    tint=mix(tint,vec3(1.32,.19,.055),pulse);
     if(lampZ>1.&&lampZ<6.)intensity*=flicker;
     light+=tint*(.14+.86*sat(dot(n,normalize(tl))))*intensity*2.65/(1.+.34*rr*rr);
     vec3 e=vec3(0.,2.74,-10.61)-P;
@@ -186,7 +203,15 @@ const H=(()=>{
     if(cz< -11.)h=vec3(1.,.52,.21);
     light+=h*(.17+sat(dot(n,normalize(t))))*(1.37+power*.69)/(1.+dot(t,t)*.25);
     light+=vec3(.4,.83,1.26)*(.21+sat(dot(n,normalize(w))))/(1.+dot(w,w)*.19);
-    if(wet>.1)F+=vec3(.043,.14,.215)*exp(-abs(z-cz)*.95)*smoothstep(.12,.42,dirt);
+    // Project the barred window across the floor towards the doorway.
+    float across=z< -11.?P.x:z-cz;
+    float depth=z< -11.?17.+z:8.-ax;
+    float slit=across+.25*depth;
+    float bars=smoothstep(.03,.14,abs(fract(slit*4.72)-.5));
+    float shaft=(1.-smoothstep(1.19,1.47,abs(slit)))*(1.-smoothstep(2.,6.,depth));
+    light+=vec3(.32,.69,1.)*(.25+storm)*shaft*(.18+.82*bars)*max(0.,n.y);
+    light+=vec3(.37,.59,.72)*storm/(1.+.12*dot(w,w));
+    if(wet>.1)F+=vec3(.043,.14,.215)*exp(-abs(across)*.95)*smoothstep(.12,.42,dirt);
   }
   float nonred=smoothstep(-9.7,-4.,z);
   light*=mix(.86,.49,nonred)+.30*power;
@@ -202,7 +227,7 @@ const H=(()=>{
   if(k==12.)color=surf*(vec3(.35,.38,.366)+.23*torch+light*.47);
   if(k==9.)color=surf*(.69+.48*light);
   if(k==10.)color=surf*(.44+1.18*light+L);
-  if(k==13.)color=surf*(.57+.12*sin(tick*1.8));
+  if(k==13.)color=windowLight(uv);
   float fog=1.-exp(-max(l-2.,0.)*.034);
   color=mix(color,vec3(.066,.119,.133),fog);
   color=color/(.885+.22*color);
@@ -220,9 +245,46 @@ const H=(()=>{
    shader[stores[i]]={value:t}
   }
   const vec3s=()=>[new V(0,-30,0),new V(0,-30,0),new V(0,-30,0)];
-  Object.assign(shader,{shade:{value:tex(shadow)},signMap:{value:tex(atlas)},tick:{value:0},power:{value:0},black:{value:0},torch:{value:1},grain:{value:1},eyeDir:{value:new V()},others:{value:vec3s()},beams:{value:vec3s()}});
+  Object.assign(shader,{shade:{value:tex(shadow)},signMap:{value:tex(atlas)},tick:{value:0},storm:{value:0},alarm:{value:0},power:{value:0},black:{value:0},torch:{value:1},grain:{value:1},eyeDir:{value:new V()},others:{value:vec3s()},beams:{value:vec3s()}});
   mat=new T.ShaderMaterial({uniforms:shader,vertexShader:vertex,fragmentShader:fragment});
+  H.dust=beamDust();
   return renderer;
+ }
+ // One point batch. Only near-camera motes inside the flashlight contribute.
+ function beamDust(){
+  const positions=[];
+  for(let i=0;i<620;i++)positions.push(Math.random()*12-6,Math.random()*3.25,Math.random()*12-6);
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  const material=new T.ShaderMaterial({
+   uniforms:{tick:shader.tick,torch:shader.torch,eyeDir:shader.eyeDir,black:shader.black},
+   transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+   vertexShader:`
+    uniform float tick,torch,black;
+    uniform vec3 eyeDir;
+    varying float alpha;
+    void main(){
+     vec3 world=position;
+     world.xz+=.11*sin(tick*.62+position.zx*4.);
+     world.y=mod(world.y-tick*.056,3.25);
+     world.xz+=12.*floor((cameraPosition.xz-world.xz+6.)/12.);
+     vec3 ray=world-cameraPosition;
+     float d=length(ray);
+     alpha=.48*torch*(1.-black)*smoothstep(.91,.99,dot(normalize(ray),eyeDir))
+         *smoothstep(.25,1.,d)*(1.-smoothstep(2.,5.5,d));
+     gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
+     gl_PointSize=clamp(3.2/max(d,.01),1.,3.);
+    }`,
+   fragmentShader:`
+    varying float alpha;
+    void main(){
+     gl_FragColor=vec4(1.,.91,.73,alpha*(1.-smoothstep(.08,.51,length(gl_PointCoord-.5))));
+    }`
+  });
+  const dust=new T.Points(geometry,material);
+  dust.frustumCulled=false;
+  scene.add(dust);
+  return dust;
  }
  const bloom=canvas(128),gradient=bloom.createRadialGradient(64,64,0,64,64,64);
  for(let [pos,col] of [[0,'#fff'],[.09,'#ffffffb0'],[.27,'#ffffff55'],[.65,'#ffffff12'],[1,'#ffffff00']])gradient.addColorStop(pos,col);

@@ -2,8 +2,8 @@
 'use strict';
 const Game=(()=>{
  const {T,V,PI,cam,scene,shader}=H;
- const player={x:0,z:9,a:0,b:0,lamp:true,hits:0};
- let renderer,hand,warden,portal,active=false,failed=false,old=0,clockT=0,phase=0,run=-1,step=0,foot=0,lastKnock=0,heartbeat=0;
+ const player={x:0,z:9,a:0,b:0,lamp:true,running:false,hits:0};
+ let renderer,hand,warden,active=false,failed=false,old=0,clockT=0,phase=0,run=-1,step=0,foot=0,lastKnock=0,heartbeat=0;
  let analog={x:0,z:0},keys={},turn=null,walk=null,sprint=false,obj=-1,warning=0;
  let group=new Map(),ghostPos=null,power=0,lastScreen=0,quality=1,dragSpeed=1;
  const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
@@ -15,11 +15,12 @@ const Game=(()=>{
   const width=innerWidth,height=innerHeight;
   cam.aspect=width/height;cam.fov=cam.aspect<1.18?82:cam.aspect>2.12?62:67;cam.updateProjectionMatrix();
   const pixel=Math.min(window.devicePixelRatio||1,Math.sqrt(1170000/(width*height))*quality,1.65*quality);
+  if(H.dust)H.dust.visible=quality>=1;
   renderer.setPixelRatio(pixel);renderer.setSize(width,height,false);
  }
  function start(){
   try{
-   renderer=H.init();resize();buildHostel();hand=handLamp();warden=makePerson(0,'',true);
+   renderer=H.init();buildHostel();resize();hand=handLamp();warden=makePerson(0,'',true);
    for(let i=0;i<6;i++)H.fuses[i].visible=false;
    window.addEventListener('resize',resize);
    document.fonts.ready.then(H.updateAtlas);
@@ -34,7 +35,7 @@ const Game=(()=>{
   const sc=dragSpeed*2.76/Math.max(320,innerHeight);
   player.a=wrap(player.a-dx*sc);player.b=clamp(player.b-dy*sc,-1.23,1.22);
  }
- const sync=()=>active?{x:player.x.toFixed(3),z:player.z.toFixed(3),a:player.a.toFixed(3),b:player.b.toFixed(3),hits:player.hits,lamp:player.lamp?1:0}:{};
+ const sync=()=>active?{x:player.x.toFixed(3),z:player.z.toFixed(3),a:player.a.toFixed(3),b:player.b.toFixed(3),hits:player.hits,running:player.running?1:0,lamp:player.lamp?1:0}:{};
  function light(){
   if(!active)return;player.lamp=!player.lamp;
   tone(675,125,.112,.18,0,'triangle');tone(390,100,.087,.14,.05);
@@ -45,7 +46,7 @@ const Game=(()=>{
   by('torch').classList.toggle('on',player.lamp);by('torch').setAttribute('aria-pressed',String(player.lamp));
  }
  function reset(){
-  analog.x=analog.z=0;keys={};walk=turn=null;sprint=false;
+  analog.x=analog.z=0;keys={};walk=turn=null;sprint=player.running=false;
   if(by('knob'))by('knob').style.transform='';
   if(by('run'))by('run').classList.remove('on')
  }
@@ -114,10 +115,11 @@ const Game=(()=>{
    if(!clip(player.x,player.z+dz/n))player.z+=dz/n;
   }
   const len=Math.hypot(player.x-ox,player.z-oz);
+  player.running = !!(keys.ShiftLeft || sprint) && len > dt * .35;
   step+=len*3.9;
   phase+=(Math.min(1,len/Math.max(.0001,2.1*dt))-phase)*Math.min(1,dt*13);
   if(step-foot>PI){
-   foot=step;tone(126,44,.219,.128,0,'triangle');tone(1880,265,.061,.026,.012,'triangle');tone(131,47,.18,.04,.11);
+   foot=step;tone(126,44,.219,player.running ? .22 : .128,0,'triangle');tone(1880,265,.061,.026,.012,'triangle');tone(131,47,.18,.04,.11);
   }
   if(t-lastKnock>23){lastKnock=t;knock(1+Math.floor(3*Math.random()))}
  }
@@ -141,6 +143,7 @@ const Game=(()=>{
   const loc=here();if(by('location').textContent!==loc)by('location').textContent=loc;
  }
  function enter(){
+  Haunting.reset();
   active=true;reset();run=state.run;lastKnock=clockT;step=foot=phase=warning=0;obj=-1;power=state.stage>=2?1:0;
   const me=state.players.find(p=>p.id===state.me);
   Object.assign(player,me);if(player.a===0&&player.b===0)player.b=-.052;
@@ -148,6 +151,8 @@ const Game=(()=>{
   tone(111,47,2,.26);tick(null);
  }
  function leave(){
+  sampleStart=null;
+  if(active)Haunting.reset();
   active=false;reset();if(hand)hand.visible=false;
   group.forEach(o=>o.visible=false);
  }
@@ -172,7 +177,7 @@ const Game=(()=>{
    list.add(p.id);
    let o=group.get(p.id);
    if(!o||o.name!==p.name){
-    if(o)scene.remove(o);
+    if(o)disposePerson(o);
     o=makePerson(p.id,p.name);o.name=p.name;o.position.set(p.x,0,p.z);o.rotation.y=p.a;
     group.set(p.id,o);
    }
@@ -181,18 +186,19 @@ const Game=(()=>{
   }
   group.forEach((m,id)=>{
    if(list.has(id))return;
-   scene.remove(m);group.delete(id);
-   m.traverse(node=>{
-    if(node.isMesh)node.geometry.dispose();
-    if(node.isSprite||node.material?.isMeshBasicMaterial){
-     if(node===m.tag||node.isMesh)node.material.map?.dispose();
-     node.material.dispose();
-    }
-   });
+   disposePerson(m);
+   group.delete(id);
   });
   ghostPos=state.ghost||null;
-  if(ghostPos&&!warden.visible)warden.position.set(ghostPos[0],0,ghostPos[1]);
-  if(by('warning'))by('warning').hidden=!state.danger;
+  if(ghostPos&&(!warden.visible||!oldState))warden.position.set(ghostPos[0],0,ghostPos[1]);
+  const cue = by('warning');
+  cue.hidden = !state.danger && !state.marked;
+  if (!cue.hidden) {
+   cue.classList.toggle('urgent', !!state.danger);
+   const message = state.danger ? 'Walk with your light off' :
+    state.pursuit === 'hunt' ? 'She sees your light' : 'She heard you run';
+   if (cue.textContent !== message) cue.textContent = message;
+  }
   if(!state.danger)warning=0;
   if(by('mapCanvas'))drawMap();
   interaction();
@@ -239,8 +245,10 @@ const Game=(()=>{
    const v=warden.position;
    v.x+=(ghostPos[0]-v.x)*k;v.z+=(ghostPos[1]-v.z)*k;
    warden.rotation.y=Math.atan2(v.x-player.x,v.z-player.z);
-   warden.walk(dt,0,t);
+   warden.walk(dt,state.pursuit==='hunt'?1:0,t);
    const d=Math.hypot(v.x-player.x,v.z-player.z);
+   // Players can still step through a spirit in the dark.
+   warden.visible=d>.53;
    if(d<6&&Math.abs(player.x)<2.2&&t-heartbeat>.39+.085*d){
     heartbeat=t;tone(96,55,.22,.27);tone(84,45,.27,.14,.133)
    }
@@ -255,10 +263,33 @@ const Game=(()=>{
   }
   H.sealed.position.x+=(power*2.07-H.sealed.position.x)*Math.min(1,dt*3);
  }
+ let sampleStart = null, frameCount = 0;
+ function measure(ms){
+  const meter = by('meter');
+  if (meter.hidden) {
+   sampleStart = null;
+   return;
+  }
+  if (sampleStart === null) {
+   sampleStart = ms;
+   frameCount = 0;
+   return;
+  }
+  frameCount++;
+  const elapsed = ms - sampleStart;
+  if (elapsed < 1000) return;
+  const fps = Math.round(1000 * frameCount / elapsed);
+  const canvas = renderer.domElement;
+  const network = state.solo ? '' : ' · ' + state.roundTrip + ' ms RTT';
+  meter.textContent = fps + ' FPS · ' + canvas.width + '×' + canvas.height + network;
+  frameCount = 0;
+  sampleStart = ms;
+ }
  function frame(ms){
   if(failed)return;
   requestAnimationFrame(frame);
-  if(document.hidden||(!active&&ms-lastScreen<62))return;
+  if(document.hidden){sampleStart=null;return}
+  if(!active&&ms-lastScreen<62)return;
   lastScreen=ms;let dt=clamp((ms-old)*.001,.001,.105);old=ms;clockT+=dt;let t=clockT;
   shader.tick.value=t;
   if(active){
@@ -270,7 +301,7 @@ const Game=(()=>{
    hand.rotation.x=.27-.009*bob+.006*Math.sin(t*2.1);hand.spark.visible=player.lamp;
    power+=(Number(state.stage>=2)-power)*Math.min(1,dt*2.68);
    shader.torch.value=player.lamp?1:0;
-   syncActors(dt,t);interaction();
+   syncActors(dt,t);Haunting.advance(dt,t,player,warden);interaction();
    shader.black.value=state.stun?.91:0;
    if(state.danger)warning=Math.min(1,state.danger/1700);
    by('bleed').style.opacity=String(warning*.98);
@@ -287,6 +318,7 @@ const Game=(()=>{
   H.fans.forEach((f,i)=>f.rotation.y+=dt*(power*3.25+.06*(i+1)));
   H.lights.forEach(l=>l.material.opacity=.21+.12*Math.sin(3.4*t));
   renderer.render(scene,cam);
+  if(active)measure(ms);
  }
  function drawMap(){
   const c=by('mapCanvas');if(!c)return;

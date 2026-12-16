@@ -59,6 +59,10 @@ public class MatchTest {
         for(int i=0;i<6;i++)if((mask&(1<<i))!=0){
             found|=1<<i;s=pickup(i,i%count);
             ok(s.getInt("fuses")==found,"collection");
+            if(Integer.bitCount(found)==2){
+                for(int player=0;player<count;player++)
+                    ok(snapshot(player).optBoolean("witness")==(player==i%count),"one private apparition");
+            }
             ok(pickup(i,0).getInt("fuses")==found,"one per team");
         }
         ok(s.getInt("stage")==1,"power off");
@@ -78,7 +82,8 @@ public class MatchTest {
         if(count>1)ok(s.getString("phase").equals("playing"),"wait for everyone");
         for(int i=1;i<count;i++)s=use(i,-1,0,8.91,"");
         ok("won".equals(s.getString("phase")),"finish");
-        ok(act(0,"start").getInt("stage")==0,"replay");
+        s=act(0,"start");
+        ok(s.getInt("stage")==0 && !s.has("ghost") && !s.has("witness"),"replay");
         ok(pickup(first,0).getInt("fuses")==0,"ignore stale input");
         ok("home".equals(act(0,"close").getString("phase")),"close");
         if(count>1)ok(snapshot(1).optBoolean("expired"),"expired session");
@@ -102,10 +107,55 @@ public class MatchTest {
         use(0,7,0,-13.26,"");
         ok(act(0,"remove","id","1").getString("pin").matches("[0-9]{4}"),"reassign missing clues");
     }
+    JSONObject move(int player, double x, double z, boolean lamp, boolean running)throws Exception {
+        return act(player,"state","edition",edition,"hits","0","x",""+x,"z",""+z,
+                "lamp",lamp?"1":"0","running",running?"1":"0");
+    }
+    void stealth()throws Exception {
+        int fuse=Integer.numberOfTrailingZeros(start(2).getInt("targets"));
+        pickup(fuse,0);
+        clock+=1100;
+        JSONObject guest=move(1,3,-6,true,false);
+        ok("patrol".equals(guest.getString("pursuit")),"room wall blocks light");
+        guest=move(1,3.3,-6,true,true);
+        ok("search".equals(guest.getString("pursuit")) && guest.getBoolean("marked"),"steps in room");
+        ok(guest.getLong("danger")==0,"room is safe");
+        JSONObject host=move(0,0,-5,true,false);
+        ok("hunt".equals(host.getString("pursuit")) && host.getBoolean("marked"),"visible lamp wins");
+        double z=host.getJSONArray("ghost").getDouble(1);
+        for(int i=0;i<8;i++){
+            guest=move(1,3.3,-6,false,false);
+            ok(guest.getJSONArray("ghost").getDouble(1)==z,"extra polls do not accelerate movement");
+            ok(!guest.getBoolean("marked"),"only the target receives the cue");
+        }
+        clock+=400;
+        host=move(0,0,-5,true,false);
+        ok(host.getJSONArray("ghost").getDouble(1)>z+1,"pursuit speed");
+        ok(host.getLong("danger")>0,"lamp in reach");
+        clock+=500;
+        host=move(0,0,-5,true,false);
+        JSONArray ghost=host.getJSONArray("ghost");
+        ok(Math.hypot(ghost.getDouble(0),ghost.getDouble(1)+5)>=1.54,"keep clear of camera");
+        host=move(0,0,-5,false,false);
+        ok("search".equals(host.getString("pursuit")) && !host.getBoolean("marked"),"last known position");
+        ok(host.getLong("danger")==0,"going dark breaks contact");
+        clock+=3300;
+        ok("patrol".equals(move(0,0,-5,false,false).getString("pursuit")),"memory expires");
+        for(int i=0;i<=18;i++){
+            clock+=100;
+            host=move(0,(i%2==0?.3:-.3),-5,false,true);
+        }
+        ok(host.getInt("encounters")==1,"sprinting in darkness is audible");
+        ok(host.getInt("fuses")==1<<fuse,"progress survives capture");
+        clock+=1400;
+        host=act(0,"state","edition",edition,"hits","1","x","0","z","-5","lamp","1");
+        ok(host.getLong("danger")==0 && !host.getBoolean("marked"),"respawn protection");
+    }
     public static void main(String[] args)throws Exception{
         MatchTest test=new MatchTest();
         for(int n=1;n<=8;n++)for(int i=0;i<10;i++)test.play(n);
         test.patrol();
-        System.out.println("PASS: 80 runs with 1–8 players, patrol, stale input and clue reassignment.");
+        test.stealth();
+        System.out.println("PASS: 80 runs with 1–8 players, patrol, pursuit, sound, evasion, stale input and clue reassignment.");
     }
 }

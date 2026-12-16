@@ -14,22 +14,24 @@ final class Match {
     private final SecureRandom random=new SecureRandom();
     final String owner=key();
     private String code="", phase="home", notice="", pin="";
-    private long start,noticeUntil,finished,alertAt;
+    private long start,noticeUntil,finished;
+    private Warden warden;
+    private int witness = -1;
     private int edition,run,nextId,targets,fuses,stage,encounters;
     private boolean solo;
     private final List<Player> people=new ArrayList<>();
-    private static class Player {
+    static final class Player {
         final int id;
         final String name,token;
         long seen,stunUntil,dangerSince,shield,attempt;
-        boolean lamp=true,read=false;
+        boolean lamp=true,read=false,running;
         double x,z,a,b;
         int hits;
         Player(int id,String name,String token){this.id=id;this.name=name;this.token=token;}
         void reset(int i){
             x=i%2==0?-.58:.58;
             z=new double[]{9.34,6.55,5.29,4.10,7.64,8.17,10.15,9.78}[i];a=b=0;
-            lamp=true;read=false;hits=0;attempt=stunUntil=dangerSince=shield=0;
+            lamp=true;read=running=false;hits=0;attempt=stunUntil=dangerSince=shield=0;
         }
     }
     private String key() {
@@ -50,7 +52,7 @@ final class Match {
         return null;
     }
     private void lobby(){
-        phase="lobby";edition++;stage=fuses=targets=encounters=0;notice="";start=finished=alertAt=0;
+        phase="lobby";edition++;stage=fuses=targets=encounters=0;notice="";start=finished=0;warden=null;witness=-1;
         for(int i=0;i<people.size();i++)people.get(i).reset(i);
     }
     private void begin(long t){
@@ -80,22 +82,24 @@ final class Match {
     private void move(Player p,Map<String,String> args,long t){
         if(t<p.stunUntil||number(args.get("hits"))!=p.hits)return;
         double x=read(args.get("x"),p.x,-8,8), z=read(args.get("z"),p.z,-17,11);
-        if(inside(x,z)){p.x=x;p.z=z;}
+        if(inside(x,z)){
+            p.x=x;p.z=z;
+            p.running="1".equals(args.get("running"));
+        }
         p.a=read(args.get("a"),p.a,-6.29,6.29);p.b=read(args.get("b"),p.b,-1.5,1.5);
         if(args.containsKey("lamp"))p.lamp="1".equals(args.get("lamp"));
     }
     private boolean atExit(Player p){return p.z>7.32&&Math.abs(p.x)<2;}
-    private double wardenZ(long t){return -8.5*Math.cos((t-alertAt)*.000175);}
-    private double wardenX(long t){return .46*Math.sin((t-alertAt)*.00051);}
-    private boolean awake(long t){return fuses!=0&&t>alertAt+1000;}
     private void haunt(Player p,long t){
-        if(!awake(t)||!p.lamp||t<p.shield||dist(p,wardenX(t),wardenZ(t))>2.45||Math.abs(p.x)>1.90||p.z>7.32){
-            p.dangerSince=0;return;
+        if (warden == null || !warden.awake(t) || t < p.shield || !Warden.exposed(p)
+                || (!p.lamp && !p.running) || dist(p, warden.x, warden.z) > 2.45) {
+            p.dangerSince=0;
+            return;
         }
         if(p.dangerSince==0)p.dangerSince=t;
-        if(t-p.dangerSince>1700){
+        if(t-p.dangerSince>=Warden.GRACE_MS){
             p.hits++;encounters++;p.z=9.4;p.x=0;p.a=p.b=0;
-            p.lamp=false;p.stunUntil=t+1250;p.shield=t+8000;p.dangerSince=0;
+            p.lamp=p.running=false;p.stunUntil=t+1250;p.shield=t+8000;p.dangerSince=0;
             say(p.name+" was sent back to the stairs.",t);
         }
     }
@@ -105,8 +109,10 @@ final class Match {
         if(picked>=0&&picked<6 && stage==0){
             int flag=1<<picked;
             if((targets&flag)!=0&&(fuses&flag)==0&&dist(p,picked%2==0?-6.65:6.65,6-6*(picked/2))<=2.25){
-                if(fuses==0)alertAt=t;
-                fuses|=flag; say(p.name+" recovered a fuse.  "+Integer.bitCount(fuses)+" / 3",t);
+                if(fuses==0)warden=new Warden(t);
+                fuses|=flag;
+                if(Integer.bitCount(fuses)==2)witness=p.id;
+                say(p.name+" recovered a fuse.  "+Integer.bitCount(fuses)+" / 3",t);
                 if(fuses==targets)stage=1;
             }
         }else if(picked==6&&stage==1&&dist(p,1.53,-10.75)<2.4){
@@ -166,6 +172,10 @@ final class Match {
             return err("Disconnected. Scan the host’s current code to rejoin.").put("expired",true);
         }
         if(me==null)return new JSONObject().put("phase","home").put("host",true);
+        if(t-me.seen>2500){
+            me.dangerSince=0;
+            me.running=false;
+        }
         me.seen=t;
         if(!host && op.equals("leave")) {
             remove(me,t);return new JSONObject().put("left",true);
@@ -182,6 +192,7 @@ final class Match {
         }
         if(phase.equals("playing")&&number(args.get("edition"))==edition){
             move(me,args,t);
+            if(warden!=null)warden.advance(t,people);
             haunt(me,t);
             if(op.equals("use"))act(me,args,t);
             tick(t);
@@ -190,8 +201,12 @@ final class Match {
             .put("me",me.id).put("run",run).put("edition",edition).put("stage",stage)
             .put("targets",targets).put("fuses",fuses).put("pin",fragment(me)).put("encounters",encounters)
             .put("elapsed",start==0?0:(finished!=0?finished:t)-start).put("notice",t<noticeUntil?notice:"")
-            .put("danger",me.dangerSince==0?0:t-me.dangerSince).put("stun",Math.max(0,me.stunUntil-t));
-        if(awake(t))state.put("ghost",new JSONArray().put(wardenX(t)).put(wardenZ(t)));
+            .put("danger",me.dangerSince==0?0:Math.max(1,t-me.dangerSince)).put("stun",Math.max(0,me.stunUntil-t));
+        if(me.id==witness && phase.equals("playing"))state.put("witness",true);
+        if(warden!=null && warden.awake(t)){
+            state.put("ghost",new JSONArray().put(warden.x).put(warden.z))
+                .put("pursuit",warden.mode).put("marked",warden.target==me.id);
+        }
         if(op.equals("join"))state.put("token",me.token);
         if(host&&!solo)state.put("code",code);
         JSONArray players=new JSONArray();

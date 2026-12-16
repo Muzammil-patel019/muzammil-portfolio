@@ -33,25 +33,38 @@ def exercise(b):
  h.goto(url); click(h,'host');h.fill('#name','Player1');click(h,'submit')
  invitation=h.locator('#invite .address').inner_text()
  g.goto(invitation);g.fill('#name','Player2');click(g,'submit')
+ wait(g,"state?.phase==='lobby' && state.players.length===2")
  wait(h,"state.players.length===2");click(h,'start')
  for q in (h,g):wait(q,"state.phase==='playing' && state.players.length===2")
  print('Joined')
+ click(g,'menu')
+ click(g,'metrics')
+ click(g,'resume')
+ wait(g,"/FPS .*×.*[0-9]+ ms RTT/.test(document.getElementById('meter').textContent)")
+ click(g,'menu')
+ click(g,'metrics')
+ click(g,'resume')
+ assert g.locator('#meter').is_hidden()
+ print('Guest frame rate, render size and request timing verified')
  session=g.context.new_cdp_session(g)
  def touch(kind,points):
   session.send('Input.dispatchTouchEvent',{'type':'touch'+kind,'touchPoints':[dict(x=x,y=y,id=i+1) for i,(x,y) in enumerate(points)]})
  pad=g.locator('#pad').bounding_box()
  x,y=pad['x']+pad['width']/2,pad['y']+pad['height']/2
+ click(g,'run')
  touch('Start',[(x,y)])
  touch('Move',[(x,y-48)])
- wait(g,"Game.player.z < 5.99")
+ wait(g,"Game.player.z < 5.99 && Game.sync().running===1")
  touch('End',[])
+ wait(g,'Game.sync().running===0')
+ click(g,'run')
  wait(h,"state.players[1].z < 6")
  touch('Start',[(480,135)])
  touch('Move',[(510,138)])
  touch('End',[])
  wait(h,"Math.abs(state.players[1].a)>.05")
  click(g,'torch');wait(h,"!state.players[1].lamp")
- print('Touch movement, look and flashlight propagated to host')
+ print('Touch sprint and stop, movement, look and flashlight verified')
  mask=h.evaluate('()=>state.targets')
  last=0
  for i in range(6):
@@ -62,6 +75,18 @@ def exercise(b):
   last+=1<<i
   for q in (h,g):wait(q,'state.fuses==='+str(last))
   print('Recovered fuse',i)
+  if i//2==1:
+   # Player 1 collected the second fuse. Look down the empty half of the hall.
+   wait(h,'state.witness && state.ghost')
+   assert not g.evaluate('!!state.witness')
+   z=h.evaluate('state.ghost[1]')
+   pose(h,0,z+2 if z<0 else z-2,math.pi if z<0 else 0)
+   actors='H.scene.children.filter(o=>o.tag).length'
+   wait(h,actors+'===2')
+   assert g.evaluate(actors)==1
+   assert h.evaluate('state.players.length')==2
+   wait(h,actors+'===1')
+   print('Only the witness saw a duplicate. Roster stayed at two.')
  use(g,1.32,-9.15)
  for q in (h,g):wait(q,"state.stage===2")
  print('Power restored')
@@ -82,7 +107,7 @@ def exercise(b):
  for q in (h,g):wait(q,"state.phase==='won'")
  print('Team escaped')
  click(h,'again')
- for q in (h,g):wait(q,"state.phase==='playing' && state.stage===0 && state.fuses===0")
+ for q in (h,g):wait(q,"state.phase==='playing' && state.stage===0 && state.fuses===0 && !state.witness && !state.ghost")
  print('Rematch reset OK')
 if __name__=='__main__':
  with sync_playwright() as p:
