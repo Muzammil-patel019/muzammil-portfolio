@@ -10,11 +10,20 @@ Give the new chat access to **Muzammil-patel019/muzammil-portfolio**. The separa
 
 ## Current Android development · 0.12.0-dev · code 120
 
+Source commit `e460841`. Patch base `1610192`. Use the APK on Android. Source ZIP includes the project, build-time handover and screenshots. The website remains unchanged.
+
+| Playtest file | SHA-256 |
+| --- | --- |
+| [Blackout-0.11-to-0.12.patch](playtests/Blackout-0.11-to-0.12.patch) | `7e3568e06b23dd5c758471cbd8fd4aba3903b380da6a85816ec4ca1fed1c743f` |
+| [Blackout-0.12.0-dev.aab](playtests/Blackout-0.12.0-dev.aab) | `2a212cf7c4f2bb78271f831ce094b4dae0f1721a7134d64c563765a2399eba68` |
+| [Blackout-0.12.0-dev.apk](playtests/Blackout-0.12.0-dev.apk) | `66ef4dbbeba74b32cbfa2605dddf9351f679205d2995f648bfb02d5453638438` |
+| [Blackout-0.12.0-source.zip](playtests/Blackout-0.12.0-source.zip) | `b5f1e6ecfb760e0c492287545d6f3e48d769adb041247701319c3cec459150f2` |
+
 **Last transmission** · A walkable Building B stands on the east side of the rain court. Two doors lead to the FM transmitter at (12, −25.8). Use it in solo or multiplayer. The cassette on 3 reveals the whole MHz number and the roof pump log reveals the decimal in the shared journal. Tune in 0.2 MHz steps. The host chooses a frequency per round and checks the console distance, live team presence, stage 4, all six records and frequency before the new ending. The north gate remains available. Three Knocks changes the broadcast epilogue. This is a game puzzle independent of voice or microphone permissions.
 
 [Entrance](playtests/Blackout-0.12.0-entrance.jpg) · [Studio console](playtests/Blackout-0.12.0-console.jpg) · Desktop WebGL captures with scripted positions.
 
-**Checks** · Run the commands under Verification and next work. The Java suite passed 40 gate and 40 broadcast rounds with 1–8 players. Included rejection of stale commands, missing teammates, wrong frequencies and remote broadcasts. Desktop walk.py passed both studio entrances and an early locked console. Run `STUDIO=1 python3 tests/scattered.py` on a fresh preview for the new route, omit STUDIO for the gate. SKIP_DRAW=1 passed the scripted two-player broadcast, guest reload, Three Knocks and rematch. Gradle debug APK and bundle built, all 30 assets matched, signature and 16 KB alignment passed and Bundletool validated. Lint reported zero errors and three existing warnings. On physical Android check dial reachability on small screens, frame times in the rain and nearby team regrouping. No phone tests yet.
+**Checks** · Run the commands under Verification and next work. The Java suite passed 40 gate and 40 broadcast rounds with 1–8 players. Included rejection of stale commands, missing teammates, wrong frequencies and remote broadcasts. Desktop walk.py passed both studio entrances and an early locked console. Run `STUDIO=1 python3 tests/scattered.py` on a fresh preview for the new route, omit STUDIO for the gate. Two Chromium runs (one fully rendered and one with SKIP_DRAW=1) passed the scripted two-player broadcast, guest reload, Three Knocks and rematch. Gradle debug APK and bundle built, all 30 assets matched, signature and 16 KB alignment passed and Bundletool validated. Lint reported zero errors and three existing warnings. On physical Android check dial reachability on small screens, frame times in the rain and nearby team regrouping. No phone tests yet.
 
 **Next** · Add the clinic in Building A and test alternate co-op routes. Continue Android guest audio and phone testing as listed below.
 
