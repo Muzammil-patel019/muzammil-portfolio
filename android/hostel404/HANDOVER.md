@@ -2,13 +2,21 @@
 
 ## Paste this into a new chat
 
-> Continue Muzammil Patel’s Hostel 404 Blackout Android game in https://github.com/Muzammil-patel019/muzammil-portfolio on branch `feature/blackout-next`. Read `android/hostel404/HANDOVER.md` first. Verify the branch and current source, review the game code and tests, then implement the next priority below unless I give a different task. Preserve offline multiplayer, browser guests, solo practice, the Original game and the portfolio. Build and test a separate development APK. Report actual results and outstanding device checks. After each feature, update this file, commit and push the checkpoint to feature/blackout-next and verify the remote hash. Before context runs low, record incomplete tests and the next action. Keep the production site unchanged.
+> Continue Muzammil Patel’s Hostel 404 Blackout Android game in https://github.com/Muzammil-patel019/muzammil-portfolio on branch `feature/blackout-next`. Read `android/hostel404/HANDOVER.md` first. Verify the branch and current source, review the game code and tests, then implement the next priority below unless I give a different task. Preserve offline multiplayer, browser guests, solo practice, the Original game and the portfolio. Test source changes. Show gameplay screenshots for visual changes. Only make APKs, bundles, ZIPs or patch downloads when explicitly requested. Report actual results and outstanding device checks. After each feature, update this file, commit and push the checkpoint to feature/blackout-next and verify the remote hash. Before context runs low, record incomplete tests and the next action. Keep the production site unchanged.
 
 [Direct GitHub link to this document](https://github.com/Muzammil-patel019/muzammil-portfolio/blob/feature/blackout-next/android/hostel404/HANDOVER.md)
 
 Give the new chat access to **Muzammil-patel019/muzammil-portfolio**. The separate `hostel-404` repository contained only a README when inspected. A private repository requires a connected account with read access. If access is unavailable, attach a ZIP of this branch. All paths below start at the portfolio repository root unless stated otherwise.
 
-## Current Android development · 0.12.0-dev · code 120
+## Current source · character art after 0.12.0
+
+User preference · Share photos of visual changes and avoid build downloads or archives unless specifically requested. The 0.12.0 APK below predates these source changes.
+
+[Warden](playtests/portrait-warden.jpg) · [Player](playtests/portrait-player.jpg) · [Flashlight](playtests/portrait-coat.jpg)
+
+Player and Warden faces now use an adapted CC0 MakeHuman head processed in Blender 4.3.2. See blackout/tools/README.md for credits and reproducible export. Added eye details, layered hair, animated head turns, tailored clothes, a draped sash and flashlight hardware. Updated the local server asset list and skin shading. Desktop WebGL2 tested all four presets. Java tests passed 80 rounds. Preview images use staged camera angles, game meshes and the live WebGL shader with the HUD hidden. No Android frame-time results yet. Next profile eight visible avatars on phones and consider a lower-detail distant head.
+
+## Previous Android package · 0.12.0-dev · code 120
 
 Source commit `e460841`. Patch base `1610192`. Use the APK on Android. Source ZIP includes the project, build-time handover and screenshots. The website remains unchanged.
 
@@ -257,4 +265,4 @@ At the 0.3 checkpoint the Gradle build, APK signature and alignment, bundle stru
 - Inspect the current source before editing, reuse working logic, isolate game changes, keep rendering separate from rules and networking, and test after meaningful changes. Prefer original or licensed offline assets and free tools. Preserve credits. Keep paid services subject to explicit approval.
 - Protect the portfolio homepage, Resume Studio, Automation Lab, Barcode Designer, LabFlow, authentication, APIs and domain configuration. Keep experiments on development branches and preserve published downloads.
 - Keep credentials, keystores, tokens and private host links out of the repository. The former playtest signing key was excluded from source.
-- At each handoff update this document with the branch, implementation commit, tested commands, actual results, remaining limitations and next action. Include a working build when feasible. Clearly distinguish desktop simulations from physical phone results.
+- At each handoff update this document with the branch, implementation commit, tested commands, actual results, remaining limitations and next action. Package builds only on request. Clearly distinguish desktop simulations from physical phone results.

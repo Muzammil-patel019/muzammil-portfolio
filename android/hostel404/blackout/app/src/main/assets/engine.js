@@ -316,6 +316,16 @@ const H=(()=>{
   }
   float shine=sat(dot(reflect(dir,n),eyeDir*-1.));
   vec3 color=surf*(light+L)*ao+(F*ao)+vec3(.21)*pow(shine,24.)*L*(k==4.?.9:.08);
+  if(k==15.||k==11.){
+    float rim=pow(1.-sat(dot(-dir,n)),3.);
+    float bounce=sat(dot(n,normalize(vec3(-.54,.57,.46))));
+    color+=surf*vec3(.21,.23,.29)*bounce+vec3(.085,.135,.18)*rim*(.5+.5*power);
+    color*=k==15.?.72:.82;
+    if(k==15.){
+      color*=.966+.064*noise(Q*172.);
+      color+=vec3(.08,.052,.034)*pow(shine,12.)*L;
+    }
+  }
   if(k==6.)color=surf*1.45;
   if(k==4.){
     float rim=pow(1.-sat(dot(-dir,n)),3.);

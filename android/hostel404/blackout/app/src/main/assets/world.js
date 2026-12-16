@@ -414,7 +414,115 @@ function buildHostel(){
 }
 
 
+// The head uses the same shader, shadows and reflections as the rest of the scene.
+let faceMesh;
+function portrait(parent,skin,ghost,id){
+ const {T,Batch,PI}=H,b=new Batch(),pivot=new T.Group();
+ parent.add(pivot);pivot.position.y=1.518;
+ if(!faceMesh){
+  const v=new DataView(Uint8Array.from(atob(portraitData),c=>c.charCodeAt(0)).buffer);
+  const count=v.getUint16(0,true),geo=new T.BufferGeometry(),xyz=[],uv=[],tri=[];
+  let off=2;
+  const word=()=>{off+=2;return v.getInt16(off-2,true)};
+  for(let i=0;i<count;i++){
+   const x=word()/3000,y=word()/3000,z=word()/3000;
+   xyz.push(-x,y,-z);uv.push(v.getUint8(off++)/255,0);
+  }
+  while(off<v.byteLength)tri.push(word());
+  geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  geo.setIndex(tri);geo.computeVertexNormals();faceMesh=geo;
+ }
+ const sx=ghost?.108:.112,sy=.107,sz=.108;
+ const add=(x,y,z,rx,ry,rz,c,k=15)=>b.ball(x,y,z,rx,ry,rz,c,k);
+ const hair=ghost?0x181619:0x221b1a;
+ const q=faceMesh.attributes.position;
+ b.form(faceMesh,0,-.63,.035,sx,sy,sz,skin,15);
+ for(let i=0;i<q.count;i++){
+  const x=Math.abs(q.getX(i)),y=q.getY(i),z=-q.getZ(i),occlusion=faceMesh.attributes.uv.getX(i);
+  const spot=(u,v,w,h)=>Math.exp(-(((x-u)/w)**2+((y-v)/h)**2));
+  const socket=spot(.31,7.28,.245,.159),cheek=spot(.495,7,.22,.18);
+  const lip=spot(0,6.63,.236,.064),nose=spot(.095,6.91,.065,.038);
+  const beard=ghost?0:Math.max(0,Math.min(1,(6.74+x*.43-y)*6))*(1-spot(0,6.68,.32,.22));
+  const front=Math.max(0,Math.min(1,(z-.54)*2.7));
+  if(y<6.13)b.pos[3*i+1]-=.066*Math.min(1,(6.13-y)/.42);
+  const light=(y<6.14?.63:1)*(.14+.86*occlusion**1.6)*(1-front*(socket*(ghost?.88:.37)+.54*nose+.32*beard));
+  b.color[i*3]*=light*(1+front*(.07*cheek-.14*lip));
+  b.color[i*3+1]*=light*(1-front*(.56*lip+.06*cheek));
+  b.color[i*3+2]*=light*(1-front*.42*lip);
+  b.uv[i*2]=q.getX(i);b.uv[i*2+1]=y;
+ }
+ for(const sign of [-1,1]){
+  const x=.31*sx*sign,y=.149;
+  add(x,y,-.101,.017,.016,.017,ghost?0x241b19:0x938371);
+  add(x,y,-.1165,.0064,.0064,.0016,ghost?0xcde5dc:0x39231a,ghost?6:15);
+  add(x,y,-.118,.0034,.0036,.0008,0x090809);
+  add(x-.002,y+.002,-.12,.0012,.0012,.001,0xfef3cf,6);
+  for(let j=0;j<3;j++){
+   const h=.166+j*.0014;
+   b.line([[.015*sign,h,-.124],[.034*sign,h+.005,-.122],[(.049+j*.002)*sign,h+.005,-.114],[(.056+j*.003)*sign,.165,-.106+j*.002]],.00135,hair,11);
+  }
+  if(ghost){
+   b.line([[x,.143,-.117],[x+.002,.135,-.119],[x,.12,-.118],[x+.004,.102,-.111]],.0016,0x4c2421);
+   add(sign*.088,.108,-.043,.005,.006,.004,0xc48c43,10);
+   b.form(new T.TorusGeometry(.009,.0014,5,12),sign*.088,.097,-.043,1,1,1,0xc59554,10);
+  }
+ }
+ if(ghost)add(0,.181,-.131,.004,.005,.002,0x8e1d16);
+ // Sweep tapered locks from crown to fringe, with a lower hairline at the nape.
+ let seed=44+id;
+ const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ const lock=(angle,u,extra)=>{
+  const front=Math.cos(angle),wave=Math.sin(angle*7+3*u);
+  const end=1.65-.55*front-(ghost?.27:.045)*Math.max(front,0)**4+.13*Math.sin(angle*2);
+  const phi=u*end;
+  const a=angle+(ghost?.09*wave:1.26*(1-u)+.104*wave);
+  const r=1+extra+.02*wave;
+  return [r*.093*Math.sin(a)*Math.sin(phi),.158+r*(ghost?.135:.146)*Math.cos(phi),-.025-r*.125*Math.cos(a)*Math.sin(phi)];
+ };
+ const cap=new T.PlaneGeometry(1,1,48,12);
+ for(let i=0;i<cap.attributes.position.count;i++)cap.attributes.position.setXYZ(i,...lock(i%49*PI/24,Math.floor(i/49)/12,0));
+ cap.computeVertexNormals();b.form(cap,0,0,0,1,1,1,hair,11);
+ for(let i=0;i<(ghost?86:94);i++){
+  const a=i*2.39996,paths=[],r=random()*(ghost?.07:.115),length=.171+random()*.046;
+  for(let j=0;j<=5;j++)paths.push(lock(a,.07+j*length,r));
+  let [x,y,z]=paths[5];
+  if(ghost){
+   const side=Math.sin(a)<0?-1:1;
+   if(Math.cos(a)>.62){
+    paths.push([side*(.067+r*.35),.15,-.102],[side*(.081+r*.42),.047,-.102]);
+    z=-.155-r;
+   }
+   paths.push([side*(.115+r),-.046,z],[side*(.133+r),-.16-r*2,z-.012]);
+  }
+  const strand=new T.TubeGeometry(new T.CatmullRomCurve3(paths.map(p=>new T.Vector3(...p))),ghost?15:9,ghost?.007:.008,5,false);
+  const pos=strand.attributes.position;
+  for(let k=0;k<pos.count;k++){
+   const u=Math.floor(k/6)/(ghost?15:9);
+   const center=strand.parameters.path.getPointAt(u);
+   const v=new T.Vector3().fromBufferAttribute(pos,k).lerp(center,u**5*.97);
+   pos.setXYZ(k,v.x,v.y,v.z);
+  }
+  b.form(strand,0,0,0,1,1,1,[hair,0x292220,0x191819,0x100f12][i%4],11);
+ }
+ b.build(pivot);return pivot;
+}
+
 const jackets=[0xe69837,0x5986a9,0x9d4736,0x218675,0x956398,0x6b913c,0xc16331,0x84888d];
+// Cross sections run from the collar downwards. Each seam keeps its own radius.
+function cloth(batch,rings,color,wrinkle=.004){
+ const segments=32,geometry=new H.T.CylinderGeometry(1,1,1,segments,rings.length-1,true);
+ const pos=geometry.attributes.position;
+ rings.forEach(([y,w,d,z=0],row)=>{
+  for(let j=0;j<=segments;j++){
+   const u=2*Math.PI*j/segments;
+   const fold=wrinkle*(Math.sin(u*7+y*9)+.5*Math.cos(13*u-y*21));
+   pos.setXYZ(row*(segments+1)+j,(w+fold)*Math.sin(u),y+wrinkle*Math.sin(4*u+y*31),z+(d+fold)*Math.cos(u));
+  }
+ });
+ geometry.computeVertexNormals();
+ batch.form(geometry,0,0,0,1,1,1,color,11);
+}
 function makePerson(id,name,ghost=false){
  const {T,V,PI,scene,Batch,glow,canvas,tex,rand}=H;
  const root=new T.Group(),spine=new T.Group();scene.add(root);root.add(spine);
@@ -423,40 +531,34 @@ function makePerson(id,name,ghost=false){
  const legs=[],arms=[];
  // All limbs have hip or shoulder pivots and independent shin rotation.
  const torso=new Batch();
- torso.ball(0,1.209,0,.253,.354,.158,coat,11);
- torso.ball(0,1.026,.004,.217,.223,.148,coat,11);
- torso.ball(0,1.393,0,.294,.126,.147,coat,11);
- torso.rod(0,1.501,0,.092,.165,skin,11);
- torso.ball(0,1.645,-.018,.122,.167,.13,skin,11);
- torso.ball(0,1.697,.018,.133,.144,.138,0x191718,11);
- torso.ball(0,1.745,-.069,.135,.063,.112,0x191718,11,0,-.17,.086);
- torso.ball(0,1.602,-.143,.019,.034,.023,skin);
- const head=ghost?0xe7edf0:0x241a16;
- for(let s of [-1,1]){
-  if(ghost){
-   torso.ball(s*.045,1.637,-.138,.04,.024,.012,0x161113);
-   for(let i=0;i<3;i++){
-    const x=s*(.028+i*.016);
-    torso.line([[x,1.627,-.144],[x+.003,1.602,-.143],[x-s*.005,1.57+i*.016,-.126]],.004,0x321419);
-   }
-  }
-  torso.ball(s*.045,1.64,-.149,.018,.008,.009,head,ghost?6:0);
-  torso.ball(s*.044,1.664,-.139,.031,.006,.008,0x191714,11,0,0,.12*s);
-  torso.ball(s*.12,1.617,-.003,.02,.035,.027,skin,11);
-  torso.ball(s*.102,1.693,-.048,.036,.082,.06,0x191617,11);
- }
- torso.box(0,1.558,-.13,.055,.006,.008,0x6a3828);
+ const head=portrait(spine,skin,ghost,id);
+
+ cloth(torso,[[1.507,.069,.071],[1.479,.146,.103],[1.451,.223,.122],
+   [1.421,.259,.127],[1.376,.251,.146],[1.304,.239,.152],[1.194,.216,.142],
+   [1.082,.208,.142],[1.049,.223,.145],[1.029,.216,.141],[.991,.223,.153],
+   [.945,.229,.155],[.922,.214,.144],[.893,.204,.138],[.872,.196,.126]],coat);
  if(!ghost){
-  torso.ball(0,1.453,.06,.188,.089,.14,coat,11);
-  torso.rod(0,1.451,0,.117,.08,0x253333,11);
-  torso.box(0,1.195,-.151,.014,.483,.018,black);
+  cloth(torso,[[1.535,.055,.057],[1.55,.089,.094],[1.54,.104,.106],[1.51,.118,.115],[1.48,.152,.13],[1.461,.177,.126]],0x25292c,.001);
+  cloth(torso,[[1.552,.092,.095],[1.545,.101,.104]],0x625945,.001);
+  cloth(torso,[[.927,.224,.151],[.906,.217,.148],[.87,.207,.139]],0x232d30);
+  torso.ball(0,1.454,.101,.173,.094,.106,coat,11);
+  const zip=[[0,1.535,-.094],[0,1.485,-.123],[0,1.42,-.132],[0,1.32,-.158],[0,1.2,-.151],[0,1.05,-.152],[0,.961,-.163],[0,.898,-.147]];
+  torso.line(zip,.009,black,11);
+  torso.line(zip.map(([x,y,z])=>[x,y,z-.008]),.002,0x988561,4);
+  torso.box(0,1.435,-.144,.012,.034,.008,0xbcad83,4);
+  for(const side of [-1,1]){
+   torso.line([[.056*side,1.51,-.117],[.08*side,1.421,-.142],[.074*side,1.303,-.159]],.003,0x363532,11);
+   torso.rod(.074*side,1.298,-.159,.005,.022,0x947246,4);
+   torso.line([[.067*side,1.02,-.148],[.103*side,1.091,-.131],[.127*side,1.127,-.119]],.005,0x393234,11);
+  }
   torso.ball(0,1.19,.148,.191,.258,.096,0x302e25,11);
   torso.box(0,1.183,.205,.294,.337,.106,0x383d31,11);
   torso.box(0,1.103,.258,.278,.134,.047,0x5c6049,11);
   torso.box(0,1.132,.284,.21,.021,.014,trim,10);
   for(let s of [-1,1]){
-   torso.line([[.127*s,1.055,.131],[.209*s,1.276,-.093],[.167*s,1.484,-.045],[.137*s,1.435,.134]],.025,0x292d25,11);
-   torso.box(.164*s,1.306,-.126,.059,.045,.018,trim,10)
+   torso.line([[.18*s,1.046,.095],[.202*s,1.145,-.074],[.166*s,1.294,-.128],[.166*s,1.41,-.112],[.167*s,1.479,-.045],[.137*s,1.463,.134]],.024,0x292d25,11);
+   torso.box(.165*s,1.306,-.148,.059,.045,.018,0x1a2021,11);
+   torso.box(.165*s,1.306,-.158,.044,.015,.004,trim,10)
   }
   torso.ball(0,.889,.01,.206,.112,.135,pants,11)
  }else{
@@ -471,23 +573,36 @@ function makePerson(id,name,ghost=false){
   sari.computeVertexNormals();
   torso.form(sari,0,.738,.038,1,1,1,0x352125,11);
   // A faded maroon sash, an embroidered hem and brass keys on the warden's wrist.
-  for (const edge of [-1,1]) {
-   torso.line([[-.21+edge*.06,1.48,-.099],[-.08+edge*.07,1.31,-.16],
-    [.106+edge*.07,1.08,-.161],[.225+edge*.045,.921,-.113]],.012,0xc0904d,10);
+  const ribbon=new T.PlaneGeometry(1,1,18,28);
+  const v=ribbon.attributes.position;
+  for(let i=0;i<v.count;i++){
+   const u=i%19/18-.5,t=Math.floor(i/19)/28;
+   const x=-.19+.45*t+u*.18;
+   const h=1.476-.61*t+u*.065;
+   const radius=.19+.173*(1.368-h);
+   const skirt=h<1.369?Math.sqrt(Math.max(0,radius*radius-x*x))-.011:0;
+   const depth=Math.max(skirt,.183-.077*Math.min(1,(x/.25)**2))+.006*Math.sin(u*27+t*2);
+   v.setXYZ(i,x,h,-depth);
   }
-  torso.line([[-.21,1.48,-.087],[-.08,1.31,-.134],[.106,1.08,-.135],[.225,.921,-.093]],.069,0x672124,11);
+  for(let i=0;i<ribbon.index.count;i+=3){
+   const a=ribbon.index.array;
+   [a[i],a[i+1]]=[a[i+1],a[i]];
+  }
+  ribbon.computeVertexNormals();
+  torso.form(ribbon,0,0,0,1,1,1,0x822c2e,11);
+  for(const edge of [0,2,16,18]){
+   const line=[];
+   for(let i=edge;i<v.count;i+=19)line.push([v.getX(i),v.getY(i),v.getZ(i)-.002]);
+   torso.line(line,.0029,0xcda161,10);
+  }
+  torso.line([[-.094,1.49,-.113],[-.055,1.44,-.136],[0,1.397,-.154],[.055,1.44,-.136],[.095,1.49,-.113]],.002,0xb0884a,10);
   for(const y of [.171,.217]){
    const radius=.41-(y-.11)*.17;
    torso.form(new T.CylinderGeometry(radius-.005,radius,.023,24,1,true),0,y,.038,1,1,1,0xbd8040,10);
   }
-  torso.ball(0,1.68,-.15,.009,.012,.005,0x962a1b);
-  torso.box(-.111,1.343,-.135,.117,.054,.013,0xb79a67,4);
-  for(let j=0;j<3;j++)torso.box(-.111,1.331+j*.012,-.144,.084,.005,.003,0x181211);
-  torso.ball(0,1.578,.086,.174,.327,.174,0x111314);
-  for(let i=0;i<25;i++){
-   const s=i%2?1:-1,x=s*(.073+rand()*.096);
-   torso.line([[x*.3,1.823,-.078],[x,1.676,-.137],[x*1.1,1.45,-.122],[x*1.37,1.16+rand()*.27,-.196]],.008,0x100e11)
-  }
+
+  torso.box(.111,1.343,-.143,.117,.054,.013,0xb79a67,4);
+  for(let j=0;j<3;j++)torso.box(.111,1.331+j*.012,-.152,.084,.005,.003,0x181211);
   for(let i=0;i<18;i++){
    let a=i*PI/9;
    torso.form(new T.CylinderGeometry(.032,.052,.57,5),Math.cos(a)*.346,.321+rand()*.11,Math.sin(a)*.339,.96,1,1,0x1d171a,11,-a,0,.097)
@@ -498,27 +613,37 @@ function makePerson(id,name,ghost=false){
   if(!ghost){
    const hip=new T.Group();hip.position.set(s*.112,.907,0);root.add(hip);legs.push(hip);
    let thigh=new Batch();
-   thigh.ball(0,-.211,0,.103,.271,.118,pants,11);
+   cloth(thigh,[[.07,.083,.089],[0,.11,.127],[-.14,.106,.12],[-.28,.096,.105],[-.39,.087,.092],[-.43,.095,.105],[-.477,.085,.089]],pants);
    thigh.box(.072*s,-.233,.018,.07,.15,.145,0x364044,11);
    thigh.build(hip);
    let shin=new Batch();
-   shin.ball(0,-.174,.005,.083,.222,.095,pants,11);
+   cloth(shin,[[.048,.073,.078],[.008,.084,.093],[-.064,.093,.097],[-.18,.084,.083],[-.27,.072,.075],[-.307,.081,.083],[-.355,.071,.073]],pants);
    shin.ball(0,-.382,-.045,.084,.082,.15,0x181a19,11);
    shin.box(0,-.421,-.05,.165,.045,.276,0x514e40,4);
    hip.knee=shin.build(hip);hip.knee.position.y=-.455;
   }
-  const arm=new Batch();arm.ball(0,-.158,0,.091,.21,.098,coat,11);
-  if(!ghost)arm.rod(0,-.228,0,.092,.03,trim,10);
+  const arm=new Batch();
+  cloth(arm,[[.065,.006,.006],[.059,.033,.036],[.043,.057,.063],[.005,.077,.085],[-.07,.085,.089],[-.15,.078,.083],[-.224,.077,.081],[-.262,.072,.077],[-.28,.081,.084],[-.315,.069,.077]],coat,.0035);
+  if(!ghost)arm.rod(0,-.228,0,.086,.021,trim,10);
   const lit=!ghost&&s===1;
   arm.ball(.015*s,-.322,0,.082,.096,.087,coat,11);
   if(lit){
    arm.ball(-.01,-.32,-.141,.079,.083,.195,coat,11);
-   arm.ball(-.013,-.293,-.326,.063,.076,.069,skin,11);
+   arm.ball(-.013,-.293,-.326,.056,.069,.065,black,11);
+   for(let d=0;d<4;d++)arm.ball(.012,-.304,-.38+d*.031,.043,.029,.017,0x534033,11);
    arm.rod(0,-.265,-.352,.045,.292,black,4,PI/2);
    arm.rod(0,-.265,-.492,.071,.076,steelColor(),4,PI/2);
+   arm.rod(0,-.265,-.532,.059,.007,0x161c20,4,PI/2);
+   arm.rod(0,-.265,-.537,.047,.005,0x4c574f,4,PI/2);
+   for(let i=0;i<5;i++)arm.rod(0,-.265,-.47-i*.012,.073,.004,0x181d1f,4,PI/2);
   }else{
    arm.ball(.029*s,-.459,-.035,.067,.188,.079,coat,11,0,.212);
-   arm.ball(.022*s,-.633,-.084,.052,.084,.058,skin,11);
+   arm.ball(.022*s,-.633,-.084,.039,.067,.049,ghost?skin:black,11);
+   if(!ghost){
+    arm.rod(.023*s,-.589,-.072,.053,.05,black,11,.2);
+    for(let d=0;d<4;d++)arm.ball(.022*s,-.699,-.12+d*.021,.015,.051-.005*Math.abs(d-1),.012,black,11,0,.24);
+    arm.ball(.006*s,-.652,-.13,.016,.039,.02,black,11,0,.44);
+   }
    if(ghost){
     for(let digit=0;digit<4;digit++){
      const offset=s*(digit-.9)*.022;
@@ -538,10 +663,10 @@ function makePerson(id,name,ghost=false){
   let m=arm.build(spine);m.position.set(.241*s,1.401,0);arms.push(m);
   if(lit){
    root.flare=glow(0,-.267,-.575,0xffedc8,.62,.63,.95,m);
-   let l=new Batch();l.rod(0,-.265,-.533,.059,.013,0xfffbd0,6,PI/2);root.lens=l.build(m);
+   let l=new Batch();l.rod(0,-.265,-.54,.048,.013,0xfffbd0,6,PI/2);root.lens=l.build(m);
   }
  }
- if(ghost){root.scale.set(1.04,1.24,1.04);spine.rotation.z=-.087}
+ if(ghost){root.scale.set(1.04,1.16,1.04);spine.rotation.z=-.087}
  else{
   const c=canvas(384,80);
   c.fillStyle='rgba(6,14,15,.80)';c.fillRect(0,0,384,80);
@@ -556,6 +681,9 @@ function makePerson(id,name,ghost=false){
  foot.rotation.x=-PI/2;foot.position.y=.014;root.add(foot);
  let travel=0;
  root.walk=(dt,speed,t,pitch,lamp)=>{
+  head.rotation.y=.043*Math.sin(t*1.42+id);
+  head.rotation.z=ghost?.12+.061*Math.sin(1.33*t):.018*Math.sin(t*.87);
+  head.rotation.x=ghost?-.08+.033*Math.sin(t*2):.4*(pitch||0);
   if(ghost){
    spine.position.y=.043+.048*Math.sin(3*t);
    spine.rotation.x+=(-.17*speed-spine.rotation.x)*Math.min(1,dt*5);
