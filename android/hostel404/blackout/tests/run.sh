@@ -13,6 +13,7 @@ java -cp "$JSON_JAR:$D" com.nightshift.hostel404.CircuitMatchTest
 java -cp "$JSON_JAR:$D" com.nightshift.hostel404.CaptureTest
 java -cp "$JSON_JAR:$D" com.nightshift.hostel404.ListenTest
 java -cp "$JSON_JAR:$D" com.nightshift.hostel404.PageCallTest
+java -cp "$JSON_JAR:$D" com.nightshift.hostel404.CrewTest
 if [ "${1:-}" = preview ]; then
     java -cp "$JSON_JAR:$D" com.nightshift.hostel404.Desktop app/src/main/assets
 fi
