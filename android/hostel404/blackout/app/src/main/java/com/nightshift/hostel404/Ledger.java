@@ -49,6 +49,13 @@ final class Ledger {
         return text.toString();
     }
     // On a departure, surviving players inherit unfinished keys and evidence without duplicating it.
+    int transferred(int seat){
+        int mask=0;
+        for(int i=0;i<packets;i++)if(owners[i]==seat)mask|=recovered&(1<<i);
+        return mask;
+    }
+    // Append an empty seat. Transferred owners and keys keep their new assignments.
+    void appendGuest(){seats++;revision++;}
     void leave(int seat){
         if(seats<=1)return;
         seats--;
@@ -92,9 +99,9 @@ final class Ledger {
     void share(int player,int count){
         for(int i=0;i<packets;i++)if(owners[i]==player)shared|=recovered&(1<<i);
     }
-    private boolean available(int packet,int player,int count){
+    private boolean available(int packet,int player,int withheld){
         int flag=1<<packet;
-        return (recovered&flag)!=0&&(owners[packet]==player||(shared&flag)!=0);
+        return (recovered&flag)!=0&&(owners[packet]==player||((shared&flag)!=0&&(withheld&flag)==0));
     }
     private int packetFor(int side,int row){
         if(packets==2)return side;
@@ -102,6 +109,9 @@ final class Ledger {
         return side*2+(row<3?0:1);
     }
     JSONObject view(int player,int count,boolean read)throws Exception{
+        return view(player,count,read,0);
+    }
+    JSONObject view(int player,int count,boolean read,int withheld)throws Exception{
         while(count>0&&seats>count)leave(seats-1);
         JSONObject result=new JSONObject().put("rev",revision).put("total",packets)
            .put("found",Integer.bitCount(recovered)).put("complete",complete());
@@ -115,12 +125,12 @@ final class Ledger {
         JSONArray rows=new JSONArray(),seals=new JSONArray();
         for(int i=0;i<5;i++){
             JSONObject row=new JSONObject().put("seal",SEALS[i]);
-            if(available(packetFor(0,i),player,count))row.put("before",paper[0][i]);
-            if(available(packetFor(1,i),player,count))row.put("after",paper[1][i]);
+            if(available(packetFor(0,i),player,withheld))row.put("before",paper[0][i]);
+            if(available(packetFor(1,i),player,withheld))row.put("after",paper[1][i]);
             rows.put(row);
         }
         for(int i=0;i<4;i++){
-            boolean known=i>=extras||available(i+4,player,count);
+            boolean known=i>=extras||available(i+4,player,withheld);
             seals.put(known?SEALS[order[i]]:"?");
         }
         return result.put("rows",rows).put("seals",seals).put("shareable",count>1&&unshared);

@@ -11,7 +11,7 @@ render='visual' in sys.argv
 capture='capture' in sys.argv
 expiry='expiry' in sys.argv
 assert not expiry or (multi and not capture)
-normalTeam=multi and not capture and not expiry
+normalTeam=multi and not capture
 team=multi and not expiry
 work=DIR.parent
 assets=work/'app/src/main/assets'
@@ -179,6 +179,7 @@ def play():
    print('In 404 · knock delivered, movement and lamp disabled')
   if expiry:
    assert g.evaluate('state.items===31')
+   original=g.evaluate('[state.run,state.me]')
    g.context.set_offline(True)
    wait(q,'state.players[1].away')
    g.context.set_offline(False)
@@ -188,8 +189,10 @@ def play():
    g.context.set_offline(True)
    wait(q,'state.players.length===1',42000)
    g.context.set_offline(False)
-   wait(g,'!token&&!state')
-   print('Guest expired, late return refused')
+   wait(g,'state?.returned&&state.items===0')
+   assert g.evaluate('[state.run,state.me]')==original
+   wait(q,'state.players.length===2&&state.bags.length===1')
+   print('Guest rejoined the same night empty-handed; one satchel')
   if capture or expiry:
    wait(q,'state.bags?.length===1')
    x,z=q.evaluate('[state.bags[0].x,state.bags[0].z]')
@@ -232,7 +235,7 @@ def play():
    wait(g,'!state.trapped&&Game.player.hits===2')
    assert g.locator('#cell').is_hidden() and g.locator('#mapOpen').is_visible()
    print('Released outside 404 after power')
-  for p in ([q,g] if team else [q]):
+  for p in ([q,g] if multi else [q]):
    pose(p,0,-13.25,0,-14.68);use(p,'read register')
    p.locator('#noteBack').wait_for()
    if p==q:snap(p,'register')
@@ -260,9 +263,9 @@ def play():
   use(q,'enter code')
   for k in code+'↵':click(q,'[data-num="'+k+'"]')
   wait(q,'state.stage===4')
-  for p in ([q,g] if team else [q]):pose(p,0,10,0,11)
+  for p in ([q,g] if multi else [q]):pose(p,0,10,0,11)
   wait(q,"state.phase==='won'")
-  if team:wait(g,"state.phase==='won'")
+  if multi:wait(g,"state.phase==='won'")
   snap(q,'win')
   assert not errors,errors
   print('PASS simulated run %.2fs, synthetic poses and taps, not human run time'%(time.monotonic()-t))

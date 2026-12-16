@@ -117,7 +117,7 @@ function help(){
  'Use the brass key and three fuses. The damaged note fixes one slot. Compare the other two ratings. Wrong wiring attracts the Warden.',
  'Hold the switch beside 404 while a friend pulls the stair-landing starter. Alone, latch it and run. Hide off the corridor when the engine starts.',
  'If she catches you alone, the night ends. With friends, knock from 404. Restore backup power and lift the latch outside the room to free a friend.',
- 'Recover dropped satchels at the diamond on the map. A disconnected guest has 30 seconds to reconnect and keep their belongings.',
+ 'Recover dropped satchels at the diamond on the map. Reconnect within 30 seconds to keep your items. Later, rejoin the same night empty-handed.',
  'A secondary feed is under the reading desk in 402. Compare the missing student’s records. Count changed beds by seal, then enter your deduction at the stairs.'
  ].map((s,i)=>`<div class="step"><b>0${i+1}</b>${s}</div>`).join('')+button('understood','Got it'));
  on('understood',hide);

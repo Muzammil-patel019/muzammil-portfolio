@@ -48,8 +48,11 @@ final class Match {
     // Only the archived regression suite instantiates the old campaign. No LAN switch.
     Match(boolean classic){this.classic=classic;}
     private final List<Player> people=new ArrayList<>();
+    // Only network timeouts reserve a return identity, never an explicit leave/kick.
+    private final List<Player> missing=new ArrayList<>();
     static final class Player {
-        int avatar,items;
+        int avatar,items,withheld;
+        boolean returned;
         boolean trapped;
         long nextKnock;
         final int id;
@@ -67,7 +70,7 @@ final class Match {
         Player(int id,String name,String token){this.id=id;this.name=name;this.token=token;}
         void reset(int i){
             inbox.clear();listening=false;signalUntil=0;
-            trapped=false;items=0;nextKnock=0;
+            returned=trapped=false;items=withheld=0;nextKnock=0;
             x=i%2==0?-.58:.58;
             z=new double[]{9.34,6.55,5.29,4.10,7.64,8.17,10.15,9.78}[i];a=b=0;
             inspected=discovered=0;floor=4;lamp=true;copy=read=running=answered=false;hits=0;attempt=stunUntil=dangerSince=shield=0;
@@ -123,7 +126,7 @@ final class Match {
         return false;
     }
     private void lobby(){
-        caller=null;freed=broadcast=false;frequency=0;bags.clear();knocks=dropId=0;
+        caller=null;freed=broadcast=false;frequency=0;bags.clear();missing.clear();knocks=dropId=0;
         power=null;ledger=null;scattered=false;phase="lobby";edition++;gateTime=0;sharedDigits=0;evidence=stage=fuses=targets=encounters=0;notice="";start=finished=0;warden=null;witness=-1;
         for(int i=0;i<people.size();i++)people.get(i).reset(i);
     }
@@ -383,7 +386,11 @@ final class Match {
             // The host owns the room; a reconnecting guest keeps the exact seat for 30 s.
             for(int k=people.size()-1;k>0;k--){
                 Player guest=people.get(k);
-                if(t-guest.seen>RETURN_MS)remove(guest,t);
+                if(t-guest.seen>RETURN_MS){
+                    guest.withheld|=ledger.transferred(k);
+                    remove(guest,t);
+                    missing.add(guest);
+                }
             }
             if(!phase.equals("playing"))return;
             if(power.advance(t))say(power.message,t);
@@ -394,6 +401,24 @@ final class Match {
             gateTime=t;stage=5;say("",t);
         }
         if(t-gateTime>=3200){phase="won";finished=t;}
+    }
+    private Player returnGuest(String token,long t){
+        if(power==null||!phase.equals("playing")||stage>=5)return null;
+        for(int k=0;k<missing.size();k++){
+            Player p=missing.get(k);
+            if(!p.token.equals(token))continue;
+            missing.remove(k);
+            int withheld=p.withheld,hits=p.hits;
+            boolean captive=p.trapped;
+            p.reset(0);
+            p.withheld=withheld;p.hits=hits+1;p.returned=true;p.seen=t;
+            p.lamp=false;p.trapped=captive;
+            if(captive){p.x=0;p.z=-14;p.a=Math.PI;}
+            people.add(p);ledger.appendGuest();
+            say(p.name+" returned. Dropped items and transferred clues stay behind.",t);
+            return p;
+        }
+        return null;
     }
     private void remove(Player p,long t){
         if(caller==p)caller=null;
@@ -426,13 +451,18 @@ final class Match {
         if(op==null || (!host && owner.equals(token))) return err("Session expired.");
         tick(t);
         Player me=find(token);
+        if(me==null&&!host&&(!op.equals("join")||code.equals(args.get("code")))){
+            me=returnGuest(token,t);
+            // Ignore actions queued on the stale client, including its last position.
+            if(me!=null&&!op.equals("join")&&!op.equals("leave"))op="state";
+        }
         if(me!=null && !host && op.equals("join") && !code.equals(args.get("code")))return err("Room closed.");
         // A delayed roster command must not change the next night.
         boolean stale=args.containsKey("edition") && number(args.get("edition"))!=edition;
         if(stale && (op.equals("leave") || op.equals("remove") || op.equals("lobby") ||
                 op.equals("start") || op.equals("close")))op="state";
         if(host && op.equals("close")) {
-            people.clear(); code=""; phase="home"; solo=false; me=null; edition++;
+            people.clear(); missing.clear(); code=""; phase="home"; solo=false; me=null; edition++;
         } else if(host && phase.equals("home") && (op.equals("host")||op.equals("solo"))) {
             String n=name(args.get("name"));
             solo=op.equals("solo");
@@ -530,10 +560,10 @@ final class Match {
             for(Bag bag:bags)dropped.put(new JSONObject().put("id",bag.id).put("name",bag.name)
                 .put("x",bag.x).put("z",bag.z).put("items",bag.items).put("keys",Integer.bitCount(bag.keys)));
             state.put("grid",power.view(t,freeCount()==1)).put("trapped",me.trapped).put("knocks",knocks)
-                .put("knockWait",Math.max(0,me.nextKnock-t)).put("items",me.items).put("bags",dropped);
+                .put("knockWait",Math.max(0,me.nextKnock-t)).put("items",me.items).put("bags",dropped).put("returned",me.returned);
         }
         if(ledger!=null&&!me.trapped&&stage>=3){
-            JSONObject file=ledger.view(people.indexOf(me),people.size(),me.read);
+            JSONObject file=ledger.view(people.indexOf(me),people.size(),me.read,me.withheld);
             state.put("book",file.put("allRead",allRead()));
         }
         if((evidence&8)!=0)state.put("band",frequency/10);

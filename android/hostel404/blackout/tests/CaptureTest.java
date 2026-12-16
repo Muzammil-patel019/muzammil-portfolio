@@ -126,17 +126,48 @@ public final class CaptureTest {
         untilNote(1);t+=30000;
         send(0,"state");check(bags().length()==0&&player(1).getBoolean("away"),"premature expiry");
         send(1,"state");check(state.getInt("items")==31&&bags().length()==0,"grace lost kit");
-        t+=30001;send(1,"state");check(state.optBoolean("expired"),"late token accepted");
+        int run=state.getInt("run");
+        t+=30001;
         send(0,"state");check(bags().length()==1&&state.getJSONArray("players").length()==1,"timeout");
-        send(1,"state");check(state.optBoolean("expired"),"repeat token");
+        send(1,"state","x","-5","z","-6");
+        check(state.getInt("run")==run&&state.getBoolean("returned")&&state.getInt("items")==0,"late return");
+        check(player(1).getDouble("z")==9.34,"stale pose");
+        send(1,"state");check(bags().length()==1&&state.getJSONArray("players").length()==2,"duplicate return");
         send(0,"state");check(bags().length()==1,"double drop");
-        pickup(0);startGenerator();
+        pickup(0);
+        t+=30001;send(0,"state");check(bags().length()==0,"duplicate on second timeout");
+        startGenerator();
         use(0,7,0,-13);
         for(int i=0;i<2;i++){
             JSONObject b=state.getJSONObject("book");int spot=b.getInt("spot");
             use(0,40+spot,PowerChain.X[spot],PowerChain.Z[spot],"bookRev",""+b.getInt("rev"));
         }
         check(state.getJSONObject("book").getBoolean("complete"),"orphaned ledger");
+    }
+    private void lateEvidence()throws Exception{
+        untilNote(0);
+        for(int fuse:PowerChainTest.solve(grid().getString("note")))use(0,32,1.4,-9.7,"amps",""+fuse);
+        send(0,"state","hold","1");t+=500;send(0,"state","hold","1");t+=350;
+        use(1,34,.5,8.2);
+        t+=12005;send(0,"state");use(0,35,-3.38,.11);
+        use(0,7,0,-13);use(1,7,0,-13);
+        JSONObject file=send(0,"state").getJSONObject("book");
+        int key=file.getInt("spot");
+        use(0,40+key,PowerChain.X[key],PowerChain.Z[key],"bookRev",""+file.getInt("rev"));
+        check(!state.getJSONObject("book").getJSONArray("rows").getJSONObject(0).has("after"),"early transfer");
+        t+=30001;send(0,"state");
+        check(state.getJSONObject("book").getJSONArray("rows").getJSONObject(0).has("after"),"missing transfer");
+        check(bags().length()==1&&bags().getJSONObject(0).getInt("keys")==1,"missing locker key");
+        send(1,"state");use(1,7,0,-13);
+        file=state.getJSONObject("book");
+        check(!file.has("spot")&&!file.getJSONArray("rows").getJSONObject(0).has("after"),"late guest regained clue");
+        send(0,"state");pickup(0);file=state.getJSONObject("book");
+        key=file.getInt("spot");
+        use(0,40+key,PowerChain.X[key],PowerChain.Z[key],"bookRev",""+file.getInt("rev"));
+        String pin=LedgerTest.solve(state.getJSONObject("book"));
+        use(0,8,-1.12,9.4,"pin",pin);
+        send(0,"state","x","0","z","10");check(state.getInt("stage")==4,"late guest missing from exit");
+        send(1,"state","x","0","z","10");check(state.getInt("stage")==5,"late guest escape");
     }
     private void lost(boolean solo)throws Exception{
         untilNote(0);caught(0);
@@ -148,9 +179,10 @@ public final class CaptureTest {
         for(int n=0;n<12;n++){
             new CaptureTest(false).trapped();
             new CaptureTest(false).timeout();
+            new CaptureTest(false).lateEvidence();
             new CaptureTest(true).lost(true);
             new CaptureTest(false).lost(false);
         }
-        System.out.println("PASS 48 capture, satchel, rescue, disconnect, solo/team loss, rematch and escape sequences.");
+        System.out.println("PASS 60 capture, satchel, rescue, grace/late return, solo/team loss, rematch and escape sequences.");
     }
 }
