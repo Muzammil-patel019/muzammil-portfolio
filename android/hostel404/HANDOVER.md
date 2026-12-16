@@ -10,7 +10,16 @@ Give the new chat access to **Muzammil-patel019/muzammil-portfolio**. The separa
 
 ## Current Android development · 0.11.0-dev · code 110
 
-**Verification** · `sh tests/run.sh` passed 80 rounds plus targeted cases. `python3 tests/scattered.py` passed with two rendered Chromium clients and scripted positions, including signals, the shared rhythm, guest reload, all records, Both sons home and rematch. The APK and AAB contain all 30 assets. Signature, alignment and bundle validation passed. Lint found zero errors and three existing warnings. On Android, check the pin and radio together at narrow landscape widths and test a spoken rhythm on two devices. No physical phones tested.
+Source commit `48f7e76`. Patch base `01f1d60`. Use the APK for Android playtests. The ZIP contains the project and handover at build time. The production website is unchanged.
+
+| Playtest file | SHA-256 |
+| --- | --- |
+| [Blackout-0.10-to-0.11.patch](playtests/Blackout-0.10-to-0.11.patch) | `9b8e7663d185f01ea5a60d6973db0fa7874343b6e7543ff897941fee24b6a0f9` |
+| [Blackout-0.11.0-dev.aab](playtests/Blackout-0.11.0-dev.aab) | `ffdeda2ca3e96c7ea2ced27bb0ea535ba3947d3565ff5fb635d5548bded23618` |
+| [Blackout-0.11.0-dev.apk](playtests/Blackout-0.11.0-dev.apk) | `02e79b5e5af62b1d057a026e840f67b465ea5f7db91ac186995e6ecef1567762` |
+| [Blackout-0.11.0-source.zip](playtests/Blackout-0.11.0-source.zip) | `040bf90aa8e2b6cd1afc29c072728080f550922839c21f889d8ef19c8612e27a` |
+
+**Verification** · Classic multiplayer retained both original endings and passed reload and rematch with `SKIP_DRAW=1 QUICK_SHARE=1 python3 tests/browser.py`. Solo floor and room traversal passed with `python3 tests/walk.py`. `sh tests/run.sh` passed 80 rounds plus targeted cases. `python3 tests/scattered.py` passed with two rendered Chromium clients and scripted positions, including signals, the shared rhythm, guest reload, all records, Both sons home and rematch. The APK and AAB contain all 30 assets. Signature, alignment and bundle validation passed. Lint found zero errors and three existing warnings. On Android, check the pin and radio together at narrow landscape widths and test a spoken rhythm on two devices. No physical phones tested.
 
 **Three knocks** · A new optional two-player mystery works in either multiplayer start mode. At two different records on separate floors, have one player knock and stay there. The other repeats three Low or High notes within 45 seconds, by ear, spoken instructions or an optional shared pattern. A correct answer unlocks the shared Both sons home ending after normal escape. The caller leaving range or going offline, a wrong answer or expiry permits retry. Host tests cover range, timeout, incorrect answers, private answers, stale replies, ordinary reset and solo exclusion.
 

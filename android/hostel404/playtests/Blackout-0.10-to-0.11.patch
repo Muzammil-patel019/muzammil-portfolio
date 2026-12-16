@@ -1,0 +1,638 @@
+diff --git a/android/hostel404/HANDOVER.md b/android/hostel404/HANDOVER.md
+index 20ab60e..4a13f1e 100644
+--- a/android/hostel404/HANDOVER.md
++++ b/android/hostel404/HANDOVER.md
+@@ -8,7 +8,17 @@
+ 
+ Give the new chat access to **Muzammil-patel019/muzammil-portfolio**. The separate `hostel-404` repository contained only a README when inspected. A private repository requires a connected account with read access. If access is unavailable, attach a ZIP of this branch. All paths below start at the portfolio repository root unless stated otherwise.
+ 
+-## Current Android development · 0.10.0-dev · code 100
++## Current Android development · 0.11.0-dev · code 110
++
++**Verification** · `sh tests/run.sh` passed 80 rounds plus targeted cases. `python3 tests/scattered.py` passed with two rendered Chromium clients and scripted positions, including signals, the shared rhythm, guest reload, all records, Both sons home and rematch. The APK and AAB contain all 30 assets. Signature, alignment and bundle validation passed. Lint found zero errors and three existing warnings. On Android, check the pin and radio together at narrow landscape widths and test a spoken rhythm on two devices. No physical phones tested.
++
++**Three knocks** · A new optional two-player mystery works in either multiplayer start mode. At two different records on separate floors, have one player knock and stay there. The other repeats three Low or High notes within 45 seconds, by ear, spoken instructions or an optional shared pattern. A correct answer unlocks the shared Both sons home ending after normal escape. The caller leaving range or going offline, a wrong answer or expiry permits retry. Host tests cover range, timeout, incorrect answers, private answers, stale replies, ordinary reset and solo exclusion.
++
++**Checkpoint 1720ae9** · Team signals work in multiplayer with the pin button or P. Meet here, Danger and Need help mark the sender’s position for 12 seconds with a three-second cooldown. The map lists calls and draws a pulsing marker on discovered floors. In split starts the host withholds the marker location until discovery. Existing movement snapshots still include player positions. Two Chromium clients passed touch and keyboard calls plus escape and rematch with SKIP_DRAW=1. Java tests cover cooldown, expiration, invalid input, reset and disclosure.
++
++Community design notes · [Co-op ping suggestion](https://github.com/Anuken/Mindustry-Suggestions/issues/4702) and [mobile discussion](https://github.com/Anuken/Mindustry-Suggestions/issues/6273) informed the short-lived pin and visible touch control. [Voice chat discussion](https://github.com/Anuken/Mindustry-Suggestions/issues/3486) raised concerns about pressure to speak and device load. Signals use existing state updates and no microphone. [Independent campaign discussion](https://github.com/Anuken/Mindustry-Suggestions/issues/5994) inspired exploring parallel tasks with a shared result. These are community proposals, not endorsements. No third-party assets or code copied.
++
++## Previous Android build · 0.10.0-dev · code 100
+ 
+ Source commit `b752731`. Patch base `6a02d6f`. The classic quick-share escape, reload and rematch also passed with SKIP_DRAW=1.
+ 
+@@ -25,7 +35,7 @@ The implementation in `radio.js` sends 8 kHz mono audio with normal game updates
+ 
+ **Verification.** Host tests passed including stale, off, expiry and reset checks. With fresh previews run `SKIP_DRAW=1 python3 tests/radio.py` and `RADIO_TRAFFIC=1 python3 tests/traffic.py`. Two loopback Chromium clients exchanged synthetic audio, muted one mic while still receiving and stopped the other through quiet(). The same run entered the code from the private state without Share, escaped and rematched. This did not test spoken-digit intelligibility. Eight loopback clients each received frames from seven peers while exchanging 320 movement updates. Debug APK signature, 16 KB alignment, bundle validation and 30 assets passed. Lint reported zero errors and three existing warnings. Signing certificate matches the archived 0.9.0 Dev APK.
+ 
+-**Next** · Test Android permission accept, deny and retry with a phone, headset, hotspot and a listening browser. Check mute, pause, rejoin, gameplay FPS and spoken PIN without Send. If no phones are available, prioritize an in-app guest path that keeps capture restricted to local code, then the campus expansion described below.
++**Radio follow-up** · Test Android permission accept, deny and retry with a phone, headset, hotspot and a listening browser. Check mute, pause, rejoin, gameplay FPS and spoken PIN without Send. If no phones are available, prioritize an in-app guest path that keeps capture restricted to local code, then the campus expansion described below.
+ 
+ ## Map checkpoint 64a89b3 · 0.9.1-dev · code 91
+ 
+diff --git a/android/hostel404/blackout/README.md b/android/hostel404/blackout/README.md
+index be4158b..9b076e2 100644
+--- a/android/hostel404/blackout/README.md
++++ b/android/hostel404/blackout/README.md
+@@ -1,4 +1,4 @@
+-# Hostel 404 · Blackout 0.10 development build
++# Hostel 404 · Blackout 0.11 development build
+ 
+ A first-person Android playtest for 2–8 people on one local network. Play solo to explore the hostel. The host runs the game in an Android WebView and serves the same 3D client to friends' browsers. The APK contains all textures, models, typefaces, scripts, and sounds. No account, cloud server, or internet connection is required to play.
+ 
+@@ -8,7 +8,7 @@ See the [technical audit and playtest plan](PLAYTEST-0.3.md) for the engine deci
+ 
+ 1. Install the development APK on the host phone. The app is labelled **Hostel 404 · Blackout Dev** and installs alongside the published 0.2 game. Use the Dev icon to host this version. For USB debugging on a connected, authorised device, use the following command in the download folder.
+ 
+-       adb install "Blackout-0.10.0-dev.apk"
++       adb install "Blackout-0.11.0-dev.apk"
+ 
+ 2. Turn on the host's hotspot and have friends join it. Alternatively, use one private Wi-Fi network that lets devices communicate. The app does not turn on the hotspot for you.
+ 3. Tap **Host a game**, enter a nickname, then **Create room**. Keep the app open in the foreground. Guests scan the lobby QR code in their camera and open the local HTTP link in a modern WebGL-capable browser. Guests may also type the full address shown under the QR. Everyone should rotate their phone to landscape.
+@@ -17,6 +17,16 @@ See the [technical audit and playtest plan](PLAYTEST-0.3.md) for the engine deci
+ 
+ Use a trusted network and nicknames. The room uses plain HTTP on local IPv4, usually port 8404. The server accepts private, link-local and loopback addresses. The host link printed by the desktop test harness grants control of the room and should stay private. A guest invitation contains a six-digit code. The host can remove a disconnected player from the roster. Closing the host process ends the session. There is no persistent save.
+ 
++## Team signals
++
++Tap the pin beside the map or press **P** in multiplayer. Choose **Meet here**, **Danger** or **Need help**. The host marks your current spot for 12 seconds. Open the map for the list of calls. The location stays hidden until you discover that floor. A new call replaces yours after a three-second cooldown.
++
++## Three knocks · optional multiplayer mystery
++
++Split up and inspect two different records, for example the cassette on 3 and the exposure plate on 5. Stay beside the records. One player taps **Knock three times** to hear and see a private rhythm. Tell your friend the Low and High notes or tap **Share rhythm**. Your friend has 45 seconds to repeat the three notes at their record. The third tap submits. A wrong answer, timeout or the caller walking away ends the attempt. Try again at any pair of records.
++
++Finish the normal escape after solving this mystery for a shared ending. Skipping it keeps the usual ending choices. Solo practice stays unchanged.
++
+ ## Team radio · experimental
+ 
+ In a multiplayer round, open **Menu → Team radio**. Choose **Listen with mic off** or **Turn on microphone**. The microphone stays live until muted. Tap **Mute mic** in the upper right to keep listening. Choose **Radio off** to stop both. Headphones reduce echo. Turning off game sound, backgrounding the game, losing contact or ending the round closes the radio.
+@@ -47,6 +57,7 @@ Use the map to find the amber record in each new area. Visit the watch office ac
+ | Look up, down or around | Drag the view | Drag with the mouse or turn with the arrow keys |
+ | Run | Tap the runner to toggle | Hold either Shift or toggle R |
+ | Flashlight | Tap the torch | L or F |
++| Signal teammates | Pin icon | P |
+ | Interact | Face an object and tap its prompt | E |
+ | Floor plan | Tap the map | M to open or close |
+ | Repeat tutorial | Menu → Replay tutorial | H |
+diff --git a/android/hostel404/blackout/app/build.gradle b/android/hostel404/blackout/app/build.gradle
+index ba40180..db497cf 100644
+--- a/android/hostel404/blackout/app/build.gradle
++++ b/android/hostel404/blackout/app/build.gradle
+@@ -6,8 +6,8 @@ android {
+         applicationId 'com.nightshift.hostel404.blackout'
+         minSdk 26
+         targetSdk 35
+-        versionCode 100
+-        versionName '0.10.0'
++        versionCode 110
++        versionName '0.11.0'
+         manifestPlaceholders = [gameTitle: 'Hostel 404 · Blackout']
+     }
+     compileOptions {
+diff --git a/android/hostel404/blackout/app/src/main/assets/app.js b/android/hostel404/blackout/app/src/main/assets/app.js
+index d0c265c..e815ea4 100644
+--- a/android/hostel404/blackout/app/src/main/assets/app.js
++++ b/android/hostel404/blackout/app/src/main/assets/app.js
+@@ -15,6 +15,7 @@ const paths={
+  check:'M4 12l5 5L20 6',
+  torch:'M7 3h10v5l-2 3v10H9V11L7 8z M8 8h8M12 13v2',
+  run:'M13 5a1.7 1.7 0 1 0 .01-3.4A1.7 1.7 0 0 0 13 5 M6 11l2-4 5 .5 3 4 4-1 M12 8l-2 6 5 2 1 5 M10 14l-3 4H2',
++ signal:'M12 22l-6-9a7 7 0 1 1 12 0z M15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+  map:'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2z M9 3v16M15 5v16',
+  hand:'M7 13V5a1.5 1.5 0 0 1 3 0v6-8a1.5 1.5 0 0 1 3 0v8-6a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v8q-1 6-6 6t-7-4l-3-5q0-3 2-2l2 2',
+  arrow:'M3 12h17M14 6l6 6-6 6',
+@@ -375,14 +376,14 @@ function openMap(){
+   on('journal',journal);
+   return;
+  }
+- show('Campus · '+(Game.player.floor===6?'Roof':'Floor '+Game.player.floor),`<div class="mapBox"><canvas id="mapCanvas" width="624" height="494"></canvas><div><div class="meta red" id="mapTask"></div><p id="mapHint"></p>
++ show('Campus · '+(Game.player.floor===6?'Roof':'Floor '+Game.player.floor),`<div class="mapBox"><canvas id="mapCanvas" width="624" height="494"></canvas><div><div id="callList" aria-live="polite"></div><div class="meta red" id="mapTask"></div><p id="mapHint"></p>
+  <p class="small" id="directory">${Campus.guide(Game.player,state)}</p><button class="slim" id="journal">Read shared records</button>
+  <section id="mapPages" hidden>
+  <div class="meta" id="privateCopy">Private · <span id="ownPage"></span></div>
+  <div class="meta" id="teamPage"></div>
+  <button class="slim" id="sharePage">Share my digits with everyone</button>
+  </section><div id="register"></div></div></div>`);
+- syncPages();on("journal",journal);listPlayers();Game.drawMap()
++ syncCalls();syncPages();on("journal",journal);listPlayers();Game.drawMap()
+ }
+ function register(){
+  show('Night register',`<div class="paper"><div class="meta">Block D &nbsp; / &nbsp; 04 AUG 2004 &nbsp; / &nbsp; WARDEN</div>
+@@ -410,12 +411,82 @@ function keypad(){
+   $('entry').textContent=attempt.padEnd(4,'_').split('').join(' ');
+  };
+ }
++function beat(value,delay=0){
++ tone(value==='1'?820:240,value==='1'?510:112,.24,.29,delay,'triangle');
++}
++function syncPipes(){
++ const panel=$('pipes'),pipe=state.pipe;
++ if(!panel)return;
++ const key=[state.freed,pipe?.id,pipe?.shared,pipe?.sameFloor,state.players.length].join('/');
++ if(panel.dataset.key!==key){
++  panel.dataset.key=key;
++  if(state.freed)panel.textContent='Aarav remembers the way home. Finish the escape together.';
++  else if(state.players.length<2)panel.textContent='';
++  else if(!pipe){
++   panel.innerHTML='<p>Optional · A pipe behind the record hums. Ask a friend to open another record on a different floor.</p><button class="slim" id="knockStart">Knock three times</button>';
++   on('knockStart',()=>send('pipe',{action:'start'}));
++  }else{
++   const mine=pipe.caller===state.me;
++   const rhythm=pipe.pattern?[...pipe.pattern].map(v=>v==='1'?'High':'Low').join(' · '):'Ask your friend for the rhythm';
++   panel.innerHTML='<div class="meta">The pipes · <span id="seconds"></span></div><p id="rhythm">'+rhythm+'</p>';
++   if(mine){
++    panel.innerHTML+='<p>Stay here. A friend must echo the notes at a record on another floor.</p><div class="reply"><button id="replayKnock">Replay</button><button id="sendKnock">Share rhythm</button></div>';
++    $('sendKnock').disabled=pipe.shared;
++    if(pipe.shared)$('sendKnock').textContent='Shared';
++    on('sendKnock',()=>send('pipe',{action:'share',pipeId:pipe.id}));
++    const play=()=>[...pipe.pattern].forEach((v,i)=>beat(v,i*.42));
++    on('replayKnock',play);
++    if(!pipe.shared)play();
++   }else if(pipe.sameFloor)$('rhythm').textContent='Find a record on a different floor.';
++   else{
++    panel.innerHTML+='<div id="notes">Repeat all three notes</div><div class="reply"><button id="low">Low</button><button id="high">High</button><button id="clearBeat">Clear</button></div>';
++    let notes='';
++    const tap=v=>{
++     if(notes.length===3)return;
++     beat(v);notes+=v;
++     $('notes').textContent=[...notes].map(n=>n==='1'?'High':'Low').join(' · ');
++     if(notes.length===3)send('pipe',{action:'reply',pipeId:pipe.id,pattern:notes});
++    };
++    on('low',()=>tap('0'));on('high',()=>tap('1'));
++    on('clearBeat',()=>{notes='';$('notes').textContent='Repeat all three notes'});
++   }
++  }
++ }
++ if(pipe&&$('seconds'))$('seconds').textContent=Math.ceil(pipe.remaining/1000)+'s';
++}
++const calls=['Meet here','Danger','Need help'];
++function callLabel(p){
++ const m=p.signal;
++ const floor=m.floor==null?'Uncharted':Campus.names[m.floor];
++ return p.name+' · '+calls[m.kind]+' · '+floor;
++}
++function callMenu(){
++ if(state.solo||state.stage>=5)return;
++ show('Signal the team','<p>Mark where you stand for 12 seconds. Friends see the location once they discover this floor.</p>'+
++  calls.map((name,i)=>button('call'+i,name,'signal')).join('')+'<div id="callList"></div>');
++ calls.forEach((_,i)=>on('call'+i,()=>{hide();send('signal',{kind:i})}));
++ syncCalls();
++}
++function syncCalls(old){
++ if(state.solo)return;
++ const list=$('callList'),active=state.players.filter(p=>p.signal);
++ if(list){
++  const mine=active.find(p=>p.id===state.me);
++  if($('call0'))calls.forEach((_,i)=>$('call'+i).disabled=!!mine&&mine.signal.until-state.elapsed>9000);
++  list.textContent=active.map(callLabel).join('  /  ');
++ }
++ if(old)for(const p of active){
++  if(old.players.find(v=>v.id===p.id)?.signal?.until===p.signal.until)continue;
++  toast(callLabel(p));
++  tone([590,290,830][p.signal.kind],440,.21,.17);
++ }
++}
+ function play(){
+  answerEdition=-1;
+  scene('game');
+  $('content').innerHTML=`<div id="look"></div><div id="bleed"></div>
+  <div class="objective"><span class="meta" id="location">D Wing</span><div id="task"></div><span id="detail"></span></div>
+- <div class="hud"><button hidden id="radioStatus"></button><span id="crew"></span>${circle('mapOpen','map','Floor map')}${circle('menu','menu','Menu')}</div>
++ <div class="hud"><button hidden id="radioStatus"></button><span id="crew"></span>${state.solo?'':circle('signal','signal','Signal the team · P')}${circle('mapOpen','map','Floor map')}${circle('menu','menu','Menu')}</div>
+  <span id="meter" ${saved('metrics')==='on'?'':'hidden'}></span>
+  <div id="focus"></div><div id="pad"><div id="knob"></div></div>
+  ${circle('run','run','Toggle sprint')}${circle('torch','torch','Toggle flashlight')}
+@@ -423,11 +494,12 @@ function play(){
+  <div id="warning" hidden>Walk with your light off</div>
+  <div id="lesson" aria-live="polite"></div><div id="dawn">Six witnesses. One voice left.</div>
+  <div id="caught" hidden>She found you.</div>`;
+- on('menu',menu);on('radioStatus',Radio.toggle);Radio.draw();Game.enter();
++ on('signal',callMenu);on('menu',menu);on('radioStatus',Radio.toggle);Radio.draw();Game.enter();
+ }
+ function syncGame(old){
+  const me=state.players.find(p=>p.id===state.me),before=old?.players?.find(p=>p.id===state.me);
+  if(old)Game.tick(old);
++ syncCalls(old);syncPipes();
+  if(state.scatter && old && old.discovered!==state.discovered){
+   knock(1);
+   if($('blankMap')&&!uncharted(Game.player.floor))openMap();
+@@ -454,6 +526,9 @@ function syncGame(old){
+  }else if(missing.length){
+   detail='Search · '+missing.map(i=>i===6?'Roof':i||'G').join(' / ');
+  }else detail=state.stage===4?'G · past the watch office':'Return to floor 4';
++ if(state.pipe && state.pipe.caller!==state.me && !uncharted(floor)){
++  detail='Answer at another record · '+Math.ceil(state.pipe.remaining/1000)+'s';
++ }
+  if($('task').textContent!==task)$('task').textContent=task;
+  if($('detail').textContent!==detail)$('detail').textContent=detail;
+  let count=state.players.filter(p=>!p.away).length;
+@@ -466,10 +541,12 @@ function syncGame(old){
+ function ending(){
+  scene('end');Game.leave();
+  const count=state.players.length;
+- const line=state.answered
++ const line=state.freed
++  ? 'The last knock comes from inside the gate. Aarav steps into the rain. At sunrise, Ma finds two pairs of muddy shoes outside her door. For the first time in years, both beds are empty.'
++  : state.answered
+   ? 'Six records cleared your name. The camera counted '+(count+1)+' leaving. On the bus home, a boy in your red shirt takes the seat beside you. He knocks three times on the glass.'
+   : 'Six records cleared your name. Only '+count+' left through the gate. At dawn the watchman finds a new photo under his door. The boy at the back is still waiting for you to answer.';
+- $('content').innerHTML=`<header>${tag('Night report')}${soundButton()}</header><section class="final"><small>D Wing　/　04 AUG　 ·　DAWN</small><h2>${state.answered?'One followed':'No reply'}</h2><p id="epilogue">${line}</p>
++ $('content').innerHTML=`<header>${tag('Night report')}${soundButton()}</header><section class="final"><small>D Wing　/　04 AUG　 ·　DAWN</small><h2>${state.freed?'Both sons home':state.answered?'One followed':'No reply'}</h2><p id="epilogue">${line}</p>
+  <div class="stats"><div><b>${clock(state.elapsed)}</b><small>Time</small></div><div><b>${count}</b><small>Escaped</small></div><div><b>${state.encounters}</b><small>Caught</small></div></div>
+  ${state.host?button('again','Play again','key')+(state.solo?'':button('lobby','Back to lobby','','')):'<p>Waiting for the next game…</p>'}
+  <button id="quit" class="slim">${state.host?'Return to title':'Leave room'}</button></section>`;
+diff --git a/android/hostel404/blackout/app/src/main/assets/campus.js b/android/hostel404/blackout/app/src/main/assets/campus.js
+index 55eab8f..f94cf8b 100644
+--- a/android/hostel404/blackout/app/src/main/assets/campus.js
++++ b/android/hostel404/blackout/app/src/main/assets/campus.js
+@@ -354,6 +354,19 @@ const Campus=(()=>{
+   });
+   return 'Face stairs · left up, right down. Turn across the landing.<br>'+list.reverse().join('<br>');
+  }
++ function drawCalls(g,p,state,X,Y){
++  for(const v of state.players){
++   const m=v.signal;
++   if(!m||m.floor!==p.floor)continue;
++   g.save();
++   g.translate(X(m.x),Y(m.z));
++   g.lineWidth=3;
++   g.strokeStyle=g.fillStyle=['#79e8cd','#ff826d','#ffd18d'][m.kind];
++   g.beginPath();g.arc(0,0,14+2*Math.sin(state.elapsed/180),0,2*PI);g.stroke();
++   g.font='bold 21px Mono';g.fillText(['◆','!','?'][m.kind],24,0);
++   g.restore();
++  }
++ }
+  function drawMap(g,p,state){
+   const n=p.floor,s=n===0?8:14,X=x=>312+x*s,Y=z=>(n===0?304:202)+s*z;
+   function rect(x,z,w,d){
+@@ -377,6 +390,7 @@ const Campus=(()=>{
+   g.fillStyle=state.evidence&(1<<n)?'#93dbc0':'#ffd18d';
+   g.fillRect(X(x)-5,Y(z)-5,10,10);g.fillText(title,X(x),Y(z)-20);
+   g.fillStyle='#ddd3b7';g.fillText('STAIRS',X(0)+77,Y(14));
++  drawCalls(g,p,state,X,Y);
+   for(const v of state.players){
+    if(v.away||v.floor!==n)continue;
+    const a=v.id===state.me?p:v;
+@@ -384,5 +398,5 @@ const Campus=(()=>{
+    g.fillStyle=a===p?'#fff':'#85bdf2';g.beginPath();g.moveTo(0,-12);g.lineTo(-7,6);g.lineTo(7,6);g.fill();g.restore();
+   }
+  }
+- return {animate,guide,drawMap,build,update,elevation,blocked,cross,names,clues};
++ return {animate,guide,drawCalls,drawMap,build,update,elevation,blocked,cross,names,clues};
+ })();
+diff --git a/android/hostel404/blackout/app/src/main/assets/game.js b/android/hostel404/blackout/app/src/main/assets/game.js
+index de72e39..7aa5988 100644
+--- a/android/hostel404/blackout/app/src/main/assets/game.js
++++ b/android/hostel404/blackout/app/src/main/assets/game.js
+@@ -96,8 +96,8 @@ const Game=(()=>{
+    if(!(state.evidence&(1<<player.floor)))Echo.recall(player.floor);
+    lesson=null;by('lesson').hidden=true;
+    send('use',{item:obj});Game.reset();
+-   show(title,'<p class="memory">'+line+'</p>'+(state.scatter && state.stage<4?'<p>A carbon copy is stuck to the back. Check your map once the power returns.</p>':'')+'<button class="btn primary" id="putAway">Put away</button>');
+-   by('putAway').onclick=hide;
++   show(title,'<p class="memory">'+line+'</p>'+(state.scatter && state.stage<4?'<p>A carbon copy is stuck to the back. Check your map once the power returns.</p>':'')+(state.solo?'':'<div id="pipes"></div>')+'<button class="btn primary" id="putAway">Put away</button>');
++   by('putAway').onclick=hide;syncPipes();
+    tone(317,112,.8,.13);return;
+   }
+   if(obj===8){keypad();return}
+@@ -144,6 +144,7 @@ const Game=(()=>{
+   if(!e.repeat&&(e.code==='KeyM'&&(by('mapCanvas')||by('blankMap'))||e.code==='KeyE'&&by('putAway'))){hide();return}
+   if(!enabled())return;
+   keys[e.code]=true;if(e.repeat)return;
++  if(e.code==='KeyP')callMenu();
+   if(e.code==='KeyH')tutorial();
+   if(e.code==='KeyR')by('run').click();
+   if(e.code==='KeyF'||e.code==='KeyL')light();if(e.code==='KeyE'||e.code==='Space')use();
+@@ -442,6 +443,7 @@ const Game=(()=>{
+   }
+   g.fillStyle='#ff826d';g.fillText('404',ox,Y(-14));
+   g.fillStyle='#ddd3b7';g.fillText('STAIRS',ox+75,Y(14));
++  Campus.drawCalls(g,player,state,X,Y);
+   for(const p of state.players){
+    if(p.away||p.floor!==4)continue;
+    const x=X(p.x),y=Y(p.z);
+diff --git a/android/hostel404/blackout/app/src/main/assets/style.css b/android/hostel404/blackout/app/src/main/assets/style.css
+index 016dd3b..d57abdc 100644
+--- a/android/hostel404/blackout/app/src/main/assets/style.css
++++ b/android/hostel404/blackout/app/src/main/assets/style.css
+@@ -220,3 +220,14 @@ header{margin-top:clamp(2px,1.4vh,20px)} header .tag{font-size:11px;letter-spaci
+ 
+ #radioStatus{min-height:40px;padding:0 10px;border:1px solid #acd6bd;border-radius:12px;background:#0d201f;color:#c5f5dc;font:13px Mono}
+ #radioStatus.live{background:#6b181a;color:#fff;border-color:#ff9898}
++
++#callList:not(:empty){color:#ffda99;border-left:2px solid;padding:5px 10px;margin:8px 0;font:12px/1.5 Mono}
++#call1{background:#ffad92}
++#call2{background:#ffd688}
++@media(max-width:740px){.hud:has(#signal) #crew{display:none}.hud:has(#signal){gap:5px}}
++
++#pipes:not(:empty){padding:12px;margin-top:10px;border:1px solid #917445;background:#121a19f5;color:#f1d8a7;border-radius:8px}
++#pipes p{margin:6px auto;font-size:14px}
++#pipes .slim{margin:0;color:#ffe4b5}
++#pipes #high{background:#493e2d}
++#pipes #low{background:#19363a}
+diff --git a/android/hostel404/blackout/app/src/main/java/com/nightshift/hostel404/Match.java b/android/hostel404/blackout/app/src/main/java/com/nightshift/hostel404/Match.java
+index 1b174e1..9af88f8 100644
+--- a/android/hostel404/blackout/app/src/main/java/com/nightshift/hostel404/Match.java
++++ b/android/hostel404/blackout/app/src/main/java/com/nightshift/hostel404/Match.java
+@@ -18,7 +18,12 @@ final class Match {
+     private Warden warden;
+     private String sighting;
+     private int witness = -1;
+-    private long gateTime;
++    private long gateTime,pipeUntil;
++    private Player caller;
++    private int pipeFloor,pipeId;
++    private String pattern;
++    private boolean sharedPattern,freed;
++    private static final int[] RECORD_X={0,-6,6,-6,0,6,0},RECORD_Z={-23,-5,-5,5,0,5,-6};
+     private boolean scattered;
+     private int sharedDigits;
+     private int evidence,edition,run,nextId,targets,fuses,stage,encounters;
+@@ -33,13 +38,16 @@ final class Match {
+         long seen,stunUntil,dangerSince,shield,attempt;
+         boolean lamp=true,read=false,copy,running,answered;
+         double x,z,a,b;
+-        int discovered,hits,floor=4;
++        int signal,signalFloor;
++        double signalX,signalZ;
++        long signalUntil;
++        int inspected,discovered,hits,floor=4;
+         Player(int id,String name,String token){this.id=id;this.name=name;this.token=token;}
+         void reset(int i){
+-            inbox.clear();listening=false;
++            inbox.clear();listening=false;signalUntil=0;
+             x=i%2==0?-.58:.58;
+             z=new double[]{9.34,6.55,5.29,4.10,7.64,8.17,10.15,9.78}[i];a=b=0;
+-            discovered=0;floor=4;lamp=true;copy=read=running=answered=false;hits=0;attempt=stunUntil=dangerSince=shield=0;
++            inspected=discovered=0;floor=4;lamp=true;copy=read=running=answered=false;hits=0;attempt=stunUntil=dangerSince=shield=0;
+         }
+     }
+     static final class Frame {
+@@ -88,6 +96,7 @@ final class Match {
+         return null;
+     }
+     private void lobby(){
++        caller=null;freed=false;
+         scattered=false;phase="lobby";edition++;gateTime=0;sharedDigits=0;evidence=stage=fuses=targets=encounters=0;notice="";start=finished=0;warden=null;witness=-1;
+         for(int i=0;i<people.size();i++)people.get(i).reset(i);
+     }
+@@ -169,11 +178,10 @@ final class Match {
+         if(t<p.stunUntil)return;
+         int picked=number(args.get("item"));
+         if(p.floor!=4){
+-            int[] xs={0,-6,6,-6,0,6,0},zs={-23,-5,-5,5,0,5,-6};
+-            if(picked==10+p.floor && dist(p,xs[p.floor],zs[p.floor])<2.4){
++            if(picked==10+p.floor && atRecord(p)){
+                 int flag=1<<p.floor;
+                 if((evidence&flag)==0)say(p.name+" recovered a record. "+(Integer.bitCount(evidence)+1)+" / 6",t);
+-                evidence|=flag;
++                evidence|=flag;p.inspected|=flag;
+                 if(scattered){
+                     p.copy=true;
+                     if(stage==2)stage=3;
+@@ -203,6 +211,31 @@ final class Match {
+             else say("Wrong code. Compare the register entries.",t);
+         }
+     }
++    private boolean atRecord(Player p){
++        return p.floor!=4 && dist(p,RECORD_X[p.floor],RECORD_Z[p.floor])<2.4;
++    }
++    private void checkPipe(long t){
++        if(caller!=null && (t>=pipeUntil || t-caller.seen>8000 || caller.floor!=pipeFloor ||
++            !atRecord(caller) || stage>=5 || people.size()<2))caller=null;
++    }
++    private void pipe(Player p,Map<String,String> args,long t){
++        if(solo || people.size()<2 || freed || stage>=5 || !atRecord(p) ||
++            (p.inspected & (1<<p.floor))==0)return;
++        String action=args.get("action");
++        if(caller==null && "start".equals(action)){
++            caller=p;pipeFloor=p.floor;pipeId++;pipeUntil=t+45000;sharedPattern=false;
++            int bits=1+random.nextInt(6);
++            pattern=""+(bits>>2)+((bits>>1)&1)+(bits&1);
++            say(p.name+" knocked. Answer at a record on another floor.",t);
++        }else if(caller!=null && number(args.get("pipeId"))==pipeId){
++            if(caller==p && "share".equals(action))sharedPattern=true;
++            if(caller!=p && pipeFloor!=p.floor && "reply".equals(action)){
++                freed=pattern.equals(args.get("pattern"));
++                caller=null;
++                say(freed?"The pipes fall silent. Aarav remembers the way home.":"Something knocked back wrong. Try again.",t);
++            }
++        }
++    }
+     private void tick(long t){
+         if(!phase.equals("playing")||stage<4||evidence!=0b1101111)return;
+         if(stage==4){
+@@ -212,6 +245,7 @@ final class Match {
+         if(t-gateTime>=3200){phase="won";finished=t;}
+     }
+     private void remove(Player p,long t){
++        if(caller==p)caller=null;
+         people.remove(p);
+         for(Player other:people)other.inbox.removeIf(frame->frame.sender==p.id);
+         if(phase.equals("playing"))say(p.name+" left. Code fragments reassigned.",t);
+@@ -262,6 +296,7 @@ final class Match {
+             return err("Disconnected. Scan the host’s current code to rejoin.").put("expired",true);
+         }
+         if(me==null)return new JSONObject().put("phase","home").put("host",true);
++        checkPipe(t);
+         if(t-me.seen>2500){
+             me.dangerSince=0;
+             me.running=false;
+@@ -292,6 +327,17 @@ final class Match {
+                 }
+             }
+             if(stage<5)move(me,args,t);
++            checkPipe(t);
++            if(op.equals("pipe"))pipe(me,args,t);
++            if(!solo && stage<5 && op.equals("signal") && t>=me.stunUntil){
++                int kind=number(args.get("kind"));
++                if(kind>=0 && kind<3 && t>=me.signalUntil-9000){
++                    me.signal=kind;
++                    me.signalFloor=me.floor;
++                    me.signalX=me.x;me.signalZ=me.z;
++                    me.signalUntil=t+12000;
++                }
++            }
+             if(warden!=null)warden.advance(t,people);
+             haunt(me,t);
+             if(stage<5 && op.equals("use"))act(me,args,t);
+@@ -303,6 +349,15 @@ final class Match {
+             .put("evidence",evidence).put("targets",targets).put("fuses",fuses).put("pin",fragment(me)).put("teamPage",teamPage()).put("encounters",encounters)
+             .put("elapsed",start==0?0:(finished!=0?finished:t)-start).put("notice",t<noticeUntil?notice:"")
+             .put("danger",me.dangerSince==0?0:Math.max(1,t-me.dangerSince)).put("stun",Math.max(0,me.stunUntil-t));
++        checkPipe(t);
++        if(freed)state.put("freed",true);
++        if(caller!=null){
++            JSONObject pipe=new JSONObject().put("id",pipeId).put("caller",caller.id)
++                .put("remaining",pipeUntil-t).put("sameFloor",me.floor==pipeFloor)
++                .put("shared",sharedPattern);
++            if(me==caller || sharedPattern)pipe.put("pattern",pattern);
++            state.put("pipe",pipe);
++        }
+         radio(me,args,t,state);
+         if(me.answered)state.put("answered",true);
+         if(me.id==witness && phase.equals("playing"))state.put("witness",true).put("sighting",sighting);
+@@ -318,6 +373,12 @@ final class Match {
+             if(phase.equals("playing")||phase.equals("won"))
+                 info.put("floor",p.floor).put("x",p.x).put("z",p.z).put("a",p.a).put("b",p.b).put("lamp",p.lamp)
+                     .put("hits",p.hits).put("ready",atGate(p)).put("read",p.read);
++            if(phase.equals("playing") && stage<5 && t<p.signalUntil && t-p.seen<=8000){
++                JSONObject mark=new JSONObject().put("kind",p.signal).put("until",p.signalUntil-start);
++                if(!scattered || (me.discovered & (1<<p.signalFloor))!=0)
++                    mark.put("floor",p.signalFloor).put("x",p.signalX).put("z",p.signalZ);
++                info.put("signal",mark);
++            }
+             players.put(info);
+         }
+         return state.put("players",players);
+diff --git a/android/hostel404/blackout/tests/MatchTest.java b/android/hostel404/blackout/tests/MatchTest.java
+index b857d48..72d7e2f 100644
+--- a/android/hostel404/blackout/tests/MatchTest.java
++++ b/android/hostel404/blackout/tests/MatchTest.java
+@@ -278,6 +278,70 @@ public class MatchTest {
+         act(0,"lobby");
+         ok(act(0,"start","scatter","1").getInt("discovered")==0,"reset discovery");
+     }
++    void pipes()throws Exception{
++        start(2);
++        travel(0,3,1,16);
++        travel(1,3,1,16);
++        use(0,13,-6,5,"");
++        use(1,13,-6,5,"");
++        String[] start={"edition",edition,"action","start"};
++        JSONObject first=act(0,"pipe",start).getJSONObject("pipe");
++        String id=""+first.getInt("id"),answer=first.getString("pattern");
++        String[] reply={"edition",edition,"action","reply","pipeId",id,"pattern",answer};
++        ok(!act(0,"pipe",reply).has("freed"),"no self reply");
++        ok(!act(1,"pipe",reply).has("freed"),"different floors required");
++        ok(!snapshot(1).getJSONObject("pipe").has("pattern"),"private rhythm");
++        travel(1,2,1,16);
++        travel(1,2,6,-5);
++        ok(!act(1,"pipe",reply).has("freed"),"inspect record first");
++        use(1,12,6,-5,"");
++        act(1,"pipe","edition",edition,"action","reply","pipeId",id,"pattern","000");
++        ok(!snapshot(0).has("pipe")&&!snapshot(0).has("freed"),"wrong reply resets");
++        act(0,"pipe",start);
++        ok(act(1,"pipe",reply).has("pipe"),"stale attempt rejected");
++        travel(0,3,0,2);
++        ok(!snapshot(1).has("pipe"),"walking away cancels");
++        travel(0,3,-6,5);
++        act(0,"pipe",start);
++        for(int i=0;i<9;i++){
++            clock+=5000;
++            snapshot(0);
++        }
++        ok(!snapshot(1).has("pipe"),"45 second timeout");
++        JSONObject last=act(0,"pipe",start).getJSONObject("pipe");
++        ok(act(1,"pipe","edition",edition,"action","reply","pipeId",""+last.getInt("id"),
++            "pattern",last.getString("pattern")).getBoolean("freed"),"answer without share");
++        act(0,"lobby");
++        ok(!act(0,"start").has("freed"),"ending resets");
++        start(1);
++        travel(0,3,1,16);
++        use(0,13,-6,5,"");
++        ok(!act(0,"pipe","edition",edition,"action","start").has("pipe"),"solo unaffected");
++    }
++    void signals()throws Exception{
++        start(2);
++        act(0,"lobby");
++        JSONObject s=act(0,"start","scatter","1");
++        edition=""+s.getInt("edition");
++        int n=s.getJSONArray("players").getJSONObject(0).getInt("floor");
++        travel(0,n,0,0);
++        act(0,"signal","edition","-1","kind","1");
++        act(0,"signal","edition",edition,"kind","99");
++        ok(!snapshot(1).getJSONArray("players").getJSONObject(0).has("signal"),"bad calls rejected");
++        act(0,"signal","edition",edition,"kind","2");
++        act(0,"signal","edition",edition,"kind","0");
++        travel(0,n,1,3);
++        JSONObject mark=snapshot(1).getJSONArray("players").getJSONObject(0).getJSONObject("signal");
++        ok(!mark.has("floor")&&!mark.has("x")&&mark.getInt("kind")==2,"hidden position and cooldown");
++        mark=snapshot(0).getJSONArray("players").getJSONObject(0).getJSONObject("signal");
++        ok(mark.getInt("floor")==n && mark.getDouble("z")==0,"fixed position");
++        clock+=12000;
++        ok(!snapshot(0).getJSONArray("players").getJSONObject(0).has("signal"),"signal expires");
++        act(0,"signal","edition",edition,"kind","1");
++        act(0,"lobby");
++        snapshot(1);
++        ok(!act(0,"start").getJSONArray("players").getJSONObject(0).has("signal"),"clear at restart");
++    }
+     void radio()throws Exception{
+         start(3);
+         String[] listen={"edition",edition,"listen","1"};
+@@ -302,7 +366,7 @@ public class MatchTest {
+     }
+     public static void main(String[] args)throws Exception{
+         MatchTest test=new MatchTest();
+-        test.radio();test.campus();test.scattered();test.carbonCopies();
++        test.pipes();test.signals();test.radio();test.campus();test.scattered();test.carbonCopies();
+         for(int n=1;n<=8;n++)for(int i=0;i<10;i++)test.play(n);
+         test.recovery();
+         test.patrol();
+diff --git a/android/hostel404/blackout/tests/scattered.py b/android/hostel404/blackout/tests/scattered.py
+index d8caf03..bb2ae6e 100644
+--- a/android/hostel404/blackout/tests/scattered.py
++++ b/android/hostel404/blackout/tests/scattered.py
+@@ -19,7 +19,7 @@ def stairs(page, target):
+         move(page, floor, -direction, 16)
+ 
+ 
+-def record(page, floor):
++def record(page, floor, keep=False):
+     stairs(page, floor)
+     x,z = page.evaluate("n=>Campus.clues[n].slice(0,2)",floor)
+     move(page, floor, x, z+1)
+@@ -27,7 +27,8 @@ def record(page, floor):
+     wait(page, "!document.getElementById('use').hidden")
+     click(page,'use')
+     wait(page, f"!!(state.evidence & (1<<{floor}))")
+-    click(page,'putAway')
++    if not keep:
++        click(page,'putAway')
+ 
+ 
+ def play(browser, radio_test=None):
+@@ -36,8 +37,28 @@ def play(browser, radio_test=None):
+     for page in (host, guest):
+         wait(page,"state?.phase==='playing' && state.scatter && !state.discovered")
+     assert host.evaluate("Game.player.floor") != guest.evaluate("Game.player.floor")
+-    record(host,5)
+-    record(guest,3)
++    host.keyboard.press("p")
++    click(host,"call2")
++    wait(guest,"state.players[0].signal?.kind===2")
++    assert guest.evaluate("state.players[0].signal.floor===undefined")
++    guest.locator('#signal').tap()
++    assert "Need help" in guest.locator('#callList').inner_text()
++    click(guest,'call0')
++    wait(host,"state.players[1].signal?.kind===0")
++    print("Touch and keyboard signals reached the team without revealing hidden floors")
++    record(host,5,True)
++    record(guest,3,True)
++    host.locator('#knockStart').tap()
++    wait(guest,"!!state.pipe")
++    assert guest.evaluate('!state.pipe.pattern')
++    click(host,'sendKnock')
++    wait(guest,'state.pipe?.shared')
++    for value in guest.evaluate('state.pipe.pattern'):
++        click(guest,'high' if value=='1' else 'low')
++    for page in (host,guest):
++        wait(page,'!!state.freed')
++        click(page,'putAway')
++    print('Answered the private knock pattern across floors')
+     print("Read two records on separate floors")
+     stairs(host,4)
+     click(guest,'mapOpen')
+@@ -85,10 +106,11 @@ def play(browser, radio_test=None):
+     move(host,0,0,-32)
+     for page in (host, guest):
+         wait(page,"state.phase==='won'")
++        assert page.locator('.final h2').text_content()=='Both sons home'
+     click(host,'again')
+     for page in (host, guest):
+         wait(page,"state.run===2 && state.scatter && state.phase==='playing'")
+-        assert page.evaluate("!state.discovered && !state.evidence && state.pin==='––––' && state.teamPage==='––––'")
++        assert page.evaluate("!state.freed && !state.pipe && !state.discovered && !state.evidence && state.pin==='––––' && state.teamPage==='––––'")
+     print("Escaped together and reset personal maps, copies and shares")
+ 
+ 
