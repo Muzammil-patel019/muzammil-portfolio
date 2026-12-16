@@ -19,6 +19,9 @@ Research completed: five fourth-floor options, review and developer links, no co
 ### Power model checkpoint (after 93a98b3)
 Isolated Java logic only, not enabled in a playable build yet. `PowerChain.java` plus `PowerChainTest.java` are included by `sh tests/run.sh`. PASS: 512 deterministic circuits (488 layouts, all six mappings), hard/easy, no early note, key/fuse/board order, wrong-fit cooldown and noise event, short/same-player/stale holds, expired solo latch, single outage and stable backup. Existing 80 matches still pass. Tests use simulated coordinates, not visibility or walkability. Next wire Match and WebView, mirror browser adapter, test paths and reconnects. The public v0.12.2 is unchanged. Production URL hashes independently verified; standalone Chromium rejected the environment proxy certificate, so screenshots used locally rendered matching files.
 
+### Host checkpoint (after a87fd5a)
+The Java host now enforces the fourth-floor circuit by default; the legacy campaign is reachable only from its archived regression constructor. `CircuitMatchTest` passes 60 request sequences through the exit and replay, including guest leaving, stale legacy items and easy/hard. 512 isolated circuits and 80 legacy matches still pass. One test first attempted a multiplayer rematch without a second player; corrected it to return to lobby and rejoin. **Not a playable release:** wire the WebView controls and browser adapter before building. Continue testing collision paths and holds; these tests use synthetic poses and clocks. Last playable commit 9114bcf.
+
 ## In progress / next five
 1. New version only: mandatory fourth-floor key → three individually hidden fuses → damaged wiring note and slots; test ordering, wrong placement and bypass attempts on Java host and browser.
 2. Separate switch and generator, cooperative hold or solo timed latch. Noise wakes Warden; one outage changes escape path with a guaranteed alternative.

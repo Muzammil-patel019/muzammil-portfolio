@@ -11,7 +11,7 @@ public final class PowerChainTest {
     private static Match.Player at(int id,double x,double z){
         Match.Player p=new Match.Player(id,"P"+id,"T"+id);p.x=x;p.z=z;return p;
     }
-    private static int[] solve(String note){
+    static int[] solve(String note){
         int[] answer=null;
         for(int a:PowerChain.AMPS)for(int b:PowerChain.AMPS)for(int c:PowerChain.AMPS){
             if(a==b||b==c||a==c)continue;

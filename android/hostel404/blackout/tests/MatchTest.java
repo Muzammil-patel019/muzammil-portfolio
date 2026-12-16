@@ -20,7 +20,7 @@ public class MatchTest {
     JSONObject snapshot(int i)throws Exception{return act(i,"state");}
     String edition;
     JSONObject start(int count)throws Exception {
-        m=new Match();tokens=new ArrayList<>();tokens.add(m.owner);
+        m=new Match(true);tokens=new ArrayList<>();tokens.add(m.owner);
         clock=100000;
         JSONObject s;
         if(count==1)s=act(0,"solo","name","Solo");

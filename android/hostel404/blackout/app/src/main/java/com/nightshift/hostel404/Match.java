@@ -28,7 +28,12 @@ final class Match {
     private int frequency;
     private int sharedDigits;
     private int evidence,edition,run,nextId,targets,fuses,stage,encounters;
-    private boolean solo;
+    private boolean solo,hard;
+    private PowerChain power;
+    private final boolean classic;
+    Match(){this(false);}
+    // Only the archived regression suite instantiates the old campaign. No LAN switch.
+    Match(boolean classic){this.classic=classic;}
     private final List<Player> people=new ArrayList<>();
     static final class Player {
         int avatar;
@@ -103,13 +108,17 @@ final class Match {
     }
     private void lobby(){
         caller=null;freed=broadcast=false;frequency=0;
-        scattered=false;phase="lobby";edition++;gateTime=0;sharedDigits=0;evidence=stage=fuses=targets=encounters=0;notice="";start=finished=0;warden=null;witness=-1;
+        power=null;scattered=false;phase="lobby";edition++;gateTime=0;sharedDigits=0;evidence=stage=fuses=targets=encounters=0;notice="";start=finished=0;warden=null;witness=-1;
         for(int i=0;i<people.size();i++)people.get(i).reset(i);
     }
     private void begin(long t){
         lobby();run++;phase="playing";start=t;
         frequency=881+2*random.nextInt(100);
         pin=String.valueOf(1000+random.nextInt(9000));
+        if(!classic){
+            power=new PowerChain(random,hard);
+            return;
+        }
         // One fuse in each pair of rooms. The side varies on every run.
         for(int i=0;i<3;i++)targets|=1<<(i*2+random.nextInt(2));
     }
@@ -148,8 +157,9 @@ final class Match {
     private void move(Player p,Map<String,String> args,long t){
         if(t<p.stunUntil||number(args.get("hits"))!=p.hits)return;
         int floor=args.containsKey("floor")?number(args.get("floor")):p.floor;
-        if(floor<0||floor>6)return;
+        if(floor<0||floor>6||power!=null&&floor!=4)return;
         double x=read(args.get("x"),p.x,-16.5,16.5), z=read(args.get("z"),p.z,-35,17.4);
+        if(power!=null&&z>10.69)return;
         // Adjacent flights meet only on the far landing.
         if(p.floor!=floor && (Math.abs(p.floor-floor)!=1 || Math.max(p.z,z)<13))return;
         boolean valid=z>10.69 ? Math.abs(x)<1.95 && (floor!=0||x>=0) && (floor!=6||x<0)
@@ -175,11 +185,11 @@ final class Match {
         if(dial!=frequency){say("Only static. Check the cassette and the pump log.",t);return;}
         broadcast=true;gateTime=t;stage=5;say("",t);
     }
-    private boolean atGate(Player p){return p.floor==0 && p.z< -30 && Math.abs(p.x)<3;}
+    private boolean atGate(Player p){if(power!=null)return p.floor==4&&p.z>=9.6&&p.z<=10.69&&Math.abs(p.x)<1.2;return p.floor==0 && p.z< -30 && Math.abs(p.x)<3;}
     private boolean atPanel(Player p){return p.floor==4&&p.z<=10.69&&p.z>7.32&&Math.abs(p.x)<2;}
     private void haunt(Player p,long t){
         if (p.floor!=4 || warden == null || !warden.awake(t) || t < p.shield || !Warden.exposed(p)
-                || (!p.lamp && !p.running) || dist(p, warden.x, warden.z) > 2.45) {
+                || (!p.lamp && !p.running && !warden.alarmed(t)) || dist(p, warden.x, warden.z) > 2.45) {
             p.dangerSince=0;
             return;
         }
@@ -190,9 +200,25 @@ final class Match {
             say(p.name+" was sent back to the stairs.",t);
         }
     }
+    private void circuitAction(Player p,int item,Map<String,String> args,long t){
+        int oldNoise=power.noise;
+        power.act(p,item,number(args.get("amps")),number(args.get("rev")),people.size()==1,t);
+        if(power.message.isEmpty())return;
+        say(power.message,t);
+        if(fuses==0&&power.found!=0)warden=new Warden(t);
+        if(fuses!=power.found&&Integer.bitCount(power.found)==2){witness=p.id;sighting=key();}
+        fuses=power.found;
+        if(power.noise!=oldNoise&&warden!=null)warden.alarm(t,power.phase==PowerChain.RUNNING?6:-9.3);
+        if(power.phase==PowerChain.BACKUP)stage=2;
+        else if(power.phase>=PowerChain.NOTE)stage=1;
+    }
     private void act(Player p,Map<String,String> args,long t){
         if(t<p.stunUntil)return;
         int picked=number(args.get("item"));
+        if(power!=null&&stage<2){
+            if(picked>=20&&picked<=35)circuitAction(p,picked,args,t);
+            return;
+        }
         if(p.floor!=4){
             if(picked==10+p.floor && atRecord(p)){
                 int flag=1<<p.floor;
@@ -223,7 +249,7 @@ final class Match {
             if(stage==2){stage=3;say("The register has an extra name.",t);}
         }else if(picked==8&&atPanel(p)&&stage==3&&dist(p,-1.64,10.78)<2.4&&t>=p.attempt){
             p.attempt=t+1000;
-            if(pin.equals(args.get("pin"))){stage=4;say("Gate relay online. Find all six records.",t);}
+            if(pin.equals(args.get("pin"))){stage=4;say(power==null?"Gate relay online. Find all six records.":"Relay online. Gather at the stair landing.",t);}
             else say("Wrong code. Compare the register entries.",t);
         }
     }
@@ -253,7 +279,9 @@ final class Match {
         }
     }
     private void tick(long t){
-        if(!phase.equals("playing")||stage<4||evidence!=0b1101111)return;
+        if(!phase.equals("playing"))return;
+        if(power!=null&&power.advance(t))say(power.message,t);
+        if(stage<4||(power==null&&evidence!=0b1101111))return;
         if(stage==4){
             for(Player p:people)if(!atGate(p)||t-p.seen>8000)return;
             gateTime=t;stage=5;say("",t);
@@ -262,6 +290,7 @@ final class Match {
     }
     private void remove(Player p,long t){
         if(caller==p)caller=null;
+        if(power!=null)power.release(p.id);
         people.remove(p);
         for(Player other:people)other.inbox.removeIf(frame->frame.sender==p.id);
         if(phase.equals("playing"))say(p.name+" left. Code fragments reassigned.",t);
@@ -299,6 +328,7 @@ final class Match {
             if(!solo && n.isEmpty())return err("Enter a name for the register.");
             code=String.valueOf(100000+random.nextInt(900000)); nextId=1;
             me=new Player(0,n.isEmpty()?"You":n,owner); people.add(me); lobby();
+            hard="hard".equals(args.get("difficulty"));
             if(solo)begin(t);
         } else if(op.equals("join") && me==null && !host) {
             if(code.isEmpty() || !code.equals(args.get("code")) || solo)return err("Room closed. Scan the current QR code.");
@@ -335,8 +365,9 @@ final class Match {
         if(host&&op.equals("start")&&(phase.equals("lobby")||phase.equals("lost")||phase.equals("won"))) {
             if(!solo && people.size()<2)return err("At least two players are needed.");
             for(Player p:people)if(t-p.seen>8000)return err(p.name+" is offline. Reconnect or remove them first.");
+            if(args.containsKey("difficulty"))hard="hard".equals(args.get("difficulty"));
             begin(t);
-            if(!solo && "1".equals(args.get("scatter")))scatter();
+            if(classic&&!solo && "1".equals(args.get("scatter")))scatter();
         }
         if(phase.equals("playing")&&number(args.get("edition"))==edition){
             if(me.id==witness && sighting.equals(args.get("seen")))witness=-1;
@@ -350,8 +381,8 @@ final class Match {
             }
             if(stage<5)move(me,args,t);
             checkPipe(t);
-            if(op.equals("transmit"))transmit(me,number(args.get("dial")),t);
-            if(op.equals("pipe"))pipe(me,args,t);
+            if(power==null&&op.equals("transmit"))transmit(me,number(args.get("dial")),t);
+            if(power==null&&op.equals("pipe"))pipe(me,args,t);
             if(!solo && stage<5 && op.equals("signal") && t>=me.stunUntil){
                 int kind=number(args.get("kind"));
                 if(kind>=0 && kind<3 && t>=me.signalUntil-9000){
@@ -363,7 +394,9 @@ final class Match {
             }
             if(warden!=null)warden.advance(t,people);
             haunt(me,t);
-            if(stage<5 && op.equals("use"))act(me,args,t);
+            if(power!=null&&people.size()>1)
+                power.heartbeat(me,"1".equals(args.get("hold"))&&number(args.get("hits"))==me.hits,t);
+            if(stage<5 && op.equals("use")&&(power==null||number(args.get("hits"))==me.hits))act(me,args,t);
             tick(t);
         }
         JSONObject state=new JSONObject().put("phase",phase).put("host",host).put("solo",solo)
@@ -373,6 +406,7 @@ final class Match {
             .put("elapsed",start==0?0:(finished!=0?finished:t)-start).put("notice",t<noticeUntil?notice:"")
             .put("danger",me.dangerSince==0?0:Math.max(1,t-me.dangerSince)).put("stun",Math.max(0,me.stunUntil-t));
         checkPipe(t);
+        if(power!=null)state.put("grid",power.view(t,people.size()==1));
         if((evidence&8)!=0)state.put("band",frequency/10);
         if((evidence&64)!=0)state.put("decimal",frequency%10);
         if(broadcast)state.put("broadcast",true);

@@ -18,6 +18,14 @@ final class Warden {
         lastStep = pickupTime + 1000;
     }
 
+    private long alarmUntil;
+    void alarm(long now,double destination){
+        goalZ=destination;goalX=.6;target=-1;
+        mode="search";lastStep=now;
+        alarmUntil=now+6000;searchUntil=now+10000;
+    }
+    boolean alarmed(long now){return now<alarmUntil;}
+
     boolean awake(long now) {
         return now >= lastStep;
     }
@@ -43,6 +51,7 @@ final class Warden {
             z += (goalZ - z) * amount;
         }
 
+        if(alarmed(now))return;
         Match.Player best = null;
         double bestScore = Double.POSITIVE_INFINITY;
         boolean seen = false;
