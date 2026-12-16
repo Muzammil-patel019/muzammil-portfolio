@@ -52,7 +52,9 @@ def note(q):
  answer['ABC'.index(s[9][0])]=vals[1]
  return answer
 def snap(q,name):
- if render:q.screenshot(path=str(screens/(name+'.png')))
+ if not render:return
+ q.wait_for_timeout(460)
+ q.screenshot(path=str(screens/(name+'.png')))
 def play():
  errors=[]
  with host() as url,sync_playwright() as pl:
@@ -70,12 +72,14 @@ def play():
    return q
   q=device()
   q.goto(url,timeout=60000)
+  snap(q,'title')
   if multi:
    click(q,'#host');q.fill('#name','Jaya');click(q,'#submit')
    invite=q.locator('#invite .address').inner_text()
    g=device();g.goto(invite);g.fill('#name','Neel');click(g,'#submit')
    wait(q,"state?.players.length===2");click(q,'#start')
   else:click(q,'#solo')
+  snap(q,'difficulty')
   click(q,'#hard' if hards else '#easy')
   wait(q,"state?.phase==='playing' && state.grid?.phase===0")
   if multi: wait(g,"state?.phase==='playing' && state.grid?.phase===0")
