@@ -8,7 +8,17 @@
 
 Give the new chat access to **Muzammil-patel019/muzammil-portfolio**. The separate `hostel-404` repository contained only a README when inspected. A private repository requires a connected account with read access. If access is unavailable, attach a ZIP of this branch. All paths below start at the portfolio repository root unless stated otherwise.
 
-## Current source · character art after 0.12.0
+## Current source · eight playable students after d684af1
+
+[Multiplayer picker](playtests/student-picker.jpg) · [In-engine portraits](blackout/app/src/main/assets/students.jpg)
+
+Kabir, Meera, Arjun, Tara, Zoya, Dev, Neil and Isha occupy avatar slots 0–7 in world.js. The designs reuse the Blender-processed head with variations in facial proportions, hair, clothing and accessories. No ability differences. Match.java assigns an unused slot and accepts lobby-only choices through **Change student**. Keep player IDs separate from avatar indices when rendering teammates, map markers and the private double. The Warden and solo flow are unchanged. Source only, absent from the 0.12.0 APK.
+
+From blackout, run `sh tests/run.sh` for match tests. For each browser run, start a fresh `sh tests/run.sh preview` and export its private HOST_URL in the test shell. Run `CAST=1 SKIP_DRAW=1 QUICK_SHARE=1 python3 tests/browser.py` for two-client selection, guest reload and rematch checks. Regenerate students.jpg after art changes with `python3 tests/portraits.py` against a fresh preview. Both scripts use Playwright Chromium.
+
+Passed the host tests including eight unique slots and rejected duplicate choices, the two-client browser checks and a rendered 920×480 landscape picker check. Next verify on physical Android phones, especially visibility of teammates in dark corridors.
+
+## Previous character art after 0.12.0
 
 User preference · Share photos of visual changes and avoid build downloads or archives unless specifically requested. The 0.12.0 APK below predates these source changes.
 

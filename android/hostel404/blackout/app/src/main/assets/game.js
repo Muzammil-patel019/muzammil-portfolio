@@ -258,9 +258,9 @@ const Game=(()=>{
    if(p.id===state.me)continue;
    list.add(p.id);
    let o=group.get(p.id);
-   if(!o||o.name!==p.name){
+   if(!o||o.name!==p.name||o.avatar!==p.avatar){
     if(o)disposePerson(o);
-    o=makePerson(p.id,p.name);o.name=p.name;o.position.set(p.x,0,p.z);o.rotation.y=p.a;
+    o=makePerson(p.avatar,p.name);o.avatar=p.avatar;o.name=p.name;o.position.set(p.x,0,p.z);o.rotation.y=p.a;
     group.set(p.id,o);
    }
    if(!o.visible||o.dest?.hits!==p.hits)o.position.set(p.x,0,p.z);
@@ -458,7 +458,7 @@ const Game=(()=>{
   for(const p of state.players){
    if(p.away||p.floor!==4)continue;
    const x=X(p.x),y=Y(p.z);
-   g.fillStyle='#'+jackets[p.id%8].toString(16).padStart(6,'0');g.strokeStyle='#e5eddf';g.lineWidth=p.id===state.me?3:1;
+   g.fillStyle='#'+jackets[p.avatar].toString(16).padStart(6,'0');g.strokeStyle='#e5eddf';g.lineWidth=p.id===state.me?3:1;
    g.beginPath();g.arc(x,y,6,0,2*PI);g.fill();g.stroke();
    g.fillStyle='#e9eee2';g.save();g.translate(x,y);g.rotate(-p.a);
    g.beginPath();g.moveTo(-5,-10);g.lineTo(5,-10);g.lineTo(0,-17);g.closePath();g.fill();g.restore()

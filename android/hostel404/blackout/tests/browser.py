@@ -44,6 +44,16 @@ def join_pair(b):
 
 def exercise(b):
  h,g=join_pair(b)
+ if os.getenv('CAST'):
+  click(h,'pickCast')
+  assert h.locator('[data-avatar="1"]').is_disabled()
+  h.locator('[data-avatar="5"]').tap()
+  wait(g,"state.players[0].avatar===5")
+  click(g,'pickCast')
+  assert g.locator('[data-avatar="5"]').is_disabled()
+  g.locator('[data-avatar="7"]').tap()
+  wait(h,"state.players[1].avatar===7")
+  print('Two players selected unique characters')
  if os.getenv('SCATTER'):
   click(h,'start')
   for q in (h,g):
@@ -169,6 +179,8 @@ def exercise(b):
  # Allow the same cold WebGL startup budget as initial guest navigation.
  g.wait_for_function("()=>state?.phase==='playing'",timeout=60000,polling=120)
  assert g.evaluate("()=>state.run==="+str(expected_run)+" && state.teamPage==='––––' && state.me===1 && state.pin==='––––' && !state.witness && state.evidence===0 && Game.player.floor===4")
+ if os.getenv('CAST'):
+  assert g.evaluate("state.players.map(p=>p.avatar).join(',')==='5,7'")
  print('Rematch reset and guest reload OK')
 if __name__=='__main__':
  with sync_playwright() as p:

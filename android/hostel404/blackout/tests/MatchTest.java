@@ -292,6 +292,22 @@ public class MatchTest {
         act(0,"lobby");
         ok(act(0,"start","scatter","1").getInt("discovered")==0,"reset discovery");
     }
+    void casting()throws Exception{
+        start(8);
+        JSONObject s=act(0,"lobby");
+        String rev=""+s.getInt("edition");
+        for(int i=0;i<8;i++)ok(s.getJSONArray("players").getJSONObject(i).getInt("avatar")==i,"distinct cast");
+        act(1,"cast","edition",rev,"avatar","0");
+        act(1,"cast","edition",rev,"avatar","8");
+        ok(snapshot(1).getJSONArray("players").getJSONObject(1).getInt("avatar")==1,"taken and invalid slots");
+        act(0,"remove","id","7");
+        act(1,"cast","edition","-1","avatar","7");
+        ok(snapshot(0).getJSONArray("players").getJSONObject(1).getInt("avatar")==1,"old lobby");
+        act(1,"cast","edition",rev,"avatar","7");
+        s=act(0,"start");
+        act(1,"cast","edition",""+s.getInt("edition"),"avatar","1");
+        ok(act(0,"lobby").getJSONArray("players").getJSONObject(1).getInt("avatar")==7,"choice locked and retained");
+    }
     void pipes()throws Exception{
         start(2);
         travel(0,3,1,16);
@@ -380,7 +396,7 @@ public class MatchTest {
     }
     public static void main(String[] args)throws Exception{
         MatchTest test=new MatchTest();
-        test.pipes();test.signals();test.radio();test.campus();test.scattered();test.carbonCopies();
+        test.casting();test.pipes();test.signals();test.radio();test.campus();test.scattered();test.carbonCopies();
         for(int n=1;n<=8;n++)for(int i=0;i<10;i++)test.play(n,i%2==0);
         test.recovery();
         test.patrol();

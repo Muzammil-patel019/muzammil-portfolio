@@ -240,3 +240,17 @@ header{margin-top:clamp(2px,1.4vh,20px)} header .tag{font-size:11px;letter-spaci
 #stationClues{font:14px Mono;color:#e4cba5}
 
 #transmit:disabled{background:#222e2b;border:1px solid #53615d;color:#b4beba}
+
+#pickCast{color:#ffe0a1;border:1px solid #c7a96b61;border-radius:6px;padding:5px 10px;margin-bottom:6px;min-height:38px}
+.sheet:has(.castGrid){width:min(94vw,660px);padding:14px}
+.sheet:has(.castGrid)>.row{margin:0 0 8px}
+.castGrid{display:grid;gap:7px;grid-template-columns:repeat(4,1fr)}
+.castGrid button{border:1px solid #465652;position:relative;overflow:hidden;height:clamp(105px,35vh,172px);border-radius:6px;background:#0c1213;isolation:isolate}
+.castGrid span{position:absolute;inset:0;width:100%;height:100%;background-image:url(/students.jpg);background-size:400% 200%;z-index:-2}
+.castGrid button:after{content:'';position:absolute;inset:0;background:linear-gradient(transparent 48%,#03090ae8 95%);z-index:-1}
+.castGrid b,.castGrid small{position:absolute;bottom:18px;left:9px;font-size:16px}
+.castGrid small{bottom:5px;font:10px Mono;text-transform:uppercase;color:#d0d3c6}
+.castGrid button[aria-pressed=true]{border:2px solid #ffd388;color:#ffd388}
+.castGrid button:disabled{filter:grayscale(.95);opacity:.53}
+@media(max-height:425px){.castGrid button{height:32vh}.sheet:has(.castGrid){width:min(94vw,145vh)}}
+@media(orientation:portrait){.castGrid{grid-template-columns:repeat(2,1fr)}}

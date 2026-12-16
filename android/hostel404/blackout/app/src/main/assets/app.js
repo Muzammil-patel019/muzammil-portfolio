@@ -208,7 +208,7 @@ async function request(cmd){
  else if(failures){$('link').hidden=true;toast('Couldn’t connect. Check the host phone and try again.')}
 }
 function roster(players,manage){
- return players.map(p=>`<div class="player"><i class="dot ${p.away?'away':''}" style="background:#${jackets[p.id%8].toString(16)}"></i><b>${p.name}</b><small>${p.away?'away':state.phase==='playing'?uncharted(p.floor)?'Unknown':(p.floor===6?'Roof':p.floor?'Floor '+p.floor:'Ground'):p.id===0?'Host':p.id===state.me?'You':p.read?'Read':''}</small>${manage&&p.id!==0?`<button class="remove" aria-label="Remove ${p.name}" data-id="${p.id}">${icon('close')}</button>`:''}</div>`).join('');
+ return players.map(p=>`<div class="player"><i class="dot ${p.away?'away':''}" style="background:#${jackets[p.avatar].toString(16)}"></i><b>${p.name}</b><small>${p.away?'away':state.phase==='playing'?uncharted(p.floor)?'Unknown':(p.floor===6?'Roof':p.floor?'Floor '+p.floor:'Ground'):cast[p.avatar].name+(p.id===0?' · Host':p.id===state.me?' · You':'')}</small>${manage&&p.id!==0?`<button class="remove" aria-label="Remove ${p.name}" data-id="${p.id}">${icon('close')}</button>`:''}</div>`).join('');
 }
 function bindRemove(){
  document.querySelectorAll('.remove').forEach(el=>el.onclick=()=>{
@@ -256,6 +256,31 @@ function invite(){
  box.insertAdjacentHTML('beforeend','<button class="slim" id="manual">Change host address</button>');on('manual',enterIP);
  if($('network'))$('network').onchange=e=>{address=e.target.value;inviteKey='';invite()};
 }
+function openCast(){
+ const cards=cast.map((role,i)=>
+  `<button data-avatar="${i}"><span style="background-position:${(i%4)*100/3}% ${i<4?0:100}%"></span><b>${role.name}</b><small></small></button>`
+ ).join('');
+ show('Choose a student',`<div class="castGrid">${cards}</div>`);
+ for(const card of document.querySelectorAll('[data-avatar]')){
+  card.onclick=()=>{
+   const avatar=Number(card.dataset.avatar);
+   if(state.players.find(p=>p.id===state.me).avatar!==avatar)send('cast',{avatar});
+   hide();
+  };
+ }
+ updateCast();
+}
+function updateCast(){
+ const me=state.players.find(p=>p.id===state.me);
+ $('pickCast').textContent='Change student · '+cast[me.avatar].name;
+ for(const card of document.querySelectorAll('[data-avatar]')){
+  const player=state.players.find(p=>p.avatar===Number(card.dataset.avatar));
+  const mine=player===me;
+  card.disabled=!!player&&!mine;
+  card.setAttribute('aria-pressed',String(mine));
+  card.querySelector('small').textContent=mine?'You':player?'Taken':'Available';
+ }
+}
 function lobby(){
  scene('lobby');inviteKey='';
  $('content').innerHTML=`<header>${circle('back','back','Leave room')}${tag('Hostel 404')}${soundButton()}</header>
@@ -264,14 +289,15 @@ function lobby(){
  ${state.host?'<div id="invite"></div>':'<div class="quote">The register has an extra name.</div><br>'}
  </section><section class="column"><div class="row"><span class="meta">Guest register</span><small id="total"></small></div><div id="register"></div>
  ${state.host?'<label class="metrics"><input type="checkbox" id="scatter" checked>Start apart · discover the map</label>':''}
+ <button class="slim" id="pickCast">Choose a student</button>
  <div class="under">${state.host?button('start','Start night','key'):'<p>Waiting for the host…</p>'}<button class="slim" id="help">${icon('help')}How to play</button></div></section></div>`;
- bindSound();on('start',()=>send('start',{scatter:$('scatter').checked?1:0}));on('back',confirmLeave);on('help',help);
+ bindSound();on('pickCast',openCast);on('start',()=>send('start',{scatter:$('scatter').checked?1:0}));on('back',confirmLeave);on('help',help);
 }
 function lobbyStatus(old){
  invite();
  $('total').textContent=`${state.players.length} / 8`;
  if(!old||old.phase!=='lobby'||JSON.stringify(old.players)!==JSON.stringify(state.players)){
-  $('register').innerHTML=roster(state.players,state.host);bindRemove();
+  $('register').innerHTML=roster(state.players,state.host);bindRemove();updateCast();
   if(state.host){
    const ready=state.players.length>=2;
    $('start').disabled=!ready;$('start').innerHTML=ready?icon('key')+'Start night':'Waiting for a friend…';

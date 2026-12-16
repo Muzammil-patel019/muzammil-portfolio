@@ -31,6 +31,7 @@ final class Match {
     private boolean solo;
     private final List<Player> people=new ArrayList<>();
     static final class Player {
+        int avatar;
         final int id;
         final String name,token;
         // Short-lived LAN audio only. Deliver once to each listening peer.
@@ -95,6 +96,10 @@ final class Match {
     private Player find(String token) {
         for(Player p:people) if(p.token.equals(token))return p;
         return null;
+    }
+    private boolean taken(int avatar){
+        for(Player p:people)if(p.avatar==avatar)return true;
+        return false;
     }
     private void lobby(){
         caller=null;freed=broadcast=false;frequency=0;
@@ -302,7 +307,9 @@ final class Match {
             String n=name(args.get("name"));
             if(n.isEmpty())return err("Enter a name for the register.");
             for(Player p:people) if(p.name.equalsIgnoreCase(n))return err("That name is taken. Try another.");
-            me=new Player(nextId++,n,key()); people.add(me);
+            me=new Player(nextId++,n,key());
+            while(taken(me.avatar))me.avatar++;
+            people.add(me);
         } else if(me==null && !host) {
             return err("Disconnected. Scan the host’s current code to rejoin.").put("expired",true);
         }
@@ -315,6 +322,10 @@ final class Match {
         me.seen=t;
         if(!host && op.equals("leave")) {
             remove(me,t);return new JSONObject().put("left",true);
+        }
+        if(op.equals("cast") && phase.equals("lobby") && number(args.get("edition"))==edition){
+            int pick=number(args.get("avatar"));
+            if(pick>=0 && pick<LIMIT && !taken(pick))me.avatar=pick;
         }
         if(host&&op.equals("remove")) {
             int id=number(args.get("id"));
@@ -384,7 +395,7 @@ final class Match {
         if(host&&!solo)state.put("code",code);
         JSONArray players=new JSONArray();
         for(Player p:people){
-            JSONObject info=new JSONObject().put("name",p.name).put("id",p.id).put("away",t-p.seen>8000);
+            JSONObject info=new JSONObject().put("name",p.name).put("id",p.id).put("avatar",p.avatar).put("away",t-p.seen>8000);
             if(phase.equals("playing")||phase.equals("won"))
                 info.put("floor",p.floor).put("x",p.x).put("z",p.z).put("a",p.a).put("b",p.b).put("lamp",p.lamp)
                     .put("hits",p.hits).put("studio",inStudio(p)).put("ready",atGate(p)).put("read",p.read);

@@ -51,7 +51,7 @@ const Haunting = (() => {
   if (friends.some(p => Math.abs(p.x) < 2 && Math.abs(p.z - z) < 2)) return;
   const copy = friends.length ? friends[Math.floor(Math.random() * friends.length)] : player;
   replay=tracks.get(copy.id)||[];
-  double = makePerson(copy.id, copy.name);
+  double = makePerson(copy.avatar, copy.name);
   double.position.set(player.x > 0 ? -.52 : .52, 0, z);
   seen = true;
   state.onSighting?.(state.sighting);
