@@ -202,6 +202,23 @@ def play():
    print('Recovered kit')
   wait(q,'H.ledgerChanges.length===3&&H.ledgerChanges.every(m=>m.visible)')
   assert q.evaluate('H.doors.filter(d=>d.locked&&d.t===0).length===3')
+  if 'listen' in sys.argv:
+   wait(q,'!!state.ghost')
+   # Force a close approach from the hall, crossing a real doorway in two steps.
+   row=max(-1,min(1,round(q.evaluate('state.ghost[1]')/6)))
+   room=str(402-row);z=6*row
+   pose(q,0,z,-3,z);pose(q,-1.7,z,-3,z);pose(q,-2.25,z,-3,z)
+   wait(q,"state.heard==='door' && state.pursuit==='listen'")
+   assert room in q.locator('#warning').inner_text()
+   snap(q,'listen')
+   pose(q,-5.5,z,-2,z)
+   wait(q,"state.pursuit==='check'&&state.ghost[0]<-2.4")
+   assert room in q.locator('#warning').inner_text()
+   snap(q,'check')
+   wait(q,"state.pursuit==='retreat'")
+   wait(q,"state.listenRoom===0")
+   assert q.evaluate("state.phase==='playing'&&state.encounters===0")
+   print('Warden stopped, warning visible, through door into '+room+' and back; staying deep in room was safe.')
   answer=note(q)
   pose(q,1.27,-9.4,1.46,-10.7)
   for i,a in enumerate(answer):

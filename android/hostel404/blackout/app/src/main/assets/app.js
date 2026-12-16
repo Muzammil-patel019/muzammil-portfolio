@@ -116,6 +116,7 @@ function help(){
  'Stay on floor 4. Check the map for your next clue. Face a drawer, bag, bed or locker up close to search it.',
  'Use the brass key and three fuses. The damaged note fixes one slot. Compare the other two ratings. Wrong wiring attracts the Warden.',
  'Hold the switch beside 404 while a friend pulls the stair-landing starter. Alone, latch it and run. Hide off the corridor when the engine starts.',
+ 'Doors creak. Running draws her closer. If the keys stop rattling, turn off the light and stay away from the dorm entrance. Watch the warning text if sound is off.',
  'If she catches you alone, the night ends. With friends, knock from 404. Restore backup power and lift the latch outside the room to free a friend.',
  'Recover dropped satchels at the diamond on the map. Reconnect within 30 seconds to keep your items. Later, rejoin the same night empty-handed.',
  'A secondary feed is under the reading desk in 402. Compare the missing student’s records. Count changed beds by seal, then enter your deduction at the stairs.'

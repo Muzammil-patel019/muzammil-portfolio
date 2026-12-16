@@ -52,7 +52,7 @@ function searchSpot(r,spot,now){
  if(r.phase===1){
   const i=r.places.indexOf(spot)-1;
   if(i>=0&&i<3&&!(r.found&(1<<i))){
-   r.warden??=new Warden(now);r.found|=1<<i;
+   r.warden??=new Warden(now,r.hard);r.found|=1<<i;
    if(r.found===7){r.phase=2;r.stage=1;r.checked=0}
    return 'Recovered '+[5,10,15][i]+' A. '+bits(r.found)+' / 3';
   }

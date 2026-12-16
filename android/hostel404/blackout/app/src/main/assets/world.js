@@ -925,15 +925,20 @@ function makePerson(id,name,ghost=false){
  const foot=new T.Mesh(new T.PlaneGeometry(1.11,.92),new T.MeshBasicMaterial({transparent:true,map:tex(sc),depthWrite:false}));
  foot.rotation.x=-PI/2;foot.position.y=.014;root.add(foot);
  let travel=0;
- root.walk=(dt,speed,t,pitch,lamp)=>{
+ root.walk=(dt,speed,t,pitch,lamp,watch)=>{
   head.rotation.y=.043*Math.sin(t*1.42+id);
   head.rotation.z=ghost?.12+.061*Math.sin(1.33*t):.018*Math.sin(t*.87);
   head.rotation.x=ghost?-.08+.033*Math.sin(t*2):.4*(pitch||0);
   if(ghost){
-   spine.position.y=.043+.048*Math.sin(3*t);
+   const listening=watch==='listen',checking=watch==='check';
+   // Tilt an ear toward the last noise; scan the dorm instead of facing through walls.
+   if(listening){head.rotation.z=-.23;head.rotation.y=.27;head.rotation.x=.08}
+   if(checking){head.rotation.y=.46*Math.sin(t*2.9);head.rotation.x=.17}
+   spine.position.y=listening?.058:.043+.048*Math.sin(3*t);
    spine.rotation.x+=(-.17*speed-spine.rotation.x)*Math.min(1,dt*5);
    arms[0].rotation.x=.38+.13*Math.cos(3.2*t);
-   arms[1].rotation.z=.28;arms[1].rotation.x=1.08+.21*Math.sin(2.6*t);return;
+   arms[1].rotation.z=listening?.52:.28;
+   arms[1].rotation.x=listening?1.68:1.08+.21*Math.sin(2.6*t);return;
   }
   const w=Math.min(1,speed/1.65);
   travel+=dt*Math.min(12,speed*3.67);

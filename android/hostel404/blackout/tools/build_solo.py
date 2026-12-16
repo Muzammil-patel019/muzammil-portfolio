@@ -22,12 +22,4 @@ app=app[:app.index('const hostKey=')]+adapter+'\n'+app[app.index('function roste
 app=app.replace("if(token)send();else join();","home();\nsetInterval(()=>{if(!document.hidden&&state?.phase==='playing')send()},80);")
 app=app.replace("One phone hosts. Friends join the same Wi-Fi or hotspot and scan the QR code with their cameras. Keep the host open.","Browser solo. The room and your progress last until you reload the tab.")
 save('app.js',app)
-warden=(source/'warden.js').read_text().replace(' advance(now, player, shield) {',''' alarm(now,destination) {
-  this.goalX=.6;this.goalZ=destination;this.marked=false;
-  this.mode='search';this.lastStep=now;this.alarmUntil=now+6000;this.searchUntil=now+10000;
- }
- advance(now, player, shield) {''')
-warden=warden.replace('  this.marked = light || steps;','''  if(now<this.alarmUntil)return {ghost:[this.x,this.z],pursuit:'search',marked:false,
-    inReach:now>=shield&&corridor&&range<=2.45};
-  this.marked = light || steps;''')
-save('warden.js',warden)
+save('warden.js',Path(__file__).with_name('solo-warden.js').read_text())

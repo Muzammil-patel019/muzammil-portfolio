@@ -191,7 +191,9 @@ final class Match {
             if(scattered && (floor!=p.floor || z>10.69 || Math.abs(x)>2 || Math.abs(z)<1))
                 p.discovered|=1<<floor;
             p.floor=floor;
+            double beforeX=p.x,beforeZ=p.z;
             p.x=x;p.z=z;
+            if(power!=null&&warden!=null)warden.door(p,beforeX,beforeZ,t);
             p.running="1".equals(args.get("running"));
         }
         p.a=read(args.get("a"),p.a,-6.29,6.29);p.b=read(args.get("b"),p.b,-1.5,1.5);
@@ -263,8 +265,10 @@ final class Match {
         }
     }
     private void haunt(Player p,long t){
-        if (p.floor!=4 || warden == null || !warden.awake(t) || t < p.shield || !Warden.exposed(p)
-                || (!p.lamp && !p.running && !warden.alarmed(t)) || dist(p, warden.x, warden.z) > 2.45) {
+        boolean checked=warden!=null&&warden.checking(p);
+        if (p.floor!=4 || warden == null || !warden.awake(t) || t < p.shield ||
+                (!checked&&(!Warden.exposed(p)||warden.x< -1.95))
+                || (!p.lamp && !p.running && !warden.alarmed(t)&&(!checked||dist(p,warden.x,warden.z)>1.4)) || dist(p, warden.x, warden.z) > 2.45) {
             p.dangerSince=0;
             return;
         }
@@ -286,7 +290,7 @@ final class Match {
         if(oldPhase==PowerChain.NOTE&&power.phase==PowerChain.BOARD)p.items|=16;
         if(power.phase>=PowerChain.SWITCH)for(Player student:people)student.items=0;
         say(power.message,t);
-        if(fuses==0&&power.found!=0)warden=new Warden(t);
+        if(fuses==0&&power.found!=0)warden=new Warden(t,hard);
         if(fuses!=power.found&&Integer.bitCount(power.found)==2){witness=p.id;sighting=key();}
         fuses=power.found;
         if(power.noise!=oldNoise&&warden!=null)warden.alarm(t,power.phase==PowerChain.RUNNING?6:-9.3);
@@ -583,6 +587,8 @@ final class Match {
         if(me.floor==4 && warden!=null && warden.awake(t)){
             state.put("ghost",new JSONArray().put(warden.x).put(warden.z))
                 .put("pursuit",warden.mode).put("marked",warden.target==me.id);
+            if(power!=null)state.put("listenRoom",warden.listeningRoom)
+                .put("cue",warden.cue).put("heard",warden.sound);
         }
         if(op.equals("join"))state.put("token",me.token);
         if(host&&!solo)state.put("code",code);

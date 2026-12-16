@@ -62,7 +62,7 @@ const Game=(()=>{
    requestAnimationFrame(frame);
   }catch(e){failed=true;console.error(e);by('link').textContent='3D needs WebGL. Use an up-to-date Chrome or Android System WebView.';by('link').hidden=false}
  }
- let lesson,finishAt=0,stride=0,reach=0;
+ let lesson,finishAt=0,stride=0,reach=0,nextFoot=0;
  function tutorial(){
   lesson={start:performance.now(),x:player.x,z:player.z,a:player.a,b:player.b,lamp:player.lamp};
  }
@@ -334,14 +334,24 @@ const Game=(()=>{
   });
   ghostPos=state.ghost||null;
   if(ghostPos&&(!warden.visible||!oldState))warden.position.set(ghostPos[0],0,ghostPos[1]);
-  const cue = by('warning');
-  cue.hidden = !state.danger && !state.marked;
-  if (!cue.hidden) {
-   cue.classList.toggle('urgent', !!state.danger);
-   const message = state.danger ? 'Walk with your light off' :
-    state.pursuit === 'hunt' ? 'She sees your light' : 'She heard you run';
-   if (cue.textContent !== message) cue.textContent = message;
+  const cue=by('warning'),mode=state.pursuit,room=state.listenRoom;
+  const close=state.ghost&&Math.hypot(player.x-state.ghost[0],player.z-state.ghost[1])<8;
+  if(oldState&&state.cue>(oldState.cue||0)){
+   if(state.heard==='door'){
+    tone(206,79,.38,.15,0,'triangle',-.45);tone(134,311,.43,.086,.11,'triangle',-.36);
+    tone(126,31,.18,.17,.5,'square',-.38);
+   }else if(state.heard==='steps')tone(91,30,.23,.25);
+   else if(close){tone(691,425,.17,.07);tone(1264,517,.16,.03,.06)}
   }
+  let hint='';
+  if(state.danger)hint=room||state.grid.phase===5?'Get away from her':'Light off · stop running';
+  else if(mode==='listen')hint=room?(state.heard==='door'?'Creak':'Footsteps')+' · she heard '+room:close?'She stopped. Stay quiet.':'';
+  else if(mode==='approach')hint='She’s heading for '+room;
+  else if(mode==='check')hint='Checking '+room+' · keep back';
+  else if(state.marked&&mode!=='retreat')hint=mode==='hunt'?'She sees your light':'She heard you run';
+  cue.hidden=!hint;
+  cue.classList.toggle('urgent',!!state.danger||mode==='check');
+  if(hint&&cue.textContent!==hint)cue.textContent=hint;
   if(!state.danger)warning=0;
   if(by('mapCanvas'))drawMap();
   interaction();
@@ -388,10 +398,20 @@ const Game=(()=>{
   warden.visible=!!ghostPos && player.floor===4;
   if(warden.visible){
    const v=warden.position;
-   v.x+=(ghostPos[0]-v.x)*k;v.z+=(ghostPos[1]-v.z)*k;
-   warden.rotation.y=Math.atan2(v.x-player.x,v.z-player.z);
-   warden.walk(dt,state.pursuit==='hunt'?1:0,t);
+   const dx=ghostPos[0]-v.x,dz=ghostPos[1]-v.z,moving=Math.hypot(dx,dz)>.054;
+   v.x+=dx*k;v.z+=dz*k;
+   const mode=state.pursuit,face=mode==='hunt'?Math.atan2(v.x-player.x,v.z-player.z):
+      moving?Math.atan2(-dx,-dz):mode==='check'?PI/2:warden.rotation.y;
+   warden.rotation.y+=wrap(face-warden.rotation.y)*k;
+   warden.walk(dt,mode==='hunt'?1:moving?.35:0,t,0,false,mode);
    const d=Math.hypot(v.x-player.x,v.z-player.z);
+   if(moving&&mode!=='listen'&&d<12&&t>nextFoot){
+    const pan=clamp(((v.x-player.x)*Math.cos(player.a)-(v.z-player.z)*Math.sin(player.a))/Math.max(.1,d),-1,1);
+    const gain=.14*(1-d/12);
+    tone(135,39,.19,gain,0,'triangle',pan);tone(86,30,.14,gain*.76,.07,'sine',pan);
+    tone(1581,730,.1,gain*.23,.14,'sine',pan);tone(1161,405,.081,gain*.19,.21,'sine',pan);
+    nextFoot=t+(mode==='hunt'?.35:mode==='approach'?.46:.68);
+   }
    // Players can still step through a spirit in the dark.
    warden.visible=d>.53;
    if(d<6&&Math.abs(player.x)<2.2&&t-heartbeat>.39+.085*d){
@@ -404,6 +424,7 @@ const Game=(()=>{
    if(D.locked)continue;
    let close=Math.hypot(cam.position.x-D.x,cam.position.z-D.z)<2.46;
    for(const a of group.values())if(a.visible&&Math.hypot(a.position.x-D.x,a.position.z-D.z)<2.46)close=true;
+   if(active&&ghostPos&&Math.hypot(ghostPos[0]-D.x,ghostPos[1]-D.z)<2.45)close=true;
    D.t+=clamp(((close?1:0)-D.t),-dt*1.71,dt*2.12);
    D.panel.position.z=D.z+1.562*D.t*D.t*(3-2*D.t)
   }
