@@ -36,6 +36,10 @@ public final class CircuitMatchTest {
         check(!response.getBoolean("scatter")&&grid().getBoolean("hard")==hard,"floor or difficulty");
         call(0,"state","floor","3","z","15","x","1");
         check(response.getJSONArray("players").getJSONObject(0).getInt("floor")==4,"floor escape");
+        for(int z=-6;z<=6;z+=6){
+            call(0,"state","floor","4","x","5","z",""+z);
+            check(response.getJSONArray("players").getJSONObject(0).getDouble("x")<1.8,"locked wing");
+        }
         use(0,6,1.5,-9.8,0);use(0,7,0,-13.3,0);use(0,8,-1.1,9.4,0);
         check(response.getInt("stage")==0&&grid().getInt("phase")==0,"old shortcut");
         for(int k=0;k<5;k++){
@@ -59,7 +63,7 @@ public final class CircuitMatchTest {
         }else{
             call(0,"state","hold","1");time+=500;call(0,"state","hold","1");time+=300;
         }
-        use(solo||leave?0:1,34,3.55,4.9,0);
+        use(solo||leave?0:1,34,.5,8.2,0);
         check(grid().getInt("phase")==5&&grid().getInt("noise")==2,"start engine");
         use(0,7,0,-13,0);check(response.getInt("stage")==1,"skip outage");
         time+=12005;call(0,"state");

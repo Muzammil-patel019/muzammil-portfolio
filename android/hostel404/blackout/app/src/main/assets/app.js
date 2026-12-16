@@ -115,7 +115,7 @@ function help(){
  'Walk with the stick or WASD. Drag to look. Hold Shift or toggle R to run. L or F switches the light. E interacts. M opens the map. H repeats the tutorial.',
  'Stay on floor 4. Check the map for your next clue. Face a drawer, bag, bed or locker up close to search it.',
  'Use the brass key and three fuses. The damaged note fixes one slot. Compare the other two ratings. Wrong wiring attracts the Warden.',
- 'Hold the switch beside 404 while a friend pulls the laundry starter. Alone, latch it and run. Hide off the corridor when the engine starts.',
+ 'Hold the switch beside 404 while a friend pulls the stair-landing starter. Alone, latch it and run. Hide off the corridor when the engine starts.',
  'A secondary feed is under the reading desk in 402. Compare the missing student’s records. Count changed beds by seal, then enter your deduction at the stairs.'
  ].map((s,i)=>`<div class="step"><b>0${i+1}</b>${s}</div>`).join('')+button('understood','Got it'));
  on('understood',hide);
@@ -334,8 +334,8 @@ function taskHint(){
  const g=state.grid;
  if(state.stage===3)return fileHint();
  if(state.stage>=4)return 'Meet in the middle of the stair landing and wait for the others.';
- if(g.phase===4&&g.single)return 'Latch the switch by 404. Reach the starter in laundry 405 within '+(g.hard?9:15)+' seconds. You can relatch it.';
- if(g.phase===4&&!g.single)return 'Keep holding the switch at 404 until a friend pulls the generator in laundry 405. Hold E or keep your finger down.';
+ if(g.phase===4&&g.single)return 'Latch the switch by 404. Reach the starter by the stairs within '+(g.hard?9:15)+' seconds. You can relatch it.';
+ if(g.phase===4&&!g.single)return 'Keep holding the switch at 404 until a friend pulls the generator by the stairs. Hold E or keep your finger down.';
  return g.hint;
 }
 function menu(){
@@ -419,7 +419,7 @@ function fileHint(){
  const file=state.book;
  if(!file?.rows)return 'Everyone must read the page in 404. The paper marks show who changed the roll.';
  if(file.spot!==undefined){
-  const item=hidingSpots[file.spot][2],room=mapRooms[Math.floor(file.spot/2)].n;
+  const item=hidingSpots[file.spot][2],room=mapRooms[2*Math.floor(file.spot/4)].n;
   const owner=state.players[file.owner];
   const whose=owner.id===state.me?'your':owner.name+'’s';
   return 'Take '+whose+' key to the '+item+' in '+room+'. Unlock the compartment. Your own evidence goes to the map.';
@@ -604,6 +604,10 @@ function syncGame(old){
   if($('blankMap')&&!uncharted(Game.player.floor))openMap();
  }
  syncPages();
+ if(old&&old.fuses!==state.fuses){
+  const added=state.fuses&~old.fuses;
+  if(added)toast('Something changed in '+(401+Math.floor(Math.log2(added)))+'. Read the case file on your map.');
+ }
  if(old && old.fuses===0 && state.fuses){
   knock(3);
   tone(320,92,.65,.09,1.34,'triangle',.7);
@@ -613,7 +617,7 @@ function syncGame(old){
  const task=objective();
  let detail='Map · next clue';
  if(g.phase===3)detail=g.trip>0?'Tripped · '+Math.ceil(g.trip/1000)+'s':'Box beside 404';
- if(g.phase===4)detail=g.single?(g.latch>0?'Latch · '+Math.ceil(g.latch/1000)+'s':'404 → laundry'):g.held?'Switch held · pull now':'Hold 404 · pull 405';
+ if(g.phase===4)detail=g.single?(g.latch>0?'Latch · '+Math.ceil(g.latch/1000)+'s':'404 → stairs'):g.held?'Switch held · pull now':'Hold 404 · stairs';
  if(g.phase===5)detail='Leave the corridor';
  if(g.phase===6)detail='Reading desk · 402';
  if(g.phase===7)detail=state.stage===3?'Map · Case file':state.stage>=4?'Stay together':'Room 404';

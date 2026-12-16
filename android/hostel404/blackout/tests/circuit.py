@@ -81,7 +81,7 @@ def play():
     q.add_init_script("for(const C of [WebGLRenderingContext,WebGL2RenderingContext])for(const k of ['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced'])C.prototype[k]=()=>{};")
    def route(r):
     original=r.fetch()
-    r.fulfill(response=original,body=original.text().replace('return {start,enter','return {blocked:clip,check:interaction,advance,start,enter'))
+    r.fulfill(response=original,body=original.text().replace('return {start,enter','return {blocked:clip,check:interaction,target:()=>obj,advance,start,enter'))
    q.route('**/game.js',route)
    return q
   q=device()
@@ -114,33 +114,37 @@ def play():
       queue.push({x,z,d:p.d+step});seen.add(key);
     }
    }
-   if(queue.some(p=>p.z<-11||p.z>10.69))throw Error("floor bypass");
+   if(queue.some(p=>p.z<-11||p.z>10.69||p.x>1.78))throw Error("floor bypass");
    const out=[];
    const save={...Game.player};
    for(const [i,[tx,tz,name]] of hidingSpots.entries()){
     const p=queue.find(p=>{
-     if(Math.hypot(p.x-tx,p.z-tz)>1.4)return false;
+     if(Math.abs(p.z-(6-6*Math.floor(i/4)))>=2.97||Math.hypot(p.x-tx,p.z-tz)>1.4)return false;
      Object.assign(Game.player,{x:p.x,z:p.z,a:Math.atan2(p.x-tx,p.z-tz)});
      Game.check();
-     return !document.getElementById('use').hidden&&document.getElementById('actionText').textContent.endsWith(name);
+     return Game.target()===i+20&&!document.getElementById('use').hidden&&document.getElementById('actionText').textContent.endsWith(name);
     });
     if(!p)throw Error("inaccessible "+i+" "+name);
     out.push([p.x,p.z,tx,tz,name]);
    }
    Object.assign(Game.player,save);Game.check();return out;
   }''')
-  print('12 hide locations reachable via collision graph. Office/stairs initially sealed.')
+  print('12 hide locations reachable. Three extra rooms, office and stairs sealed.')
   rooms=['red shirt','spinning drums','rows of books','mirrors fog','first-aid','dinner plates']
   for k in range(5):
    hint=q.evaluate('state.grid.hint')
    r=next(i for i,title in enumerate(rooms) if title in hint)
-   n=2*r+int('drawer' in hint or 'locker' in hint)
+   n=q.evaluate('([i,hint])=>hidingSpots.findIndex((v,j)=>Math.floor(j/4)===i&&hint.includes(v[2]))',[r//2,hint])
+   assert n>=0
    x,z,tx,tz,title=locations[n]
    pose(q,x,z,tx,tz)
+   assert q.evaluate('Game.target()')==n+20,(n,hint)
    if not k:snap(q,'search')
    use(q,title)
    print(k+1,title,q.evaluate('[state.grid.phase,state.grid.found]'))
   assert q.evaluate('state.grid.phase===3')
+  wait(q,'H.ledgerChanges.length===3&&H.ledgerChanges.every(m=>m.visible)')
+  assert q.evaluate('H.doors.filter(d=>d.locked&&d.t===0).length===3')
   answer=note(q)
   pose(q,1.27,-9.4,1.46,-10.7)
   for i,a in enumerate(answer):
@@ -151,14 +155,14 @@ def play():
   print('Wired using note text')
   pull=g if multi else q
   if multi:
-   pose(g,3.55,5.05,3.55,3.84)
+   pose(g,.41,8.2,1.56,7.92)
    keep=q.locator('#use').bounding_box()
    client=q.context.new_cdp_session(q)
    client.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[dict(x=keep['x']+12,y=keep['y']+12,id=4)]})
    wait(g,'state.grid.held===true')
   else:
    use(q,'latch')
-   pose(q,3.55,5.05,3.55,3.84)
+   pose(q,.41,8.2,1.56,7.92)
   snap(pull,'pull');use(pull,'pull')
   if multi:client.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
   wait(q,'state.grid.phase===5')

@@ -15,13 +15,14 @@ const layouts=new Set(),orders=new Set();
 for(let k=0;k<512;k++){
  const r=startCircuit(0,!!(k%2));
  const places=r.places,ratings=r.order;r.file=recordCase(r.code);
- assert.equal(new Set(places.map(p=>Math.floor(p/2))).size,5);
+ assert.equal(new Set(places).size,5);
+ assert.equal(new Set(places.slice(1,4).map(p=>Math.floor(p/4))).size,3);
  layouts.add(places.join(','));
  orders.add(ratings.join(','));
  let t=1000;
  const act=(item,[x,z],extra={})=>useItem(r,{x,z,floor:4},{item,rev:r.rev,...extra},t);
  const search=i=>act(20+places[i],hidingSpots[places[i]]);
- const switchBox=[1.3,-9.5],motor=[3.55,5],office=[0,-13.2],backup=[-3.3,0],pad=[-1,9.5];
+ const switchBox=[1.3,-9.5],motor=[.4,8.2],office=[0,-13.2],backup=[-3.3,0],pad=[-1,9.5];
  // These are synthetic coordinates: even the correct PIN or a visit to the final room must not skip power.
  const checkEarly=()=>{
   assert.equal(act(8,pad,{pin:r.code}),'');

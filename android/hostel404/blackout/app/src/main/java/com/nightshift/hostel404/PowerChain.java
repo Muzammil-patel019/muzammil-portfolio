@@ -7,14 +7,12 @@ import org.json.JSONObject;
 final class PowerChain {
     static final int KEY=0, FUSES=1, NOTE=2, BOARD=3, SWITCH=4, RUNNING=5, OUTAGE=6, BACKUP=7;
     static final int BOX=32, LEVER=33, PULL=34, RESET=35;
-    static final int[] ROOMS={401,405,402,406,403,407};
-    static final String[] OBJECTS={"bedding","locker","canvas bag","drawer","reading bag","drawer",
-        "wash bag","drawer","bedding","locker","lunch bag","drawer"};
-    static final double[] X={-5.41,-2.87,6.83,6.83,-4.51,-6.83,6.83,6.83,-5.41,-2.87,6.83,6.83};
-    static final double[] Z={3.84,8.51,5.38,6.42,.11,.42,-.62,.42,-8.16,-3.49,-6.62,-5.58};
+    static final int[] ROOMS={401,402,403};
+    static final String[] OBJECTS={"bedding","locker","bag","drawer","bag","drawer","bedding","locker","bedding","locker","bag","drawer"};
+    static final double[] X={-5.41,-2.87,-6.83,-6.83,-4.51,-6.83,-5.41,-2.87,-5.41,-2.87,-6.83,-6.83};
+    static final double[] Z={3.84,8.51,5.38,6.42,.11,.42,-2.16,-2.51,-8.16,-3.49,-6.62,-5.58};
     static final int[] AMPS={5,10,15};
-    private static final String[] CLUE={"where the red shirt dries","among the spinning drums",
-        "between rows of books","where mirrors fog","beside the first-aid cross","among dinner plates"};
+    private static final String[] CLUE={"where the red shirt dries","among the rows of books","beside the first-aid cross"};
     private final int[] places=new int[5], order={5,10,15};
     final boolean hard;
     int phase=KEY, found, installed, searched, revision, trips, noise;
@@ -25,9 +23,18 @@ final class PowerChain {
 
     PowerChain(Random random,boolean hard){
         this.hard=hard;
-        int[] rooms={0,1,2,3,4,5};
-        shuffle(random,rooms);
-        for(int i=0;i<places.length;i++)places[i]=rooms[i]*2+random.nextInt(2);
+        int[] dorms={0,1,2};
+        shuffle(random,dorms);
+        int[] spare=new int[9];
+        for(int i=0;i<3;i++){
+            int offset=4*dorms[i];
+            int[] options={offset,offset+1,offset+2,offset+3};
+            shuffle(random,options);
+            places[i+1]=options[0];
+            for(int j=1;j<4;j++)spare[3*i+j-1]=options[j];
+        }
+        shuffle(random,spare);
+        places[0]=spare[0];places[4]=spare[1];
         shuffle(random,order);
         int known=random.nextInt(3),a=(known+1)%3,b=(known+2)%3;
         int low=order[a]<order[b]?a:b,high=order[a]<order[b]?b:a;
@@ -40,7 +47,7 @@ final class PowerChain {
         }
     }
     private String clue(int index){
-        int spot=places[index],room=spot/2;
+        int spot=places[index],room=spot/4;
         return OBJECTS[spot]+" "+CLUE[room]+(hard?"":" ("+ROOMS[room]+")");
     }
     String hint(){
@@ -51,7 +58,7 @@ final class PowerChain {
         }
         if(phase==NOTE)return "A torn wiring note is in the "+clue(4)+".";
         if(phase==BOARD)return "At the box beside 404, fit A, B, C in order. "+note;
-        if(phase==SWITCH)return "Hold the switch beside 404. Pull the generator cord in laundry 405.";
+        if(phase==SWITCH)return "Hold the switch beside 404. Pull the generator cord by the stair landing.";
         if(phase==RUNNING)return "Hide in a side room. If the circuit dies, the reading desk has a backup.";
         if(phase==OUTAGE)return "Main line burnt out. Reset the emergency feed under the reading desk in 402.";
         return "Emergency lights on. The register is inside 404.";
@@ -109,13 +116,13 @@ final class PowerChain {
         if(t<p.stunUntil||p.floor!=4||expected!=revision)return;
         if(item>=20&&item<32&&phase<=NOTE){
             int spot=item-20;
-            if(Math.abs(p.x)<=2.1||Math.abs(p.z-(6-6*(spot/4)))>=2.97||!near(p,X[spot],Z[spot],1.68))return;
+            if(p.x>=-2.1||Math.abs(p.z-(6-6*(spot/4)))>=2.97||!near(p,X[spot],Z[spot],1.68))return;
             searched|=1<<spot;search(spot);
         }else if(item==BOX&&phase==BOARD&&atBox(p)){
             fit(amps,t);
         }else if(item==LEVER&&phase==SWITCH&&single&&atBox(p)){
-            holder=-1;until=t+(hard?9000:15000);message="Latched. Run to the laundry generator.";
-        }else if(item==PULL&&phase==SWITCH&&near(p,3.55,3.84,1.7)&&p.z>3.05){
+            holder=-1;until=t+(hard?9000:15000);message="Latched. Run to the stair generator.";
+        }else if(item==PULL&&phase==SWITCH&&near(p,1.56,7.92,1.7)&&p.z>6.9&&p.x<1.8){
             if(!held(t)||(!single&&(holder<0||holder==p.id))||(single&&holder>=0))return;
             phase=RUNNING;noise++;engineAt=t;until=0;holder=-1;
             message="Generator roaring! Hide in a room, away from the hall.";

@@ -1,14 +1,14 @@
 
 'use strict';
 const mapRooms=[
- {n:401,title:'Dormitory',x:-5,z:6},{n:405,title:'Laundry',x:5,z:6},
- {n:402,title:'Reading hall',x:-5,z:0},{n:406,title:'Washroom',x:5,z:0},
- {n:403,title:'Infirmary',x:-5,z:-6},{n:407,title:'Mess hall',x:5,z:-6}
+ {n:401,title:'Red dorm',x:-5,z:6},{n:405,title:'Laundry',x:5,z:6},
+ {n:402,title:'Study dorm',x:-5,z:0},{n:406,title:'Washroom',x:5,z:0},
+ {n:403,title:'Quiet dorm',x:-5,z:-6},{n:407,title:'Mess hall',x:5,z:-6}
 ];
 const hidingSpots=[
- [-5.41,3.84,'bedding'],[-2.87,8.51,'locker'],[6.83,5.38,'bag'],[6.83,6.42,'drawer'],
- [-4.51,.11,'bag'],[-6.83,.42,'drawer'],[6.83,-.62,'bag'],[6.83,.42,'drawer'],
- [-5.41,-8.16,'bedding'],[-2.87,-3.49,'locker'],[6.83,-6.62,'bag'],[6.83,-5.58,'drawer']
+ [-5.41,3.84,'bedding'],[-2.87,8.51,'locker'],[-6.83,5.38,'bag'],[-6.83,6.42,'drawer'],
+ [-4.51,.11,'bag'],[-6.83,.42,'drawer'],[-5.41,-2.16,'bedding'],[-2.87,-2.51,'locker'],
+ [-5.41,-8.16,'bedding'],[-2.87,-3.49,'locker'],[-6.83,-6.62,'bag'],[-6.83,-5.58,'drawer']
 ];
 function buildHostel(){
  const {T,V,PI,scene,shader,Batch,canvas,rect,rand,doors,lights,fuses,glow,fans}=H;
@@ -65,7 +65,11 @@ function buildHostel(){
    P.box(sign*.061,1.05,-.63,.04,.225,.084,0xa48c59,4);
    P.ball(sign*.13,1.06,-.63,.069,.053,.053,0xceb381,4);
   }
-  let panel=P.build();panel.position.set(x,0,c+1.49);doors.push({x,z:c,panel,t:1})
+  if(s>0){
+   P.box(-.118,1.34,0,.054,.245,1.52,0x423c36,4);
+   P.label('LOCKED',-.153,1.34,0,.84,.172,-PI/2,'#672719','#f0e3bc');
+  }
+  let panel=P.build();panel.position.set(x,0,c+(s>0?0:1.49));doors.push({x,z:c,panel,t:s>0?0:1,locked:s>0})
  }
  // Deform a grid in metres so blankets roll over the sides of the mattresses.
  function blanket(x,y,z,color){
@@ -290,9 +294,32 @@ function buildHostel(){
   G.box(1.455+a*.14,1.488,-10.619,.108,.295,.082,0x716e54,4);
   G.box(1.455+a*.14,1.735,-10.62,.065,.04,.024,0xff7137,6);
  }
+ // Second machine is physically separate: on the corridor side of the locked laundry.
+ G.box(1.615,.739,7.92,.55,1.47,1.16,0x684331,4);rect(1.615,7.92,.55,1.16);
+ for(let i=0;i<6;i++)G.box(1.325,.31+i*.086,7.92,.026,.045,.89,shadow);
+ G.label('GENERATOR',1.323,1.248,7.92,.986,.205,-PI/2,'#33221a','#e4d5b4');
+ G.rod(1.268,.954,7.92,.077,.23,metal,4,0,PI/2);
+ G.box(1.158,.954,7.92,.069,.083,.351,0x42291e,3);
  G.label('FUSES',1.467,2.06,-10.909,.606,.157);
  G.box(1.46,1.30,-10.54,.38,.057,.09,0x86452b,4);
  G.build();
+ // One altered object in each dorm after its corresponding fuse is recovered.
+ H.ledgerChanges=[];
+ for(let i=0;i<3;i++){
+  const L=new Batch(),z=6-i*6;
+  if(i===1){
+   L.box(-4.53,.862,z+.576,.83,.036,.46,0x68695d,4);
+   L.rod(-4.53,.896,z+.56,.18,.045,ivory,11);
+   L.rod(-4.53,.93,z+.56,.144,.024,0x965d2a,11);
+  }else{
+   L.box(-3.69,1.76,z-2.89,.957,1.058,.031,0xb39f7c,11);
+   L.label(i?'DUTY BOOK':'CHECKED OUT',-3.69,2.103,z-2.866,.83,.138,0,'#d2be91','#4a3528');
+   L.label('AARAV',-3.69,1.78,z-2.864,.685,.183,0,'#d1c09f',i?'#224132':'#692819','ink');
+   L.box(-3.69,1.785,z-2.836,.772,.029,.014,i?0x263b32:0x792b1b,11,0,0,-.117);
+   for(let j=0;j<3;j++)L.box(-3.69,1.428+j*.072,z-2.858,.69-.07*j,.014,.006,0x736143,11);
+  }
+  const change=L.build();change.visible=false;H.ledgerChanges.push(change);
+ }
  for(let i=0;i<mapRooms.length;i++){
   G=new Batch();
   let {x,z}=mapRooms[i],s=Math.sign(x);
@@ -313,7 +340,8 @@ function buildHostel(){
   table(s*6.83,z,1.015,1.85);
   papers(s*6.92,.846,z-.526,4);lamp(s*6.85,z+.632);
   if(i%2===1)canvasBag(6.83,z-.62);
-  if(i!==0&&i!==4){
+  if(i===0||i===4)canvasBag(-6.83,z-.62);
+  {
    G.box(s*6.83,.626,z+.42,.97,.224,.65,0x6a4530,3);
    G.box(s*6.306,.64,z+.42,.06,.048,.22,metal,4);
   }
@@ -344,7 +372,8 @@ function buildHostel(){
     G.rod(-3.82,1.96,z-1.844,.071,.318,0x9eb9ac,4)
    }
   }else if(i===2){
-   for(let f of [-1,1]){
+   bed(-5.41,z-2.16,false);locker(-2.87,z-2.51,1);
+   for(let f of [1]){
     for(let j=0;j<3;j++){
      const xx=-3.27-j*1.61,zz=z+2.54*f;
      G.box(xx,1.152,zz,1.56,2.298,.416,0x503222,3);rect(xx,zz,1.57,.55);
@@ -364,14 +393,6 @@ function buildHostel(){
   }else if(i===1){
    for(let f of [-1,1])for(let a=0;a<3;a++){
     const xx=3.52+1.18*a,zz=z+f*2.286;
-    if(f===-1&&a===0){
-     G.box(xx,.59,zz,1.09,1.18,1.08,0x755332,4);rect(xx,zz,1.09,1.08);
-     for(let i=0;i<6;i++)G.box(xx,.24+i*.083,zz+.554,.86,.035,.05,shadow);
-     G.label('GENERATOR',xx,1.01,zz+.554,.94,.19,0,'#382c1d','#e4d5b4');
-     G.rod(xx,.796,zz+.647,.064,.26,metal,4,PI/2);
-     G.box(xx,.8,zz+.79,.33,.069,.083,0x42291e,3);
-     continue;
-    }
     G.box(xx,.605,zz,1.088,1.21,1.075,0x939d97,4);rect(xx,zz,1.092,1.114);
     G.rod(xx,.526,zz-f*.55,.418,.082,metal,4,PI/2);
     G.rod(xx,.526,zz-f*.609,.336,.052,0x263538,4,PI/2);

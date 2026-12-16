@@ -28,10 +28,10 @@ public final class PowerChainTest {
         for(int seed=0;seed<512;seed++){
             boolean single=(seed&1)==0,hard=(seed&2)!=0;
             PowerChain chain=new PowerChain(new Random(seed),hard);
-            Match.Player box=at(0,1.45,-9.7),gen=at(1,3.55,4.9),desk=at(0,-3.4,.11);
+            Match.Player box=at(0,1.45,-9.7),gen=at(1,.5,8.2),desk=at(0,-3.4,.11);
             long t=50000;
             int picked=0;
-            int mask=0;
+            int mask=0,rooms=0;
             String layout="";
             while(chain.phase<PowerChain.BOARD){
                 check(!chain.view(t,single).has("note"),"early note leak");
@@ -49,12 +49,13 @@ public final class PowerChainTest {
                     check(chain.phase*8+chain.found==old,"wrong floor");
                     p.floor=4;chain.act(p,20+n,0,chain.revision,single,t);
                     if(old==chain.phase*8+chain.found)continue;
-                    check((mask&(1<<(n/2)))==0,"same room twice");
-                    mask|=1<<(n/2);layout+=n+",";break;
+                    check((mask&(1<<n))==0,"same spot twice");
+                    if(picked>0&&picked<=3)rooms|=1<<(n/4);
+                    mask|=1<<n;layout+=n+",";break;
                 }
                 check(++picked<=5&&old!=chain.phase*8+chain.found,"stalled");
             }
-            check(picked==5&&chain.found==7,"missing key, fuse or note");layouts.add(layout);
+            check(rooms==7&&picked==5&&chain.found==7,"missing key, fuse or note");layouts.add(layout);
             JSONObject v=chain.view(t,single);
             int[] f=solve(v.getString("note"));orders.add(Arrays.toString(f));
             chain.act(box,32,f[0],chain.revision-1,single,t);check(chain.installed==0,"stale");
@@ -68,7 +69,7 @@ public final class PowerChainTest {
             check(chain.phase==PowerChain.SWITCH,"unwired");
             chain.act(gen,34,0,chain.revision,single,t);check(chain.phase==4,"pull with no latch");
             if(single){
-                gen=at(0,3.55,4.9);
+                gen=at(0,.5,8.2);
                 chain.act(box,33,0,chain.revision,true,t);
                 t+=hard?9001:15001;
                 chain.act(gen,34,0,chain.revision,true,t);check(chain.phase==4,"expired latch");
@@ -80,7 +81,7 @@ public final class PowerChainTest {
                 chain.act(gen,34,0,chain.revision,false,t+650);check(chain.phase==4,"short hold");
                 chain.act(gen,34,0,chain.revision,false,t+1200);check(chain.phase==4,"stale holder");
                 t+=2000;chain.heartbeat(box,true,t);chain.heartbeat(box,true,t+500);t+=800;
-                chain.act(at(0,3.55,4.9),34,0,chain.revision,false,t);check(chain.phase==4,"same player");
+                chain.act(at(0,.5,8.2),34,0,chain.revision,false,t);check(chain.phase==4,"same player");
             }
             chain.act(gen,34,0,chain.revision,single,t);
             check(chain.phase==5&&chain.noise==2,"generator");

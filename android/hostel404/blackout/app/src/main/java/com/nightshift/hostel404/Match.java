@@ -149,6 +149,7 @@ final class Match {
     }
     // This checks the building boundary. The clients also slide along the furniture.
     private boolean inside(double x,double z){
+        if(power!=null&&x>1.78&&z>=-11)return false;
         if(Math.abs(x)<1.95 && z>-10.98&&z<10.98)return true;
         if(stage>=2 && Math.abs(x)<3.95 && z< -11.02 && z> -16.98)return true;
         if(stage>=2 && Math.abs(x)<.93&&z>=-11.05&&z<=-10.94)return true;
@@ -219,7 +220,7 @@ final class Match {
         return true;
     }
     private void openCopy(Player p,int spot,int revision,long t){
-        if(stage!=3||!p.read||p.floor!=4||Math.abs(p.x)<=2.1)return;
+        if(stage!=3||!p.read||p.floor!=4||p.x>=-2.1)return;
         if(Math.abs(p.z-(6-6*(spot/4)))>=2.97)return;
         if(dist(p,PowerChain.X[spot],PowerChain.Z[spot])>=1.68)return;
         if(!ledger.open(people.indexOf(p),people.size(),spot,revision))return;

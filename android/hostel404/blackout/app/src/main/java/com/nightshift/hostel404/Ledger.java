@@ -7,7 +7,7 @@ import org.json.JSONObject;
 /** Private, paired occupancy rubbings. A page alone never contains a gate digit. */
 final class Ledger {
     private static final String[] SEALS={"KITE","BELL","MOON","LEAF","OWL"};
-    private final int[] order={0,1,2,3,4}, lockers={1,5,9};
+    private final int[] order={0,1,2,3,4}, lockers={1,7,9};
     private final String[][] paper=new String[2][5];
     private final int packets, extras;
     private int recovered, shared;

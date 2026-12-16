@@ -161,7 +161,7 @@ const Game=(()=>{
  function clip(x,z){
   const r=.249;
   if(player.floor===4&&x< -1.12&&z>10.42&&z<11.3)return true;
-  if(player.floor!==4||z>10.69)return true;
+  if(player.floor!==4||z>10.69||x>1.78&&z>=-11)return true;
   if(Math.abs(x)>7.73||z>10.69||z<-16.69)return true;
   if(z< -10.64&&z> -11.38&&Math.abs(x)<1.14&&state.stage<2)return true;
   for(const b of H.solids){
@@ -209,7 +209,7 @@ const Game=(()=>{
   if(grid.phase===3)near(32,1.46,-10.7,'Open fuse box',1.9);
   if(grid.phase===4){
    near(33,1.46,-10.7,grid.single?'Latch switch':holding?'Holding…':'Hold switch',1.9);
-   if(player.z>3.05)near(34,3.55,3.84,'Pull starter',1.66);
+   if(player.z>6.9&&player.x<1.8)near(34,1.56,7.92,'Pull starter',1.66);
   }
   if(grid.phase===6)near(35,-4.51,.11,'Reset backup',1.55);
   if(state.stage>=2)near(7,0,-14.68,'Read register',2.35);
@@ -359,6 +359,7 @@ const Game=(()=>{
  }
  function moveDoor(dt){
   for(const D of H.doors){
+   if(D.locked)continue;
    let close=Math.hypot(cam.position.x-D.x,cam.position.z-D.z)<2.46;
    for(const a of group.values())if(a.visible&&Math.hypot(a.position.x-D.x,a.position.z-D.z)<2.46)close=true;
    D.t+=clamp(((close?1:0)-D.t),-dt*1.71,dt*2.12);
@@ -434,6 +435,7 @@ const Game=(()=>{
    H.fuses.forEach(f=>f.visible=false);shader.others.value.forEach(v=>v.y=-50);
    warden.visible=true;warden.position.set(-.14,.02,-2.48);warden.rotation.y=PI;warden.walk(dt,0,t)
   }
+  H.ledgerChanges.forEach((obj,i)=>obj.visible=active&&!!(state.fuses&(1<<i)));
   Echo.update(ms,active);
   const report=state?.phase==='won';
   Campus.update(active?player:report?{floor:0,z:-30}:{floor:4,z:9});
@@ -467,7 +469,7 @@ const Game=(()=>{
   for(let [i,m] of mapRooms.entries()){
    room(m.x,m.z,6,6);
    g.fillStyle='#c8cebf';g.fillText(String(m.n),X(m.x),Y(m.z)-8);
-   g.font='13px Text';g.fillText(m.title,X(m.x),Y(m.z)+12,85);g.font='16px Mono';
+   g.font='13px Text';g.fillText(m.x>0?"LOCKED":m.title,X(m.x),Y(m.z)+12,85);g.font='16px Mono';
    g.fillRect(X(Math.sign(m.x)*2)-3,Y(m.z)-11,6,22);
   }
   g.fillStyle='#ff826d';g.fillText('404',ox,Y(-14));

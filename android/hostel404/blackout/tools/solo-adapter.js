@@ -10,7 +10,14 @@ function shuffled(values){
  return values;
 }
 function startCircuit(now,hard){
- const places=shuffled([0,1,2,3,4,5]).slice(0,5).map(i=>2*i+Math.floor(Math.random()*2));
+ const spare=[];
+ const locations=shuffled([0,4,8]).map(i=>{
+  const [fuse,...rest]=shuffled([i,i+1,i+2,i+3]);
+  spare.push(...rest);
+  return fuse;
+ });
+ shuffled(spare);
+ const places=[spare[0],...locations,spare[1]];
  const order=shuffled([5,10,15]);
  const k=Math.floor(Math.random()*3),a=(k+1)%3,b=(k+2)%3;
  const [low,high]=order[a]<order[b]?[a,b]:[b,a];
@@ -21,7 +28,7 @@ function startCircuit(now,hard){
 }
 function circuitView(r,now){
  function clue(i){
-  const spot=r.places[i],room=Math.floor(spot/2);
+  const spot=r.places[i],room=2*Math.floor(spot/4);
   return hidingSpots[spot][2]+' '+landmarks[room]+(r.hard?'':' ('+mapRooms[room].n+')');
  }
  const tag=[0,1,2].find(i=>!(r.found&(1<<i)))??0;
@@ -29,7 +36,7 @@ function circuitView(r,now){
   'Tag '+(tag+1)+': check the '+clue(tag+1)+'.',
   'A torn wiring note is in the '+clue(4)+'.',
   'At the box beside 404, fit A, B, C in order. '+r.note,
-  'Arm the switch beside 404, then pull the laundry starter.',
+  'Arm the switch beside 404, then pull the stair-landing starter.',
   'Hide in a side room. If the circuit dies, the reading desk has a backup.',
   'Main line burnt out. Reset the emergency feed under the reading desk in 402.',
   'Emergency lights on. The register is inside 404.'][r.phase];
@@ -74,7 +81,7 @@ function recordCase(code){
   for(const i of shuffled([0,1,2,3,4,5,6,7,8]).slice(0,count))b[i]=a[i]==='x'?'o':'x';
   return {seal,before:a.join(''),after:b.join('')};
  });
- return {seals:names.slice(0,4),rows:rows.sort((a,b)=>a.seal.localeCompare(b.seal)),spots:shuffled([1,5,9]),found:0};
+ return {seals:names.slice(0,4),rows:rows.sort((a,b)=>a.seal.localeCompare(b.seal)),spots:shuffled([1,7,9]),found:0};
 }
 function bookView(r){
  const {found,seals,rows,spots}=r.file;
@@ -87,7 +94,7 @@ function retrieveRecord(r,p,data){
  const file=r.file,spot=data.item-40;
  if(!r.read||file.found===2||data.bookRev!==file.found||spot!==file.spots[file.found])return '';
  const [x,z]=hidingSpots[spot];
- if(Math.abs(p.x)<=2.1||Math.abs(p.z-(6-6*Math.floor(spot/4)))>=2.97||Math.hypot(p.x-x,p.z-z)>=1.68)return '';
+ if(p.x>=-2.1||Math.abs(p.z-(6-6*Math.floor(spot/4)))>=2.97||Math.hypot(p.x-x,p.z-z)>=1.68)return '';
  file.found++;
  return file.found===1?'First rubbing. Find the other copy.':'Both copies recovered. Compare them in your case file.';
 }
@@ -110,14 +117,14 @@ function useItem(r,p,data,now){
  const atBox=p.z> -11&&near(1.46,-10.7,1.95);
  if(i>=20&&i<32&&r.phase<=2){
   const spot=i-20,[x,z]=hidingSpots[spot];
-  if(Math.abs(p.x)<=2.1||Math.abs(p.z-(6-6*Math.floor(spot/4)))>=2.97||!near(x,z,1.68))return '';
+  if(p.x>=-2.1||Math.abs(p.z-(6-6*Math.floor(spot/4)))>=2.97||!near(x,z,1.68))return '';
   return searchSpot(r,spot,now);
  }
  if(i===32&&r.phase===3&&atBox)return wire(r,data.amps,now);
  if(i===33&&r.phase===4&&atBox){
-  r.latch=now+(r.hard?9000:15000);return 'Latched. Run to the laundry generator.';
+  r.latch=now+(r.hard?9000:15000);return 'Latched. Run to the stair generator.';
  }
- if(i===34&&r.phase===4&&near(3.55,3.84,1.7)&&p.z>3.05){
+ if(i===34&&r.phase===4&&near(1.56,7.92,1.7)&&p.z>6.9&&p.x<1.8){
   if(r.latch<=now)return 'Latch the switch beside 404 first.';
   r.phase=5;r.engine=now;r.latch=0;r.noise++;r.warden.alarm(now,6);
   return 'Generator roaring! Hide in a room, away from the hall.';
