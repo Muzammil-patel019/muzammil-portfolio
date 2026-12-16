@@ -231,3 +231,12 @@ header{margin-top:clamp(2px,1.4vh,20px)} header .tag{font-size:11px;letter-spaci
 #pipes .slim{margin:0;color:#ffe4b5}
 #pipes #high{background:#493e2d}
 #pipes #low{background:#19363a}
+
+.tuner{background:repeating-linear-gradient(#0c211d,#0c211d 3px,#0d2621 4px);padding:15px;border:1px solid #526957;border-radius:8px;text-align:center;color:#b6ebc7}
+.dial{display:flex;align-items:center;justify-content:space-between;margin:10px 0;font:clamp(19px,4vw,30px) Mono}
+.dial button{border:1px solid #819e89;border-radius:50%;background:#142f28;color:#ccf8d8;width:44px;height:44px;font-size:25px}
+#dial{display:block;width:100%;accent-color:#ffb66e;height:32px;background:none;padding:0}
+.tuner #air{margin:6px auto 0;font-size:14px;color:#ceedd7}
+#stationClues{font:14px Mono;color:#e4cba5}
+
+#transmit:disabled{background:#222e2b;border:1px solid #53615d;color:#b4beba}

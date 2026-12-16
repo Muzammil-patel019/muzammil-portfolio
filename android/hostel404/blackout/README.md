@@ -1,4 +1,4 @@
-# Hostel 404 · Blackout 0.11 development build
+# Hostel 404 · Blackout 0.12 development build
 
 A first-person Android playtest for 2–8 people on one local network. Play solo to explore the hostel. The host runs the game in an Android WebView and serves the same 3D client to friends' browsers. The APK contains all textures, models, typefaces, scripts, and sounds. No account, cloud server, or internet connection is required to play.
 
@@ -8,7 +8,7 @@ See the [technical audit and playtest plan](PLAYTEST-0.3.md) for the engine deci
 
 1. Install the development APK on the host phone. The app is labelled **Hostel 404 · Blackout Dev** and installs alongside the published 0.2 game. Use the Dev icon to host this version. For USB debugging on a connected, authorised device, use the following command in the download folder.
 
-       adb install "Blackout-0.11.0-dev.apk"
+       adb install "Blackout-0.12.0-dev.apk"
 
 2. Turn on the host's hotspot and have friends join it. Alternatively, use one private Wi-Fi network that lets devices communicate. The app does not turn on the hotspot for you.
 3. Tap **Host a game**, enter a nickname, then **Create room**. Keep the app open in the foreground. Guests scan the lobby QR code in their camera and open the local HTTP link in a modern WebGL-capable browser. Guests may also type the full address shown under the QR. Everyone should rotate their phone to landscape.
@@ -72,7 +72,13 @@ Open the menu to adjust look speed, sound, and graphics quality. Use **Low** to 
 3. Restore power at the fuse box to the right of Room 404. Walk through the door and read the register on the desk.
 4. Tell the others the digits you see and their positions. Compare pages to assemble the four-digit code. In solo mode you get all four digits. If a guest leaves, the remaining players share the missing digits.
 5. Turn back toward the stairs and enter the code on the keypad there. This powers the gate relay.
-6. Finish any remaining records. On G walk through the lobby and cross the rain court. Enter the watch office and check the desk. Walk around it and out through the opposite door. Everyone must come to the centre of the north gate under the EXIT sign. The gate slides open when the whole team is in place.
+6. Finish any remaining records. On G walk through the lobby and cross the rain court. Enter the watch office and check the desk. Walk around it and out through the opposite door. For the original exit, everyone gathers at the centre of the north gate under the EXIT sign. The gate slides open when the whole team is in place.
+
+## Alternate escape · Last transmission
+
+Find Building B on the east side of the rain court. From the hostel lobby head right, then enter under the radio tower. You can explore before restoring power. The cassette on 3 gives the whole MHz reading and the pump log on the roof gives the decimal. Check the shared journal for both clues. Each new round picks a frequency.
+
+After the relay and six records, gather everyone inside Studio B. Face the console, tap **Tune transmitter** and use the slider or plus and minus buttons. When the signal locks, tap **Broadcast the roll call**. This fictional transmitter works without using the microphone. The broadcast ending reflects whether you solved Three Knocks. Solo players can use either exit.
 
 ## Build
 

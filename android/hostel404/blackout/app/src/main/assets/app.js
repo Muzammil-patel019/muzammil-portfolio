@@ -115,7 +115,7 @@ function help(){
  'Walk with the stick or WASD. Drag to look. Hold Shift or toggle R to run. L or F switches the light. E interacts. M opens the map. H repeats the tutorial.',
  'Find six pieces of Aarav’s last night in any order. Search the courtyard, floors 1, 2, 3 and 5, and the roof. Follow the amber markers on the map.',
  'On 4, take three fuses and restore power beside Room 404. Your first fuse wakes the Warden. Walk in darkness to avoid her.',
- 'Read the register. Combine the digits and enter the code by the stairs to power the gate. Go downstairs to G. Pass the desk in the courtyard and gather at the gate.'
+ 'Read the register. Combine the digits and enter the code by the stairs to power the gate. Go downstairs to G. Gather at the north gate or tune Studio B east of the watch office.'
  ].map((s,i)=>`<div class="step"><b>0${i+1}</b>${s}</div>`).join('')+button('understood','Got it'));
  on('understood',hide);
 }
@@ -289,7 +289,7 @@ function objective(){
   'Restore power beside 404',
   state.scatter?'Inspect a record or the register':'Read the register in 404',
   state.pin==='––––'?(state.scatter?'Inspect any record':'Read your page in 404'):'Power the gate on 04',
-  state.evidence!==111?'Recover records · '+bits(state.evidence)+'/6':'Courtyard gate · '+n+'/'+state.players.length,
+  state.evidence!==111?'Recover records · '+bits(state.evidence)+'/6':'Gate · '+n+'/'+state.players.length+' or Studio B',
   'The last roll call'
  ][state.stage]
 }
@@ -302,8 +302,8 @@ function taskHint(){
   'Find the fuse box to the right of the red door. Face it and restore power.',
   state.scatter?'Look for the carbon copy tucked into any record. The register in 404 works too.':'Room 404 is open. Walk in and read the book on the desk.',
   state.scatter?'Inspect any record for a private copy. Share the digits or say them aloud. Enter the code by the stairs on 4.':'Read your page in 404. Say the digits in their positions. The keypad is at the opposite end of the corridor.',
-  state.evidence!==111?'Find the missing records. Follow the amber squares on each floor map.':'Walk out through the ground lobby. Pass the watch office and gather under the EXIT sign.',
-  'The gate is opening.'
+  state.evidence!==111?'Find the missing records. Follow the amber squares on each floor map.':'Gather at the north gate or in Studio B east of the watch office. Tune the transmitter using the cassette and pump log.',
+  state.broadcast?'Rescue is on the way.':'The gate is opening.'
  ][state.stage]
 }
 function menu(){
@@ -332,11 +332,53 @@ function listPlayers(){
  const next=roster(state.players,state.host);
  if($('register').dataset.last!==next){$('register').dataset.last=next;$('register').innerHTML=next;bindRemove()}
 }
+function stationClue(i){
+ if(i===3&&state.band!=null)return ' The cassette label reads “B · '+state.band+'.? MHz”.';
+ if(i===6&&state.decimal!=null)return ' Under the pump readings someone wrote “Studio B · last digit '+state.decimal+'”.';
+ return '';
+}
+function studioPanel(){
+ show('B · Campus FM',`<div class="tuner">
+ <div class="meta">Emergency transmitter · 04:04</div>
+ <div class="dial"><button id="bandDown" aria-label="Lower frequency">−</button>
+ <output id="frequency"></output><button id="bandUp" aria-label="Raise frequency">+</button></div>
+ <input type="range" min="881" max="1079" step="2" value="979" id="dial" aria-label="FM frequency">
+ <p id="air" aria-live="polite"></p></div>
+ <p id="stationClues"></p><div class="meta" id="stationStatus"></div>
+ <button class="btn primary" id="transmit">Broadcast the roll call</button>`);
+ const dial=$('dial');
+ dial.oninput=()=>{
+  const offset=Math.abs(+dial.value-(state.band*10+state.decimal));
+  if(offset===0){tone(440,440,.26,.14);tone(660,660,.32,.14,.14)}
+  else if(offset<=4)tone(290,340,.17,.15);
+  else tone(120+(+dial.value-881)*2,85,.062,.08);
+  syncStudio()
+ };
+ on('bandDown',()=>{dial.stepDown();dial.oninput()});
+ on('bandUp',()=>{dial.stepUp();dial.oninput()});
+ on('transmit',()=>send('transmit',{dial:dial.value}));
+ syncStudio();
+}
+function syncStudio(){
+ if(!$('dial'))return;
+ const v=+$('dial').value,here=state.players.filter(p=>p.studio&&!p.away).length;
+ const signal=state.band*10+state.decimal;
+ const line=v===signal?'“Control to Hostel 404. Read the names. We’re listening.”':
+  v===979?'“Admissions close on August fourth.” The same sentence repeats.':
+  v===911?'A child counts backwards. He stops at your room number.':
+  Math.abs(v-signal)<=4?'A human voice breaks through the rain…':'Rain and static.';
+ const fields={frequency:(v/10).toFixed(1)+' MHz',air:line,
+  stationClues:'Cassette · '+(state.band??'find on 3')+'   /   Pump log · '+(state.decimal==null?'find on roof':'.'+state.decimal),
+  stationStatus:state.stage<4?'Power the gate relay on 4':state.evidence!==111?'Records · '+bits(state.evidence)+'/6':
+   'In studio · '+here+'/'+state.players.length+' · '+(v===signal?'Signal locked':'Tune to the two clues')};
+ for(const [key,text] of Object.entries(fields))if($(key).textContent!==text)$(key).textContent=text;
+ $('transmit').disabled=state.stage!==4||state.evidence!==111||here!==state.players.length||v!==signal;
+}
 function journal(){
  const pages=Campus.clues.map((clue,i)=>{
   if(!(state.evidence&(1<<i)))return '';
   const [,,title,line]=clue;
-  return '<article><div class="meta">'+Campus.names[i]+'　/　'+title+'</div><p>'+line+'</p></article>';
+  return '<article><div class="meta">'+Campus.names[i]+'　/　'+title+'</div><p>'+line+stationClue(i)+'</p></article>';
  }).join('');
  show('Aarav’s file · '+bits(state.evidence)+'/6','<div class="journal">'+(pages||'<p>Records you and your friends find will appear here. Check the amber marks on the map.</p>')+'</div><button class="btn" id="backMap">Back to map</button>');
  on('backMap',openMap);
@@ -499,7 +541,7 @@ function play(){
 function syncGame(old){
  const me=state.players.find(p=>p.id===state.me),before=old?.players?.find(p=>p.id===state.me);
  if(old)Game.tick(old);
- syncCalls(old);syncPipes();
+ syncCalls(old);syncPipes();syncStudio();
  if(state.scatter && old && old.discovered!==state.discovered){
   knock(1);
   if($('blankMap')&&!uncharted(Game.player.floor))openMap();
@@ -514,7 +556,7 @@ function syncGame(old){
  const here=missing.includes(floor);
  let task=objective(),detail='';
  if(uncharted(floor))detail='Explore to uncover your map';
- else if(state.stage===5)detail='Keep walking. Don’t look back.';
+ else if(state.stage===5)detail=state.broadcast?'Stay on the line.':'Keep walking. Don’t look back.';
  else if(floor===4&&state.stage<4){
   detail=state.stage===0?mapRooms.filter((r,i)=>(state.targets&~state.fuses)&1<<i).map(m=>m.n).join(' / '):state.stage===3&&state.pin!=='––––'?state.pin.split('').join('  '):'Records · '+bits(state.evidence)+'/6';
  }else if(state.scatter && state.stage===3 && state.pin!=='––––'){
@@ -525,7 +567,7 @@ function syncGame(old){
   detail=floor===0?'Watch office · courtyard':'Map · amber square';
  }else if(missing.length){
   detail='Search · '+missing.map(i=>i===6?'Roof':i||'G').join(' / ');
- }else detail=state.stage===4?'G · past the watch office':'Return to floor 4';
+ }else detail=state.stage===4?'G · gate or radio studio':'Return to floor 4';
  if(state.pipe && state.pipe.caller!==state.me && !uncharted(floor)){
   detail='Answer at another record · '+Math.ceil(state.pipe.remaining/1000)+'s';
  }
@@ -541,12 +583,14 @@ function syncGame(old){
 function ending(){
  scene('end');Game.leave();
  const count=state.players.length;
- const line=state.freed
+ const line=state.broadcast
+  ? (state.freed?'Aarav reads the last name himself. At sunrise Ma hears both sons on the radio. ':'You read the names into the microphone. A voice from the empty booth reads yours. ')+ 'At dawn the rescue bus arrives. Its radio is still tuned to '+state.band+'.'+state.decimal+' MHz.'
+  : state.freed
   ? 'The last knock comes from inside the gate. Aarav steps into the rain. At sunrise, Ma finds two pairs of muddy shoes outside her door. For the first time in years, both beds are empty.'
   : state.answered
   ? 'Six records cleared your name. The camera counted '+(count+1)+' leaving. On the bus home, a boy in your red shirt takes the seat beside you. He knocks three times on the glass.'
   : 'Six records cleared your name. Only '+count+' left through the gate. At dawn the watchman finds a new photo under his door. The boy at the back is still waiting for you to answer.';
- $('content').innerHTML=`<header>${tag('Night report')}${soundButton()}</header><section class="final"><small>D Wing　/　04 AUG　 ·　DAWN</small><h2>${state.freed?'Both sons home':state.answered?'One followed':'No reply'}</h2><p id="epilogue">${line}</p>
+ $('content').innerHTML=`<header>${tag('Night report')}${soundButton()}</header><section class="final"><small>D Wing　/　04 AUG　 ·　DAWN</small><h2>${state.broadcast?'Last transmission':state.freed?'Both sons home':state.answered?'One followed':'No reply'}</h2><p id="epilogue">${line}</p>
  <div class="stats"><div><b>${clock(state.elapsed)}</b><small>Time</small></div><div><b>${count}</b><small>Escaped</small></div><div><b>${state.encounters}</b><small>Caught</small></div></div>
  ${state.host?button('again','Play again','key')+(state.solo?'':button('lobby','Back to lobby','','')):'<p>Waiting for the next game…</p>'}
  <button id="quit" class="slim">${state.host?'Return to title':'Leave room'}</button></section>`;

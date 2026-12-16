@@ -53,7 +53,7 @@ public class MatchTest {
     JSONObject travel(int player,int floor,double x,double z)throws Exception{
         return act(player,"state","edition",edition,"hits","0","floor",""+floor,"x",""+x,"z",""+z);
     }
-    JSONObject escape(int... crew)throws Exception{
+    JSONObject escape(boolean studio,int... crew)throws Exception{
         int leader=crew[0];
         for(int who:crew)for(int n=3;n>=0;n--)travel(who,n,1,16);
         for(int who:crew)travel(who,0,0,-32);
@@ -65,11 +65,24 @@ public class MatchTest {
         for(int n=5;n>=0;n--)travel(leader,n,1,16);
         ok(travel(leader,0,0,-32).getInt("stage")==4,"one missing still locked");
         ok(use(leader,10,0,-22,"").getInt("evidence")==111,"all records");
-        ok(travel(leader,0,0,-32).getInt("stage")==5,"gate opens");
+        if(studio){
+            JSONObject s=snapshot(leader);
+            int dial=s.getInt("band")*10+s.getInt("decimal");
+            ok(dial>=881 && dial<=1079 && dial%2==1,"FM dial range");
+            String[] tx={"edition",edition,"dial",""+dial};
+            ok(act(leader,"transmit",tx).getInt("stage")==4,"cannot transmit outside studio");
+            travel(leader,0,12,-24);
+            if(crew.length>1)ok(act(leader,"transmit",tx).getInt("stage")==4,"wait for teammates");
+            for(int who:crew)if(who!=leader)travel(who,0,10,-23);
+            ok(act(leader,"transmit","edition",edition,"dial","900").getInt("stage")==4,"wrong frequency");
+            ok(act(leader,"transmit","edition","-1","dial",""+dial).getInt("stage")==4,"stale broadcast");
+            s=act(leader,"transmit",tx);
+            ok(s.getInt("stage")==5 && s.getBoolean("broadcast"),"studio exit");
+        }else ok(travel(leader,0,0,-32).getInt("stage")==5,"gate opens");
         clock+=3300;
         return snapshot(leader);
     }
-    void play(int count)throws Exception{
+    void play(int count,boolean studio)throws Exception{
         JSONObject s=start(count);
         int mask=s.getInt("targets"),first=Integer.numberOfTrailingZeros(mask);
         ok(use(0,first,0,9,"").getInt("fuses")==0,"remote pickup");
@@ -108,9 +121,10 @@ public class MatchTest {
         s=use(0,8,-1.32,9.27,pin.toString());
         ok(s.getInt("stage")==4,"unlock");
         if(count>1)ok(s.getString("phase").equals("playing"),"wait for everyone");
-        s=escape(java.util.stream.IntStream.range(0,count).toArray());
+        s=escape(studio,java.util.stream.IntStream.range(0,count).toArray());
         ok("won".equals(s.getString("phase")),"finish");
         s=act(0,"start");
+        ok(!s.has("broadcast")&&!s.has("band")&&!s.has("decimal"),"transmitter reset");
         ok(s.getString("teamPage").equals("––––") && s.getInt("stage")==0 && s.getInt("evidence")==0 && !s.has("ghost") && !s.has("witness"),"replay");
         ok(pickup(first,0).getInt("fuses")==0,"ignore stale input");
         ok("home".equals(act(0,"close").getString("phase")),"close");
@@ -210,7 +224,7 @@ public class MatchTest {
         String a=host.getString("pin"),b=snapshot(2).getString("pin");
         ok(a.matches("[0-9]–[0-9]–") && b.matches("–[0-9]–[0-9]"),"reassigned notes");
         use(0,8,-1.32,9.27,""+a.charAt(0)+b.charAt(1)+a.charAt(2)+b.charAt(3));
-        ok(escape(0,2).getString("phase").equals("won"),"escape after removal");
+        ok(escape(false,0,2).getString("phase").equals("won"),"escape after removal");
         act(0,"start");
         act(2,"leave","edition",edition);
         act(0,"remove","id","2","edition",edition);
@@ -367,7 +381,7 @@ public class MatchTest {
     public static void main(String[] args)throws Exception{
         MatchTest test=new MatchTest();
         test.pipes();test.signals();test.radio();test.campus();test.scattered();test.carbonCopies();
-        for(int n=1;n<=8;n++)for(int i=0;i<10;i++)test.play(n);
+        for(int n=1;n<=8;n++)for(int i=0;i<10;i++)test.play(n,i%2==0);
         test.recovery();
         test.patrol();
         test.stealth();

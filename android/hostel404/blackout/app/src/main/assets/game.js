@@ -91,6 +91,7 @@ const Game=(()=>{
   if(!enabled())return;
   interaction();if(obj===-1)return;
   reach=1;
+  if(obj===9){studioPanel();return}
   if(obj>=10){
    const [, ,title,line]=Campus.clues[player.floor];
    if(!(state.evidence&(1<<player.floor)))Echo.recall(player.floor);
@@ -194,6 +195,7 @@ const Game=(()=>{
   if(player.floor!==4){
    const [x,z,name]=Campus.clues[player.floor];
    near(10+player.floor,x,z,name,2.3);
+   if(player.floor===0&&player.z> -25.5)near(9,12,-25.8,'Tune transmitter',2.45);
   }else{
   if(state.stage===0)mapRooms.forEach((m,i)=>{
    if((state.targets&~state.fuses)&(1<<i))near(i,Math.sign(m.x)*6.65,m.z,'Take fuse')
@@ -205,7 +207,7 @@ const Game=(()=>{
   if(candidate!==obj){
    obj=candidate;by('use').hidden=obj<0;by('actionText').textContent=label;by('focus').classList.toggle('active',obj>=0)
   }
-  const loc=uncharted(player.floor)?'Unknown':player.z>10.69?'Stairwell · '+player.floor:player.floor===4?here():("Floor "+player.floor+" · "+(player.floor===6?"Roof":player.floor===0?"Ground":"Hostel"));if(by('location').textContent!==loc)by('location').textContent=loc;
+  const loc=uncharted(player.floor)?'Unknown':player.floor===0&&player.x>8&&player.z< -19&&player.z> -27?'B  /  Radio studio':player.z>10.69?'Stairwell · '+player.floor:player.floor===4?here():("Floor "+player.floor+" · "+(player.floor===6?"Roof":player.floor===0?"Ground":"Hostel"));if(by('location').textContent!==loc)by('location').textContent=loc;
  }
  function enter(){
   Haunting.reset();
@@ -227,6 +229,10 @@ const Game=(()=>{
   if(!active)return;
   if(state.stage===5&&!finishAt){
    finishAt=performance.now();hide();reset();
+   if(state.broadcast){
+    by('dawn').textContent='Hostel 404, we hear you. Stay on this frequency.';
+    [330,494,659].forEach((hz,i)=>tone(hz,hz,.36,.2,i*.37));
+   }
    by('dawn').classList.add('open');
    tone(75,42,2.7,.26);knock(3);
   }
@@ -384,8 +390,13 @@ const Game=(()=>{
    cam.position.set(player.x,Campus.elevation(player)+1.59+.032*bob+.006*Math.sin(2*t),player.z);
    cam.rotation.set(player.b+.003*bob,player.a,.006*roll,'YXZ');
    if(finishAt){
+    if(state.broadcast){
+     cam.position.set(12,Campus.elevation(player)+1.7,-21-3.1*shot);
+     cam.rotation.set(-.05-.14*shot,0,0,'YXZ');
+    }else{
     cam.position.set(0,Campus.elevation(player)+1.6+.02*Math.sin(t*7),-30.5-6*shot*shot);
     cam.rotation.set(.085-.08*shot,0,0,'YXZ');
+    }
    }
    hand.visible=!finishAt;
    hand.position.set(.237+.014*roll-.05*stride,-.174+.008*bob+.004*Math.sin(t*2)-.039*stride-.085*grasp,-.382-.009*bob-.048*grasp);

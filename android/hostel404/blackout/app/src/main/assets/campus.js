@@ -131,7 +131,7 @@ const Campus=(()=>{
    box(j*4.6,h/2-1,z-18,4.55,h,5,0x122032);
    for(let r=1;r<h-2;r+=2.6)for(const s of [-1,1])if(Math.sin(j*7+r*s)>.2)box(j*4.6+s,r,z-15.48,.89,.81,.07,0xdba966,23);
   }
-  if(roof)block(0,z-d/2,w,.2,1.14,steel);else {gate();watchOffice()}
+  if(roof)block(0,z-d/2,w,.2,1.14,steel);else {gate();watchOffice();studio()}
   if(!roof){
    for(let i=-4;i<=4;i++)for(let j=0;j<6;j++){
     if(i===0&&j===0)continue;
@@ -199,6 +199,7 @@ const Campus=(()=>{
      vec3 p=position;
      p.y=mod(p.y-tick*9.,11.)-.26*tip;p.x+=.045*tip;
      if(ground>.5&&abs(p.x)<3.25&&abs(p.z)<3.55&&p.y<3.32)p.y=-1.;
+     if(ground>.5&&abs(p.x-12.)<4.4&&abs(p.z)<4.4&&p.y<3.4)p.y=-1.;
      vec4 v=modelViewMatrix*vec4(p,1.);
      alpha=.31*smoothstep(0.,.55,p.y)*(1.-smoothstep(10.4,11.,p.y))*(1.-smoothstep(2.,15.,length(v.xyz)));
      gl_Position=projectionMatrix*v;
@@ -210,6 +211,46 @@ const Campus=(()=>{
   return dome;
  }
  const leaves=[],artifacts=[];
+ // Building B has two approaches, from the watch office and the hostel.
+ function studio(){
+  const wall=0x2f5155,trim=0xc88e56;
+  box(12,.01,-23,8,.02,8,0x625248,22);
+  block(12,-27,8.15,.2,3.2,wall);
+  block(16,-23,.2,8,3.2,wall);
+  for(const side of [-1,1]){
+   block(8,-23+side*2.55,.2,3,3.2,wall);
+   block(12+side*2.55,-19,3,.2,3.2,wall);
+   box(8,1.26,-23+side*1.06,.26,2.52,.1,trim);
+   box(12+side*1.06,1.26,-19,.1,2.52,.26,trim);
+   box(12+side*2.55,1.8,-18.88,1.94,1.32,.06,0x132733);
+   for(let j=-2;j<=2;j++)box(12+side*2.55+j*.42,1.8,-18.83,.04,1.35,.06,trim);
+  }
+  box(12,2.87,-19,2.1,.7,.2,wall);
+  box(8,2.87,-23,.2,.7,2.1,wall);
+  box(12,3.28,-23,8.8,.2,8.8,steel);
+  for(let j=0;j<3;j++)box(12,3.14,-21-j*1.8,2.2,.06,.16,0xffc686,23);
+  label(layers[0],'B   /   RADIO STUDIO',12,2.83,-18.84,3.3);
+  label(layers[0],'B   /   RADIO STUDIO',7.84,2.83,-23,3.3,-PI/2);
+  label(layers[0],'ON AIR',12,2.34,-26.86,2.1);
+  // Rooftop aerial and obstruction lamp.
+  b.rod(15,y+6.5,-26,.065,6.4,steel,20);
+  for(let i=0;i<4;i++)box(15,9-i*.65,-26,1.5+i*.26,.06,.06,ivory);
+  b.ball(15,y+9.8,-26,.14,.14,.14,0xff4b31,23);
+  bench(10,-20.1);shelves(15.34,-22.2);
+  desk(12,-25.8,4.4);
+  box(12,1.18,-25.88,2.86,.64,.57,0x17232b);
+  box(12,1.28,-25.58,1.98,.19,.04,0xffbb65,23);
+  for(let i=-8;i<=8;i++){
+   box(12+i*.11,1.28,-25.55,.02,i%3?.05:.14,.02,0x38312b);
+   box(12+i*.14,1.04,-25.55,.072,.11,.12,i%4?ivory:0xb14b2e);
+  }
+  for(const side of [-1,1]){
+   const x=12+side*1.8;
+   box(x,1.32,-25.8,.64,.92,.56,0x2a2528);
+   for(const h of [1.14,1.51])b.ball(x,y+h,-25.5,.21,.18,.04,0x667888,20);
+   for(let i=0;i<7;i++)box(12+side*2.91,1.16+i*.21,-26.82-i%2*.05,1.23,.13,.12,0x58312d+i*0x020201);
+  }
+ }
  function watchOffice(){
   // Two open doorways leave a through route around either side of the desk.
   for(const side of [-1,1]){
@@ -376,6 +417,10 @@ const Campus=(()=>{
   if(!n){
    rect(-16.5,-35,33,24);
    rect(-2.72,-26,5.44,6);
+   rect(8,-27,8,8);
+   g.fillStyle='#ffd18d';g.fillText('B',X(12),Y(-23));
+   g.fillText('Radio studio',X(12)+89,Y(-23));
+   g.fillRect(X(12)-7,Y(-25.8)-3,14,6);
    g.fillStyle='#9fe0c5';g.fillText('EXIT',X(0),Y(-32));
   }
   rect(-8,-11,16,22);rect(-2,11,4,6);

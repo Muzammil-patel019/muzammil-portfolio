@@ -24,7 +24,8 @@ final class Match {
     private String pattern;
     private boolean sharedPattern,freed;
     private static final int[] RECORD_X={0,-6,6,-6,0,6,0},RECORD_Z={-23,-5,-5,5,0,5,-6};
-    private boolean scattered;
+    private boolean scattered,broadcast;
+    private int frequency;
     private int sharedDigits;
     private int evidence,edition,run,nextId,targets,fuses,stage,encounters;
     private boolean solo;
@@ -96,12 +97,13 @@ final class Match {
         return null;
     }
     private void lobby(){
-        caller=null;freed=false;
+        caller=null;freed=broadcast=false;frequency=0;
         scattered=false;phase="lobby";edition++;gateTime=0;sharedDigits=0;evidence=stage=fuses=targets=encounters=0;notice="";start=finished=0;warden=null;witness=-1;
         for(int i=0;i<people.size();i++)people.get(i).reset(i);
     }
     private void begin(long t){
         lobby();run++;phase="playing";start=t;
+        frequency=881+2*random.nextInt(100);
         pin=String.valueOf(1000+random.nextInt(9000));
         // One fuse in each pair of rooms. The side varies on every run.
         for(int i=0;i<3;i++)targets|=1<<(i*2+random.nextInt(2));
@@ -158,6 +160,15 @@ final class Match {
         }
         p.a=read(args.get("a"),p.a,-6.29,6.29);p.b=read(args.get("b"),p.b,-1.5,1.5);
         if(args.containsKey("lamp"))p.lamp="1".equals(args.get("lamp"));
+    }
+    private boolean inStudio(Player p){
+        return p.floor==0 && p.x>8.2 && p.x<15.8 && p.z< -19.2 && p.z> -26.8;
+    }
+    private void transmit(Player me,int dial,long t){
+        if(stage!=4 || evidence!=111 || !inStudio(me) || me.z<=-25.5 || dist(me,12,-25.8)>=2.45)return;
+        for(Player p:people)if(!inStudio(p)||t-p.seen>8000)return;
+        if(dial!=frequency){say("Only static. Check the cassette and the pump log.",t);return;}
+        broadcast=true;gateTime=t;stage=5;say("",t);
     }
     private boolean atGate(Player p){return p.floor==0 && p.z< -30 && Math.abs(p.x)<3;}
     private boolean atPanel(Player p){return p.floor==4&&p.z<=10.69&&p.z>7.32&&Math.abs(p.x)<2;}
@@ -328,6 +339,7 @@ final class Match {
             }
             if(stage<5)move(me,args,t);
             checkPipe(t);
+            if(op.equals("transmit"))transmit(me,number(args.get("dial")),t);
             if(op.equals("pipe"))pipe(me,args,t);
             if(!solo && stage<5 && op.equals("signal") && t>=me.stunUntil){
                 int kind=number(args.get("kind"));
@@ -350,6 +362,9 @@ final class Match {
             .put("elapsed",start==0?0:(finished!=0?finished:t)-start).put("notice",t<noticeUntil?notice:"")
             .put("danger",me.dangerSince==0?0:Math.max(1,t-me.dangerSince)).put("stun",Math.max(0,me.stunUntil-t));
         checkPipe(t);
+        if((evidence&8)!=0)state.put("band",frequency/10);
+        if((evidence&64)!=0)state.put("decimal",frequency%10);
+        if(broadcast)state.put("broadcast",true);
         if(freed)state.put("freed",true);
         if(caller!=null){
             JSONObject pipe=new JSONObject().put("id",pipeId).put("caller",caller.id)
@@ -372,7 +387,7 @@ final class Match {
             JSONObject info=new JSONObject().put("name",p.name).put("id",p.id).put("away",t-p.seen>8000);
             if(phase.equals("playing")||phase.equals("won"))
                 info.put("floor",p.floor).put("x",p.x).put("z",p.z).put("a",p.a).put("b",p.b).put("lamp",p.lamp)
-                    .put("hits",p.hits).put("ready",atGate(p)).put("read",p.read);
+                    .put("hits",p.hits).put("studio",inStudio(p)).put("ready",atGate(p)).put("read",p.read);
             if(phase.equals("playing") && stage<5 && t<p.signalUntil && t-p.seen<=8000){
                 JSONObject mark=new JSONObject().put("kind",p.signal).put("until",p.signalUntil-start);
                 if(!scattered || (me.discovered & (1<<p.signalFloor))!=0)

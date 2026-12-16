@@ -29,6 +29,15 @@ collect=>{
     if(!document.querySelector(".journal").textContent.includes(title))throw Error("Missing journal page");
     document.getElementById("backMap").click();hide();
    }
+   if(next===0&&!collect){
+    walk(0,-16);walk(12,-16);walk(12,-24.35);
+    Game.check();
+    if(document.getElementById('actionText').textContent!=='Tune transmitter')throw Error('No Studio B console');
+    document.getElementById('use').click();
+    if(!document.querySelector('#transmit:disabled'))throw Error('Early broadcast');
+    hide();
+    walk(12,-23);walk(3.5,-23);walk(3.5,-16);walk(0,-16);
+   }
    visited.push(next);
    walk(0,p.z);walk(0,9.4);
   }

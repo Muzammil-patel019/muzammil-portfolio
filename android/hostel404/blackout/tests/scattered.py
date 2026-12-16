@@ -1,5 +1,5 @@
 """Two rendered clients with scripted positions and real LAN actions."""
-import math
+import math, os
 from browser import click, errors, join_pair, opts, sync_playwright, use, wait
 
 
@@ -103,14 +103,32 @@ def play(browser, radio_test=None):
     move(guest,0,0,-32)
     wait(host,"state.evidence===111 && state.stage===4")
     stairs(host,0)
-    move(host,0,0,-32)
+    studio = os.getenv('STUDIO')
+    if studio:
+        move(host,0,12,-24.4)
+        host.evaluate('Game.player.a=0')
+        wait(host,"document.getElementById('actionText').textContent==='Tune transmitter'")
+        click(host,'use')
+        wait(host,"!!document.getElementById('dial')")
+        host.evaluate("""()=>{
+            const dial=document.getElementById('dial');
+            dial.value=state.band*10+state.decimal;
+            dial.oninput();
+        }""")
+        assert host.locator('#transmit').is_disabled()
+        move(guest,0,10,-23)
+        wait(host,"!document.getElementById('transmit').disabled")
+        host.locator('#transmit').tap()
+        print("Broadcast the recovered frequency with both players in Studio B")
+    else:
+        move(host,0,0,-32)
     for page in (host, guest):
         wait(page,"state.phase==='won'")
-        assert page.locator('.final h2').text_content()=='Both sons home'
+        assert page.locator('.final h2').text_content()==('Last transmission' if studio else 'Both sons home')
     click(host,'again')
     for page in (host, guest):
         wait(page,"state.run===2 && state.scatter && state.phase==='playing'")
-        assert page.evaluate("!state.freed && !state.pipe && !state.discovered && !state.evidence && state.pin==='––––' && state.teamPage==='––––'")
+        assert page.evaluate("!state.broadcast && state.band===undefined && state.decimal===undefined && !state.freed && !state.pipe && !state.discovered && !state.evidence && state.pin==='––––' && state.teamPage==='––––'")
     print("Escaped together and reset personal maps, copies and shares")
 
 
