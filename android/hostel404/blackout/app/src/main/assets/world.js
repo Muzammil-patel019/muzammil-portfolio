@@ -417,17 +417,25 @@ function buildHostel(){
 // The head uses the same shader, shadows and reflections as the rest of the scene.
 // Jacket order and casting slots stay stable across rematches.
 const cast=[
- {name:'Kabir',skin:0x965535,jaw:1.19,nose:1.23,brow:-.004,beard:.6,style:'curls',trim:0x293338},
- {name:'Meera',skin:0xb67552,jaw:.86,nose:.88,brow:.002,beard:0,style:'bun',trim:0xd6bd94},
- {name:'Arjun',skin:0xb77c53,jaw:1.12,nose:1.12,brow:-.002,beard:.94,style:'turban',trim:0x222835},
- {name:'Tara',skin:0x834933,jaw:1.03,nose:1.05,brow:.004,beard:0,style:'bob',trim:0xecd393},
- {name:'Zoya',skin:0xc38965,jaw:.91,nose:.94,brow:0,beard:0,style:'cap',trim:0xf3cdb6},
- {name:'Dev',skin:0x79432c,jaw:1.14,nose:1.18,brow:-.003,beard:.24,style:'headphones',trim:0xd9ad64},
- {name:'Neil',skin:0xa97254,jaw:1.03,nose:1.04,brow:0,beard:.74,style:'beanie',trim:0x324656},
- {name:'Isha',skin:0xab6746,jaw:.95,nose:.84,brow:.003,beard:0,style:'braid',trim:0x782c30}
+ {name:'Kai',skin:0x98593b,jaw:1.21,nose:1.24,brow:-.004,beard:.33,style:'curls',trim:0x293338,
+  hair:0x241916,iris:0x976132,tilt:.11,open:.88,arch:.002,smile:.002,chin:.004,cheek:.004},
+ {name:'Mia',skin:0xd79979,jaw:.83,nose:.84,brow:.001,beard:0,style:'bun',trim:0x627782,
+  hair:0x7a3925,iris:0x548679,tilt:.08,open:1.18,arch:.006,smile:.003,chin:.007,cheek:.003},
+ {name:'Leon',skin:0xbd876b,jaw:1.18,nose:1.08,brow:-.005,beard:.88,style:'sweep',trim:0x222835,
+  hair:0x3c2822,iris:0x63859b,tilt:-.05,open:.82,arch:.007,smile:-.003,chin:-.006,cheek:-.003},
+ {name:'Tara',skin:0x804934,jaw:.96,nose:1.15,brow:.003,beard:0,style:'bob',trim:0x518579,
+  hair:0x301f2a,iris:0x8d532c,tilt:.16,open:1.09,arch:.005,smile:.001,chin:-.004,cheek:.005},
+ {name:'Zoya',skin:0xe0ac8b,jaw:.93,nose:.9,brow:-.002,beard:0,style:'cap',trim:0xf3cdb6,
+  hair:0x432b24,iris:0x527968,tilt:-.09,open:1.12,arch:.003,smile:.004,chin:.004,cheek:.002},
+ {name:'Ezra',skin:0x74412b,jaw:1.07,nose:1.22,brow:.001,beard:.12,style:'headphones',trim:0xd9ad64,
+  hair:0x191517,iris:0xab6632,tilt:.05,open:.96,arch:.004,smile:.004,chin:-.003,cheek:-.002},
+ {name:'Neil',skin:0xb97d57,jaw:1.04,nose:1.04,brow:-.002,beard:.55,style:'beanie',trim:0x324656,
+  hair:0x38241c,iris:0x685237,tilt:-.1,open:1.08,arch:.006,smile:-.002,chin:-.008,cheek:.002},
+ {name:'Luna',skin:0xc68968,jaw:.88,nose:.87,brow:.002,beard:0,style:'braid',trim:0x782c30,
+  hair:0x241c23,iris:0x66482d,tilt:.18,open:.89,arch:.003,smile:.002,chin:.002,cheek:.006}
 ];
 function styling(b,role,random){
- const {T,PI}=H,ink=0x16161b,hair=role.style==='bob'?0x361c19:0x201a19;
+ const {T,PI}=H,ink=0x16161b,hair=role.hair;
  const ball=(x,y,z,w,h,d,c,r=0)=>b.ball(x,y,z,w,h,d,c,11,0,0,r);
  const ring=(x,y,z,w,h,c)=>b.form(new T.TorusGeometry(1,.078,5,30),x,y,z,w,h,.026,c,11);
  const hat=role.style;
@@ -447,30 +455,14 @@ function styling(b,role,random){
  if(hat==='bun'){
   ball(0,.298,.031,.068,.066,.063,hair);
   for(let i=-3;i<=3;i++)ball(i*.014,.308,.053,.022,.039,.052,ink,.18*i);
-  ball(0,.185,-.13,.0028,.003,.002,0x8f211e);
+
  }
  if(hat==='curls'){
   for(let i=0;i<158;i++){
-   const a=i*2.4,v=Math.sqrt((i+.5)/86)*1.44;
+   const a=i*2.4,v=Math.acos(1-(i+.5)/159)*.97;
    const r=.012+random()*.012;
-   ball(.086*Math.sin(a)*Math.sin(v),.18+.098*Math.cos(v)+.034*Math.cos(a)+.015*random(),
+   ball(.086*Math.sin(a)*Math.sin(v),.191+.102*Math.cos(v)+.031*Math.cos(a)+.014*random(),
     -.031-.106*Math.cos(a)*Math.sin(v),r,r*1.18,r,[ink,0x271c19,0x33231e][i%3]);
-  }
- }
- if(hat==='turban'){
-  ball(0,.239,-.026,.11,.094,.138,0x202843);
-  for(const s of [-1,1])for(let k=0;k<5;k++)
-   ball(.045*s,.199+k*.014,-.032,.069,.035,.135,[0x232c48,0x303853,0x252c46][k%3],-.45*s);
-  // Taper the whiskers to the jaw instead of using a solid chin piece.
-  for(let i=-19;i<=19;i++){
-   const u=i/19,x=.062*u,m=Math.abs(u);
-   const y=.073+.042*m*m,z=-.133+.05*m*m;
-   const end=.014+.063*m*m+.006*random();
-   b.line([[x,y,z],[x*.99,(y+end)*.5,z+.005],[x*.97,end,z+.019]],.0039,hair,11);
-  }
-  for(const s of [-1,1]){
-
-   b.line([[s*.001,.093,-.136],[s*.019,.09,-.133],[s*.03,.081,-.126],[s*.039,.068,-.118]],.0055,hair,11);
   }
  }
  if(hat==='cap'){
@@ -502,7 +494,7 @@ function styling(b,role,random){
    ball(.086+.042*Math.sin(i*.2)+.007*(i%2),.133-i*.022,-.017-.013*i,r,.033,r,hair,i%2?.5:-.5);
   }
   ball(.107,-.174,-.2,.018,.01,.018,role.trim);
-  ball(0,.185,-.13,.004,.004,.002,0xae2329);
+
   ball(.016,.115,-.142,.0025,.0025,.0025,0xffd590);
  }
 }
@@ -529,7 +521,7 @@ function portrait(parent,skin,ghost,id){
  const style=role?.style;
  const sx=ghost?.108:.112,sy=.107,sz=.108;
  const add=(x,y,z,rx,ry,rz,c,k=15)=>b.ball(x,y,z,rx,ry,rz,c,k);
- const hair=ghost?0x181619:style==='bob'?0x45261b:0x221b1a;
+ const hair=ghost?0x181619:role.hair;
  const q=faceMesh.attributes.position;
  b.form(faceMesh,0,-.63,.035,sx,sy,sz,skin,15);
  for(let i=0;i<q.count;i++){
@@ -537,7 +529,7 @@ function portrait(parent,skin,ghost,id){
   const spot=(u,v,w,h)=>Math.exp(-(((x-u)/w)**2+((y-v)/h)**2));
   const socket=spot(.31,7.28,.245,.159),cheek=spot(.495,7,.22,.18);
   const lip=spot(0,6.63,.236,.064),nose=spot(.095,6.91,.065,.038);
-  const beard=ghost?0:role.beard*Math.max(0,Math.min(1,(6.74+x*.43-y)*6))*(1-spot(0,6.68,.32,.22));
+  const beard=ghost?0:role.beard*Math.max(0,Math.min(1,(6.72+x*.35-y)*6))*(1-spot(0,6.65,.29,.126));
   const front=Math.max(0,Math.min(1,(z-.54)*2.7));
   if(role){
    const jaw=spot(.42,6.51,.52,.41),bridge=spot(.01,7,.17,.23);
@@ -545,26 +537,57 @@ function portrait(parent,skin,ghost,id){
    b.pos[3*i+2]-=.045*(role.nose-1)*bridge;
    b.pos[3*i+1]-=.045*(role.jaw-1)*spot(0,6.26,.45,.25);
    b.pos[3*i+1]+=role.brow*.8*spot(.27,7.48,.24,.12);
-   b.pos[3*i+1]+=(id%3-1)*.003*spot(.22,6.63,.09,.09);
+   // Sculpt the eyelid opening around the eye centre and lift the outer corners.
+   const lid=spot(.31,7.28,.24,.12);
+   b.pos[3*i+1]+=lid*sy*((y-7.28)*(role.open-1)+(x-.31)*role.tilt);
+   b.pos[3*i+1]+=role.chin*spot(0,6.27,.5,.22);
+   b.pos[3*i+2]-=role.cheek*cheek;
+   b.pos[3*i+1]+=(role.smile+(id===4?q.getX(i)*.009:0))*spot(.24,6.63,.13,.092);
+   b.pos[3*i+2]-=lip*(id===3||id===5?.004:.001);
   }
   if(y<6.13)b.pos[3*i+1]-=.066*Math.min(1,(6.13-y)/.42);
+  // Fractional skin material selects fine freckles in face coordinates.
+  if(role&&(id===1||id===4))b.kind[i]=15.25;
   const light=(y<6.14?.63:1)*(.14+.86*occlusion**1.6)*(1-front*(socket*(ghost?.88:.37)+.54*nose+.69*beard));
   b.color[i*3]*=light*(1+front*(.07*cheek-.14*lip));
   b.color[i*3+1]*=light*(1-front*((role&&!role.beard?.69:.56)*lip+.06*cheek));
   b.color[i*3+2]*=light*(1-front*.42*lip);
   b.uv[i*2]=q.getX(i);b.uv[i*2+1]=y;
  }
+ if(role){
+  // Match light and shadow to the sculpted surface, keeping the shared head immutable.
+  const sculpt=faceMesh.clone();
+  sculpt.setAttribute('position',new T.Float32BufferAttribute(b.pos,3));
+  sculpt.computeVertexNormals();
+  b.nrm=Array.from(sculpt.attributes.normal.array);
+  sculpt.dispose();
+ }
  for(const sign of [-1,1]){
   const x=.31*sx*sign,y=.149;
-  add(x,y,-.101,.017,.016,.017,ghost?0x241b19:0x938371);
-  add(x,y,-.1165,.0064,.0064,.0016,ghost?0xcde5dc:0x39231a,ghost?6:15);
+  if(role){
+   const irisX=x+(id%2?-.0017:.0017),irisY=y+.0002;
+   add(x,y,-.101,.017,.016,.017,0x998982);
+   add(irisX,irisY,-.1164,.0069,.0069,.0016,0x231d1b);
+   add(irisX,irisY,-.1176,.0055,.0055,.0012,new T.Color(role.iris).multiplyScalar(.48).getHex());
+   add(irisX,irisY,-.1187,.0039,.004,.0007,0x090708);
+   add(irisX-.002,irisY+.002,-.1196,.001,.001,.0008,0xe8dfd1,6);
+   const edge=.013*role.tilt;
+   b.line([[sign*.019,y-edge,-.116],[sign*.031,y+.005*role.open,-.119],
+    [sign*.043,y+.004*role.open+edge*.6,-.117],[sign*.052,y+.001+edge,-.112]],role.beard?.00085:.0012,0x371f1b,11);
+   const h=.166+role.brow+(sign===1&&[0,4,5].includes(id)?.004:0);
+   for(let j=0;j<(role.beard?4:3);j++){
+    const top=h+j*.0013;
+    b.line([[.015*sign,top,-.124],[.034*sign,top+role.arch*.75,-.122],
+     [(.047+j*.001)*sign,top+role.arch,-.115],[.06*sign,h-.002,-.106]],.00118,hair,11);
+   }
+   continue;
+  }
+  add(x,y,-.101,.017,.016,.017,0x241b19);
+  add(x,y,-.1165,.0064,.0064,.0016,0xcde5dc,6);
   add(x,y,-.118,.0034,.0036,.0008,0x090809);
   add(x-.002,y+.002,-.12,.0012,.0012,.001,0xfef3cf,6);
-  if(role){
-   b.line([[sign*.019,.149,-.116],[sign*.031,.154,-.119],[sign*.043,.154,-.117],[sign*.051,.15,-.112]],.00095,0x371f1b,11);
-  }
-  for(let j=0;j<(role?.beard?4:3);j++){
-   const h=.166+j*.0014+(role?.brow||0);
+  for(let j=0;j<3;j++){
+   const h=.166+j*.0014;
    b.line([[.015*sign,h,-.124],[.034*sign,h+.005,-.122],[(.049+j*.002)*sign,h+.005,-.114],[(.056+j*.003)*sign,.165,-.106+j*.002]],.00135,hair,11);
   }
   if(ghost){
@@ -579,12 +602,12 @@ function portrait(parent,skin,ghost,id){
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
  if(role)styling(b,role,random);
  const long=style==='bob';
- const covered=['beanie','turban','cap','curls'].includes(style);
+ const covered=['beanie','cap','curls'].includes(style);
  const lock=(angle,u,extra)=>{
   const front=Math.cos(angle),wave=Math.sin(angle*7+3*u);
-  const end=1.65-.55*front-(ghost?.27:.045)*Math.max(front,0)**4+.13*Math.sin(angle*2);
-  const phi=u*(covered?Math.min(end,.74+.83*(1-front)):style==='bun'||long||style==='braid'?1.72-.84*front:end);
-  const a=angle+(ghost?.09*wave:long?.16*wave:1.26*(1-u)+.104*wave);
+  const end=1.65-.55*front-(ghost?.27:style==='sweep'?.23:.12)*Math.max(front,0)**4+.13*Math.sin(angle*2);
+  const phi=u*(covered?Math.min(end,.74+.83*(1-front)):style==='bun'||long||style==='braid'?1.72-(ghost?.84:.72)*front:end);
+  const a=angle+(ghost?.09*wave:long?.16*wave:(style==='sweep'?2.12:1.26)*(1-u)+.104*wave);
   const r=1+extra+.02*wave;
   return [r*.093*Math.sin(a)*Math.sin(phi),.158+r*(ghost?.135:.146)*Math.cos(phi),-.025-r*.125*Math.cos(a)*Math.sin(phi)];
  };
@@ -615,7 +638,7 @@ function portrait(parent,skin,ghost,id){
    const v=new T.Vector3().fromBufferAttribute(pos,k).lerp(center,u**5*.97);
    pos.setXYZ(k,v.x,v.y,v.z);
   }
-  b.form(strand,0,0,0,1,1,1,[hair,0x292220,0x191819,0x100f12][i%4],11);
+  b.form(strand,0,0,0,1,1,1,ghost?[hair,0x292220,0x191819,0x100f12][i%4]:new T.Color(hair).multiplyScalar([1,1.34,.69,.88][i%4]).getHex(),11);
  }
  b.build(pivot);return pivot;
 }

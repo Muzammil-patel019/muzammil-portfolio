@@ -22,10 +22,10 @@ with sync_playwright() as pl:
   const g=sheet.getContext('2d');
   r.setPixelRatio(1);r.setSize(540,585,false);
   cam.traverse(o=>{if(o.isMesh||o.isSprite)o.layers.disableAll()});
-  cam.position.set(0,1.64,-6.63);cam.rotation.set(-.043,0,0);
-  cam.aspect=360/390;cam.fov=30;cam.updateProjectionMatrix();
+  cam.position.set(0,1.692,-6.63);cam.rotation.set(-.022,0,0);
+  cam.aspect=360/390;cam.fov=22;cam.updateProjectionMatrix();
   cam.getWorldDirection(shader.eyeDir.value);
-  shader.torch.value=.77;shader.power.value=.42;
+  shader.torch.value=.65;shader.power.value=.48;
   shader.mirrorOn.value=shader.shadows.value=0;
   for(let i=0;i<8;i++){
    const person=makePerson(i,cast[i].name);

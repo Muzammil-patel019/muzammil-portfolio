@@ -323,6 +323,13 @@ const H=(()=>{
     color*=k==15.?.72:.82;
     if(k==15.){
       color*=.966+.064*noise(Q*172.);
+      if(K>15.125){
+        vec2 cell=Q*29.;
+        float seed=noise(floor(cell));
+        float band=1.-smoothstep(.04,.17,abs(Q.y-7.06));
+        float dotMask=1.-smoothstep(.12,.32,length(fract(cell)-.5));
+        color*=1.-vec3(.24,.38,.42)*band*dotMask*step(.69,seed)*(1.-smoothstep(.46,.62,abs(Q.x)));
+      }
       color+=vec3(.08,.052,.034)*pow(shine,12.)*L;
     }
   }
