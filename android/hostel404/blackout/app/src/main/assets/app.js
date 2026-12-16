@@ -116,6 +116,7 @@ function help(){
  'Stay on floor 4. Check the map for your next clue. Face a drawer, bag, bed or locker up close to search it.',
  'Use the brass key and three fuses. The damaged note fixes one slot. Compare the other two ratings. Wrong wiring attracts the Warden.',
  'Hold the switch beside 404 while a friend pulls the stair-landing starter. Alone, latch it and run. Hide off the corridor when the engine starts.',
+ 'The PA reads two names. One is made up. If yours is called, stop for five seconds. Leave your flashlight as it is.',
  'Doors creak. Running draws her closer. If the keys stop rattling, turn off the light and stay away from the dorm entrance. Watch the warning text if sound is off.',
  'If she catches you alone, the night ends. With friends, knock from 404. Restore backup power and lift the latch outside the room to free a friend.',
  'Recover dropped satchels at the diamond on the map. Reconnect within 30 seconds to keep your items. Later, rejoin the same night empty-handed.',
@@ -598,6 +599,7 @@ function play(){
  <div id="focus"></div><div id="pad"><div id="knob"></div></div>
  ${circle('run','run','Toggle sprint')}${circle('torch','torch','Toggle flashlight')}
  <button id="use" hidden>${icon('hand')}<span id="actionText"></span></button>
+ <div id="pageCall" hidden role="status"><b id="calledNames"></b><span id="callRule"></span></div>
  <div id="warning" hidden>Walk with your light off</div>
  <div id="lesson" aria-live="polite"></div><div id="dawn">Six witnesses. One voice left.</div>
  <div id="caught" hidden>She found you.</div>
@@ -609,6 +611,25 @@ function play(){
  </section>`;
  on('knockBack',()=>send('knock'));
  on('signal',callMenu);on('menu',menu);on('radioStatus',Radio.toggle);Radio.draw();Game.enter();
+}
+function pageCall(old){
+ const pa=state.pa,panel=$('pageCall');
+ panel.hidden=!pa;
+ if(!pa)return;
+ if(!old?.pa){
+  tone(231,205,.2,.05,0,'sawtooth');
+  [391,493,587].forEach((frequency,i)=>tone(frequency,frequency,.23,.124,.21*i,'triangle'));
+ }
+ if(pa.outcome&&pa.outcome!==old?.pa?.outcome){
+  if(pa.outcome==='heard'){tone(640,87,.46,.26);knock(1)}
+  else tone(523,262,.39,.11);
+ }
+ panel.classList.toggle('called',pa.mine&&!pa.outcome);
+ const label='PA  /  '+pa.names;
+ let rule=pa.mine?(pa.lead?'Stop now · leave your light as it is':'Stay still · don’t touch the light · '+Math.ceil(pa.left/1000)+'s'):'Only the named student must stop';
+ if(pa.outcome)rule=pa.outcome==='heard'?'She heard you. Move away.':pa.outcome==='clear'?'The speaker clicks off. Move.':'The speaker goes quiet.';
+ if($('calledNames').textContent!==label)$('calledNames').textContent=label;
+ if($('callRule').textContent!==rule)$('callRule').textContent=rule;
 }
 function syncGame(old){
  const me=state.players.find(p=>p.id===state.me),before=old?.players?.find(p=>p.id===state.me);
@@ -623,6 +644,7 @@ function syncGame(old){
   $('knockBack').disabled=state.knockWait>0;
   return;
  }
+ pageCall(old);
  syncCalls(old);syncPipes();syncStudio();
  if(state.scatter && old && old.discovered!==state.discovered){
   knock(1);

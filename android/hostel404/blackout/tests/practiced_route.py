@@ -54,6 +54,13 @@ drive="""async ([tx,tz,radius,room,landing])=>{
   if(steps.length){face(steps[0]);key('keydown')}
   while(steps.length&&(!landing||state.stage<5)){
    await new Promise(requestAnimationFrame);
+   if(state.phase==='lost')throw Error('Caught during route');
+   if(state.pa?.mine&&!state.pa.outcome){
+    key('keyup');
+    while(state.pa&&!state.pa.outcome)await new Promise(requestAnimationFrame);
+    if(state.pa?.outcome==='heard')throw Error('PA violation');
+    prev=pose();still=0;key('keydown');
+   }
    const d=distance(prev,pose());
    if(d>.28)throw Error("Displacement exceeds normal walk physics: "+d);
    total+=d;still=d<.001?still+1:0;prev=pose();

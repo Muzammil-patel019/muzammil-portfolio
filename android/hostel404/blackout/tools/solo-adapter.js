@@ -141,6 +141,24 @@ function home(){
  <div class="bar"><button id="help" class="slim">${icon('help')}How to play</button></div></section>`;
  bindSound();on('help',help);on('solo',()=>chooseNight(difficulty=>send('start',{difficulty})));
 }
+function paView(r,p,now){
+ if(!r.pa&&bits(r.found)>=2){
+  const fake=shuffled(['Ira','Rafi','Niki','Vijay','Tanvi','Reva','Kabir','Arya','Adi'])[0];
+  r.pa={names:shuffled(['You',fake]).join(' / '),freeze:now+1800,end:now+6800,outcome:''};
+ }
+ const call=r.pa;
+ if(!call||now>=call.end+1750)return;
+ if(now<call.freeze){call.x=p.x;call.z=p.z;call.lamp=p.lamp}
+ else if(!call.outcome){
+  if(now>=call.end)call.outcome='clear';
+  else if(p.lamp!==call.lamp||Math.hypot(p.x-call.x,p.z-call.z)>.085||p.running){
+   call.outcome='heard';
+   r.warden.alarm(now,Math.max(-9,Math.min(6,p.z)));
+  }
+ }
+ return {mine:true,names:call.names,lead:Math.max(0,call.freeze-now),
+   left:Math.max(0,call.end-Math.max(now,call.freeze)),outcome:call.outcome};
+}
 function send(op='state',data={}){
  if(op==='close'){Game.leave();state=null;home();return}
  const now=performance.now();
@@ -152,7 +170,9 @@ function send(op='state',data={}){
  if(op==='answer'&&r.read)r.answered=true;
  const p=op==='start'||now<r.stun?{floor:4,x:-.58,z:9.34,a:0,b:-.052,lamp:op==='start'}:{...Game.player};
  let notice='';
+ let pa=paView(r,p,now);
  const warden=r.warden?.advance(now,p,r.shield)||{};
+ if(pa&&!pa.lead&&!pa.outcome)warden.inReach=false;
  if(warden.inReach){
   r.danger??=now;
   if(now-r.danger>=1700){
@@ -168,8 +188,9 @@ function send(op='state',data={}){
  }
  Object.assign(p,{hits:r.hits,ready:p.floor===4&&p.z>=9.6&&p.z<=10.69&&Math.abs(p.x)<1.2,avatar:0,studio:false,id:0,read:r.read,name:'You',away:false});
  if(r.stage===4&&p.ready){r.stage=5;r.gateTime=now}
+ if(!pa&&!r.pa)pa=paView(r,p,now);
  const old=state;
- state={run,edition:run,scatter:false,discovered:127,evidence:0,answered:r.answered,solo:true,host:true,
+ state={pa,run,edition:run,scatter:false,discovered:127,evidence:0,answered:r.answered,solo:true,host:true,
    phase:r.lost?'lost':r.stage===5&&now-r.gateTime>=3200?'won':'playing',players:[p],me:0,
    stage:r.stage,grid:circuitView(r,now),targets:0,fuses:r.found,pin:'––––',teamPage:'––––',book:r.stage>=3?bookView(r):null,
    encounters:r.hits,elapsed:now-r.start,notice,...warden,witness:bits(r.found)>=2,sighting:bits(r.found)>=2?String(run):null,

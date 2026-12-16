@@ -9,8 +9,8 @@ const adapter=src('tools/solo-adapter.js');
 const game=vm.createContext({});
 vm.runInContext([floor,patrol,adapter,
  'function bits(n){return n.toString(2).split("1").length-1}',
- 'globalThis.api={recordCase,bookView,hidingSpots,startCircuit,circuitView,useItem}'].join('\n'),game);
-const {recordCase,bookView,hidingSpots,startCircuit,circuitView,useItem}=game.api;
+ 'globalThis.api={recordCase,bookView,hidingSpots,startCircuit,circuitView,useItem,paView}'].join('\n'),game);
+const {recordCase,bookView,hidingSpots,startCircuit,circuitView,useItem,paView}=game.api;
 const layouts=new Set(),orders=new Set();
 for(let k=0;k<512;k++){
  const r=startCircuit(0,!!(k%2));
@@ -60,3 +60,23 @@ for(let k=0;k<512;k++){
 }
 assert.equal(orders.size,6);assert.ok(layouts.size>400);
 console.log('PASS 512 browser circuits:',layouts.size,'random layouts, all slot mappings; invalid order, stale input, tripped breaker and expired latch blocked.');
+
+for(let k=0;k<120;k++){
+ const p={lamp:true,x:.1,z:-.9,running:false};
+ let alarms=0;
+ const r={found:1,warden:{alarm:()=>alarms++}};
+ assert.equal(paView(r,p,0),undefined);
+ r.found=3;
+ const call=paView(r,p,1000);
+ assert.ok(call.mine&&call.names.split(' / ').includes('You'));
+ assert.equal(call.lead,1800);assert.equal(call.left,5000);
+ p.lamp=false;p.x=.9;
+ assert.equal(paView(r,p,2799).outcome,'');
+ assert.equal(paView(r,p,2800).left,5000);
+ if(k%3===0)p.lamp=true;else if(k%3===1)p.x+=.12;
+ assert.equal(paView(r,p,7799).outcome,k%3===2?'':'heard');
+ assert.equal(paView(r,p,7800).outcome,k%3===2?'clear':'heard');
+ assert.equal(alarms,k%3===2?0:1);
+ assert.equal(paView(r,p,9550),undefined);
+}
+console.log('PASS 120 browser PA trials: one fake name, lamp, movement, exact boundary and one alarm.');

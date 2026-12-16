@@ -54,6 +54,7 @@ public final class CaptureTest {
         search(who,1);search(who,2);search(who,3);check(grid().getInt("phase")==3,"search");
     }
     private void caught(int who)throws Exception{
+        if(state.has("pa"))t+=6900;
         t+=1001;send(who,"state","x","0","z","9");
         JSONArray ghost=state.getJSONArray("ghost");
         for(int i=0;i<12&&!state.getBoolean("trapped");i++){

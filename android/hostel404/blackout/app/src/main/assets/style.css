@@ -298,3 +298,10 @@ header{margin-top:clamp(2px,1.4vh,20px)} header .tag{font-size:11px;letter-spaci
 #cell p{font:clamp(13px,3.7vh,18px)/1.4 Text;max-width:32em;margin:0;color:#d5d3c2}
 #cell button{max-width:270px;height:54px}
 .game.captive #toast{visibility:hidden}
+
+#pageCall{pointer-events:none;position:absolute;top:26%;left:50%;transform:translateX(-50%);z-index:3;max-width:94vw;width:max-content;display:grid;gap:4px;background:#0d1616ef;border-top:2px solid #aec6be;padding:9px 14px;text-align:center;box-shadow:0 7px 28px #0006}
+#pageCall b{font:clamp(12px,3.4vh,18px) Mono;letter-spacing:.05em}
+#pageCall span{font:clamp(12px,3.1vh,16px) Text}
+#pageCall.called{background:#321c17f5;border-color:#ff8860;color:#ffe3ce}
+#pageCall:not([hidden])+#warning{top:47%}
+@media(max-aspect-ratio:1/1){#pageCall{top:29%;width:92vw}#pageCall b{font-size:14px}#pageCall span{font-size:14px}}

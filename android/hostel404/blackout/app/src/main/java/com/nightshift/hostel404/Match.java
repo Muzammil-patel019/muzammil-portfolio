@@ -16,6 +16,7 @@ final class Match {
     private String code="", phase="home", notice="", pin="";
     private long start,noticeUntil,finished;
     private Warden warden;
+    private PageCall pa;
     private String sighting;
     private int witness = -1;
     private long gateTime,pipeUntil;
@@ -127,7 +128,7 @@ final class Match {
     }
     private void lobby(){
         caller=null;freed=broadcast=false;frequency=0;bags.clear();missing.clear();knocks=dropId=0;
-        power=null;ledger=null;scattered=false;phase="lobby";edition++;gateTime=0;sharedDigits=0;evidence=stage=fuses=targets=encounters=0;notice="";start=finished=0;warden=null;witness=-1;
+        power=null;ledger=null;scattered=false;phase="lobby";edition++;gateTime=0;sharedDigits=0;evidence=stage=fuses=targets=encounters=0;notice="";start=finished=0;warden=null;pa=null;witness=-1;
         for(int i=0;i<people.size();i++)people.get(i).reset(i);
     }
     private void begin(long t){
@@ -265,6 +266,7 @@ final class Match {
         }
     }
     private void haunt(Player p,long t){
+        if(pa!=null&&pa.obeying(p,t)){p.dangerSince=0;return;}
         boolean checked=warden!=null&&warden.checking(p);
         if (p.floor!=4 || warden == null || !warden.awake(t) || t < p.shield ||
                 (!checked&&(!Warden.exposed(p)||warden.x< -1.95))
@@ -291,7 +293,9 @@ final class Match {
         if(power.phase>=PowerChain.SWITCH)for(Player student:people)student.items=0;
         say(power.message,t);
         if(fuses==0&&power.found!=0)warden=new Warden(t,hard);
-        if(fuses!=power.found&&Integer.bitCount(power.found)==2){witness=p.id;sighting=key();}
+        if(fuses!=power.found&&Integer.bitCount(power.found)==2){
+            witness=p.id;sighting=key();pa=new PageCall(people,t,random);
+        }
         fuses=power.found;
         if(power.noise!=oldNoise&&warden!=null)warden.alarm(t,power.phase==PowerChain.RUNNING?6:-9.3);
         if(power.phase==PowerChain.BACKUP)stage=2;
@@ -545,6 +549,10 @@ final class Match {
                     me.signalUntil=t+12000;
                 }
             }
+            if(pa!=null&&pa.watch(me,t)){
+                warden.alarm(t,Math.max(-9,Math.min(6,me.z)));
+                say("A voice answered the PA. The Warden heard it.",t);
+            }
             if(warden!=null)warden.advance(t,people);
             haunt(me,t);
             if(power!=null&&!me.trapped&&freeCount()>1)
@@ -566,6 +574,7 @@ final class Match {
             state.put("grid",power.view(t,freeCount()==1)).put("trapped",me.trapped).put("knocks",knocks)
                 .put("knockWait",Math.max(0,me.nextKnock-t)).put("items",me.items).put("bags",dropped).put("returned",me.returned);
         }
+        if(pa!=null&&!me.trapped)state.put("pa",pa.view(me,t));
         if(ledger!=null&&!me.trapped&&stage>=3){
             JSONObject file=ledger.view(people.indexOf(me),people.size(),me.read,me.withheld);
             state.put("book",file.put("allRead",allRead()));

@@ -158,6 +158,25 @@ def play():
    if not k:snap(finder,'search')
    use(finder,title)
    print(k+1,title,finder.evaluate('[state.grid.phase,state.grid.found]'))
+   if finder.evaluate('!!state.pa&&!state.pa.outcome'):
+    wait(q,'!!state.pa')
+    assert q.locator('#pageCall').is_visible()
+    names=q.evaluate("state.pa.names.split(' / ')")
+    assert len(set(names))==2 and len(set(names)&set(q.evaluate('state.players.map(p=>p.name)')))==1
+    if multi:
+     wait(g,'!!state.pa')
+     assert q.evaluate('state.pa.mine')!=g.evaluate('state.pa.mine')
+     assert g.evaluate('state.pa.names')==q.evaluate('state.pa.names')
+    target=g if multi and g.evaluate('state.pa.mine') else q
+    snap(target,'announcement')
+    if 'violate' in sys.argv:
+     wait(target,"state.pa&&state.pa.lead===0")
+     click(target,'#torch')
+     wait(target,"state.pa?.outcome==='heard'")
+     print('PA violation triggered a warning')
+    else:
+     wait(target,"state.pa?.outcome==='clear'")
+     print('PA paired names; named player waited five seconds without changing the lamp.')
   wait(q,'state.grid.phase===3')
   if capture and not multi:
    attract(q)
