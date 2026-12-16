@@ -8,15 +8,15 @@
 
 Give the new chat access to **Muzammil-patel019/muzammil-portfolio**. The separate `hostel-404` repository contained only a README when inspected. A private repository requires a connected account with read access. If access is unavailable, attach a ZIP of this branch. All paths below start at the portfolio repository root unless stated otherwise.
 
-## Current source · student face revisions after 2372a92
+## Current source · student models after 9e0884d
 
 [Multiplayer picker](playtests/student-picker.jpg) · [In-engine portraits](blackout/app/src/main/assets/students.jpg)
 
-Kai, Mia, Leon, Tara, Zoya, Ezra, Neil and Luna occupy avatar slots 0–7 in world.js. Keep the cast visually varied without assuming a nationality from the hostel setting. The students share the Blender-processed head. Each profile now shapes eyelids, brows, cheekbones, jaw, chin and expression in world.js. Normals are recalculated after sculpting. Mia and Zoya use material 15.25 for freckles in engine.js. The closer lobby portraits use a 22° camera. Expressions are static. No ability differences. Match.java assigns an unused slot and accepts lobby-only choices through **Change student**. Keep player IDs separate from avatar indices when rendering teammates, map markers and the private double. The Warden and solo flow are unchanged. Source only, absent from the 0.12.0 APK.
+Kai, Mia, Leon, Tara, Zoya, Ezra, Neil and Luna occupy avatar slots 0–7 in world.js. Keep the cast visually varied without assuming a nationality from the hostel setting. The students share the Blender-processed head. Each profile now shapes eyelids, brows, cheekbones, jaw, chin and expression in world.js. Normals are recalculated after sculpting. Mia and Zoya use material 16.25 for freckles in engine.js. The player face shader uses material 16 for eyelid creases, skin and lip detail. Layered hair follows tapered curves in studentHair with material 17 for strand shading. The hair shares the existing head draw call. The eight lobby images use a separate studio scene and directional lighting in tests/portraits.py. Check [corridor lighting](playtests/student-corridor.jpg) for a staged close-up under the normal game shader. Expressions are static. No ability differences. Match.java assigns an unused slot and accepts lobby-only choices through **Change student**. Keep player IDs separate from avatar indices when rendering teammates, map markers and the private double. The Warden and solo flow are unchanged. Source only, absent from the 0.12.0 APK.
 
 From blackout, run `sh tests/run.sh` for match tests. For each browser run, start a fresh `sh tests/run.sh preview` and export its private HOST_URL in the test shell. Run `CAST=1 SKIP_DRAW=1 QUICK_SHARE=1 python3 tests/browser.py` for two-client selection, guest reload and rematch checks. Regenerate students.jpg after art changes with `python3 tests/portraits.py` against a fresh preview. Both scripts use Playwright Chromium.
 
-Passed the host tests including eight unique slots and rejected duplicate choices, the two-client browser checks and a rendered 920×480 landscape picker check. Next verify on physical Android phones, especially visibility of teammates in dark corridors.
+The model revision passed the 80-run host suite. Checked all eight portraits, the 920×480 browser picker and three staged corridor angles in Chromium. The two-client reload and rematch checks passed on the earlier picker revision. Next measure frame rate with seven visible teammates on a physical Android phone, especially for the higher vertex counts of the curly hairstyles.
 
 ## Previous character art after 0.12.0
 

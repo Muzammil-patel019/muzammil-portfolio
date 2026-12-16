@@ -316,14 +316,33 @@ const H=(()=>{
   }
   float shine=sat(dot(reflect(dir,n),eyeDir*-1.));
   vec3 color=surf*(light+L)*ao+(F*ao)+vec3(.21)*pow(shine,24.)*L*(k==4.?.9:.08);
-  if(k==15.||k==11.){
+  if(k==17.){
+    // Narrow highlights along the hair fibres. Use the tube circumference for strand spacing.
+    float fibre=noise(vec2(floor(Q.y*82.),floor(Q.x*2.)));
+    float gloss=pow(sat(dot(n,normalize(vec3(-.4,.78,.45)-dir))),8.);
+    color=color*(.75+.38*fibre)+vec3(.049,.043,.042)*gloss*(.28+fibre)
+          +vec3(.038,.076,.095)*pow(1.-sat(dot(-dir,n)),3.);
+  }
+  if(k==15.||k==16.||k==11.){
     float rim=pow(1.-sat(dot(-dir,n)),3.);
     float bounce=sat(dot(n,normalize(vec3(-.54,.57,.46))));
     color+=surf*vec3(.21,.23,.29)*bounce+vec3(.085,.135,.18)*rim*(.5+.5*power);
-    color*=k==15.?.72:.82;
-    if(k==15.){
+    color*=k==11.?.82:.72;
+    if(k==15.||k==16.){
       color*=.966+.064*noise(Q*172.);
-      if(K>15.125){
+      if(k==16.){
+        vec2 eye=vec2(abs(Q.x)-.31,Q.y-7.28);
+        float socket=exp(-dot(eye*vec2(4.,6.),eye*vec2(4.,6.)));
+        float lid=abs(eye.y-.106+eye.x*eye.x*1.95);
+        float crease=(1.-smoothstep(.001,.02,lid))*socket;
+        float mouth=length((Q-vec2(0.,6.63))*vec2(3.9,12.5));
+        float lip=1.-smoothstep(.49,1.07,mouth);
+        float grain=noise(floor(Q*85.))-.5;
+        color*=1.-vec3(.33,.41,.37)*crease-vec3(.035,.18,.10)*lip;
+        color+=grain*.047*color;
+        color*=1.-.23*smoothstep(7.52,7.96,Q.y);
+      }
+      if(K>16.125){
         vec2 cell=Q*29.;
         float seed=noise(floor(cell));
         float band=1.-smoothstep(.04,.17,abs(Q.y-7.06));

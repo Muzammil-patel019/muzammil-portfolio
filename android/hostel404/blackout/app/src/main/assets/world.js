@@ -457,16 +457,9 @@ function styling(b,role,random){
   for(let i=-3;i<=3;i++)ball(i*.014,.308,.053,.022,.039,.052,ink,.18*i);
 
  }
- if(hat==='curls'){
-  for(let i=0;i<158;i++){
-   const a=i*2.4,v=Math.acos(1-(i+.5)/159)*.97;
-   const r=.012+random()*.012;
-   ball(.086*Math.sin(a)*Math.sin(v),.191+.102*Math.cos(v)+.031*Math.cos(a)+.014*random(),
-    -.031-.106*Math.cos(a)*Math.sin(v),r,r*1.18,r,[ink,0x271c19,0x33231e][i%3]);
-  }
- }
  if(hat==='cap'){
-  ball(0,.226,-.022,.107,.092,.139,0x422e47);
+  ball(0,.234,-.022,.107,.085,.139,0x422e47);
+  cloth(b,[[.231,.107,.14,-.022],[.185,.107,.141,-.022],[.179,.1,.135,-.022]],0x422e47,.001);
   ball(0,.2,-.146,.109,.009,.094,0x6e4260);
   b.box(0,.236,-.161,.038,.028,.004,role.trim,11);
   b.box(0,.236,-.164,.024,.006,.004,0x442c42,11);
@@ -499,6 +492,76 @@ function styling(b,role,random){
  }
 }
 
+// Layered locks share the head draw call. Tube UVs follow each lock from root to tip.
+function studentHair(b,role,random){
+ const {T,PI}=H,{style,hair}=role;
+ const tone=f=>new T.Color(hair).multiplyScalar(f).getHex();
+ const curl=style==='curls',short=style==='headphones',bob=style==='bob',swept=style==='sweep';
+ const tied=style==='bun'||style==='braid',hat=style==='cap'||style==='beanie';
+ function lock(points,width,shade=1){
+  const path=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)));
+  const steps=points.length+2,g=new T.TubeGeometry(path,steps,width,5,false);
+  const pos=g.attributes.position,v=new T.Vector3();
+  for(let j=0;j<=steps;j++){
+   const u=j/steps,center=path.getPointAt(u),radius=(1-u**2.3)*(.91+.09*Math.sin(7*u));
+   for(let k=0;k<=5;k++){
+    const i=j*6+k;
+    v.fromBufferAttribute(pos,i).sub(center).multiplyScalar(radius).add(center);
+    pos.setXYZ(i,v.x,v.y,v.z);
+   }
+  }
+  b.form(g,0,0,0,1,1,1,tone(shade*(.67+.66*random())),17);
+ }
+ const scalp=(a,t,r)=>{
+  const front=Math.cos(a),side=Math.sin(a);
+  const edge=1.66-.61*front-.08*Math.abs(side)**8+.035*Math.sin(a*3)
+   +.042*Math.sin(13*a)+.026*Math.cos(23*a);
+  // Tuck the boundary beneath the outer locks at the temples.
+  r-=.009*Math.max(0,(t-.84)/.16);
+  const phi=t*edge;
+  const angle=a+(tied?.25:.12)*Math.sin(t*PI);
+  return [(.098+r)*Math.sin(phi)*Math.sin(angle),.151+(.146+r)*Math.cos(phi),-.022-(.133+r)*Math.sin(phi)*Math.cos(angle)];
+ };
+ const base=new T.PlaneGeometry(1,1,56,14);
+ for(let i=0;i<base.attributes.position.count;i++)
+  base.attributes.position.setXYZ(i,...scalp(i%57*PI/28,Math.floor(i/57)/14,0));
+ const idx=base.index.array;
+ for(let i=0;i<idx.length;i+=3)[idx[i],idx[i+1]]=[idx[i+1],idx[i]];
+ base.computeVertexNormals();b.form(base,0,0,0,1,1,1,tone(.63),17);
+ if(hat)return;
+ // Side locks fall past the ears on the bob and tuck behind them on the tied styles.
+ for(let i=0;i<88;i++){
+  const a=i*2.39996,f=Math.cos(a),side=Math.sign(Math.sin(a)),r=random()*.009;
+  const p=[];
+  for(let j=0;j<=5;j++)p.push(scalp(a,j*.2*(1.01+random()*.115),r));
+  const [x,y,z]=p[5];
+  if(bob&&f<.74)p.push([x*1.1,.09,z-.012],[x*1.19,.045,z-.024],[x*1.09,-.015+random()*.05,z-.04]);
+  if(tied&&f>.38&&f<.63&&i%3===1)p.push([side*.088,.14,-.095],[side*.086,.067+random()*.04,-.097]);
+  lock(p,bob?.013:curl||short?.004:.007);
+ }
+ if(curl||short){
+  for(let i=0;i<138;i++){
+   const a=i*2.39996+random()*.21,t=Math.sqrt((i+.5)/138)*.91;
+   const [x,y,z]=scalp(a,t,.005),p=[],r=(short?.005:.011)*(.68+.65*random());
+   for(let j=0;j<7;j++){
+    const u=j/6,w=i*7.2+u*5;
+    p.push([x+r*Math.cos(w),y+r*(1.35*Math.sin(u*PI)-u),z+r*Math.sin(w)-r*u]);
+   }
+   lock(p,r*.9);
+  }
+ }else{
+  // Asymmetric fringe, with shorter flyaways along the part.
+  for(let i=0;i<54;i++){
+   const side=i%4===0?-1:1,u=random(),r=random(),fine=i%3===0;
+   const x=side*(.025+.066*u),h=.221-.057*u+(tied?.018:0)+(r-.5)*.034;
+   const z=-.156+.048*u*u;
+   lock([[-.026,.28,-.045],[-.026+.019*side,.275+r*.013,-.084],
+    [x*.48,.253+.017*r,-.14+.021*u],[x*.85,h+.024,z],[x,h,z+.005]],
+    (fine?.002:.009)*(swept?1.35:1),fine?1.5:1);
+  }
+ }
+}
+
 let faceMesh;
 function portrait(parent,skin,ghost,id){
  const {T,Batch,PI}=H,b=new Batch(),pivot=new T.Group();
@@ -518,7 +581,7 @@ function portrait(parent,skin,ghost,id){
   geo.setIndex(tri);geo.computeVertexNormals();faceMesh=geo;
  }
  const role=ghost?null:cast[id];
- const style=role?.style;
+
  const sx=ghost?.108:.112,sy=.107,sz=.108;
  const add=(x,y,z,rx,ry,rz,c,k=15)=>b.ball(x,y,z,rx,ry,rz,c,k);
  const hair=ghost?0x181619:role.hair;
@@ -527,7 +590,7 @@ function portrait(parent,skin,ghost,id){
  for(let i=0;i<q.count;i++){
   const x=Math.abs(q.getX(i)),y=q.getY(i),z=-q.getZ(i),occlusion=faceMesh.attributes.uv.getX(i);
   const spot=(u,v,w,h)=>Math.exp(-(((x-u)/w)**2+((y-v)/h)**2));
-  const socket=spot(.31,7.28,.245,.159),cheek=spot(.495,7,.22,.18);
+  const socket=spot(.31,7.28,.257,.186),cheek=spot(.495,7,.22,.18);
   const lip=spot(0,6.63,.236,.064),nose=spot(.095,6.91,.065,.038);
   const beard=ghost?0:role.beard*Math.max(0,Math.min(1,(6.72+x*.35-y)*6))*(1-spot(0,6.65,.29,.126));
   const front=Math.max(0,Math.min(1,(z-.54)*2.7));
@@ -539,16 +602,17 @@ function portrait(parent,skin,ghost,id){
    b.pos[3*i+1]+=role.brow*.8*spot(.27,7.48,.24,.12);
    // Sculpt the eyelid opening around the eye centre and lift the outer corners.
    const lid=spot(.31,7.28,.24,.12);
-   b.pos[3*i+1]+=lid*sy*((y-7.28)*(role.open-1)+(x-.31)*role.tilt);
+   b.pos[3*i]*=1+.075*lid*(x-.31)/Math.max(.12,x);
+   b.pos[3*i+1]+=lid*sy*((y-7.28)*(role.open-.89)+(x-.31)*role.tilt);
    b.pos[3*i+1]+=role.chin*spot(0,6.27,.5,.22);
    b.pos[3*i+2]-=role.cheek*cheek;
    b.pos[3*i+1]+=(role.smile+(id===4?q.getX(i)*.009:0))*spot(.24,6.63,.13,.092);
    b.pos[3*i+2]-=lip*(id===3||id===5?.004:.001);
   }
-  if(y<6.13)b.pos[3*i+1]-=.066*Math.min(1,(6.13-y)/.42);
+  if(y<6.13)b.pos[3*i+1]-=(role?.089:.066)*Math.min(1,(6.13-y)/.42);
   // Fractional skin material selects fine freckles in face coordinates.
-  if(role&&(id===1||id===4))b.kind[i]=15.25;
-  const light=(y<6.14?.63:1)*(.14+.86*occlusion**1.6)*(1-front*(socket*(ghost?.88:.37)+.54*nose+.69*beard));
+  if(role)b.kind[i]=id===1||id===4?16.25:16;
+  const light=(y<6.14?.63:1)*(.14+.86*occlusion**1.6)*(1-front*(socket*(ghost?.88:.48)+.54*nose+.69*beard));
   b.color[i*3]*=light*(1+front*(.07*cheek-.14*lip));
   b.color[i*3+1]*=light*(1-front*((role&&!role.beard?.69:.56)*lip+.06*cheek));
   b.color[i*3+2]*=light*(1-front*.42*lip);
@@ -566,18 +630,18 @@ function portrait(parent,skin,ghost,id){
   const x=.31*sx*sign,y=.149;
   if(role){
    const irisX=x+(id%2?-.0017:.0017),irisY=y+.0002;
-   add(x,y,-.101,.017,.016,.017,0x998982);
-   add(irisX,irisY,-.1164,.0069,.0069,.0016,0x231d1b);
-   add(irisX,irisY,-.1176,.0055,.0055,.0012,new T.Color(role.iris).multiplyScalar(.48).getHex());
+   add(x,y,-.101,.017,.016,.017,0x928378);
+   add(irisX,irisY,-.1164,.0074,.0074,.0016,0x231d1b);
+   add(irisX,irisY,-.1176,.0061,.0061,.0012,new T.Color(role.iris).multiplyScalar(.48).getHex());
    add(irisX,irisY,-.1187,.0039,.004,.0007,0x090708);
    add(irisX-.002,irisY+.002,-.1196,.001,.001,.0008,0xe8dfd1,6);
    const edge=.013*role.tilt;
    b.line([[sign*.019,y-edge,-.116],[sign*.031,y+.005*role.open,-.119],
-    [sign*.043,y+.004*role.open+edge*.6,-.117],[sign*.052,y+.001+edge,-.112]],role.beard?.00085:.0012,0x371f1b,11);
-   const h=.166+role.brow+(sign===1&&[0,4,5].includes(id)?.004:0);
+    [sign*.043,y+.004*role.open+edge*.6,-.117],[sign*.052,y+.001+edge,-.112]],role.beard?.0011:.00155,0x371f1b,11);
+   const h=.163+role.brow+(sign===1&&[0,4,5].includes(id)?.004:0);
    for(let j=0;j<(role.beard?4:3);j++){
     const top=h+j*.0013;
-    b.line([[.015*sign,top,-.124],[.034*sign,top+role.arch*.75,-.122],
+    b.line([[(.014+j*.001)*sign,top,-.124],[.034*sign,top+role.arch*.75,-.122],
      [(.047+j*.001)*sign,top+role.arch,-.115],[.06*sign,h-.002,-.106]],.00118,hair,11);
    }
    continue;
@@ -600,45 +664,43 @@ function portrait(parent,skin,ghost,id){
  // Sweep tapered locks from crown to fringe, with a lower hairline at the nape.
  let seed=44+id;
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
- if(role)styling(b,role,random);
- const long=style==='bob';
- const covered=['beanie','cap','curls'].includes(style);
+ if(role){
+  styling(b,role,random);
+  studentHair(b,role,random);
+  pivot.position.y+=.016;
+  pivot.scale.set(1.025,.935,1);
+  b.build(pivot);
+  return pivot;
+ }
+ // The Warden keeps her trailing locks.
  const lock=(angle,u,extra)=>{
   const front=Math.cos(angle),wave=Math.sin(angle*7+3*u);
-  const end=1.65-.55*front-(ghost?.27:style==='sweep'?.23:.12)*Math.max(front,0)**4+.13*Math.sin(angle*2);
-  const phi=u*(covered?Math.min(end,.74+.83*(1-front)):style==='bun'||long||style==='braid'?1.72-(ghost?.84:.72)*front:end);
-  const a=angle+(ghost?.09*wave:long?.16*wave:(style==='sweep'?2.12:1.26)*(1-u)+.104*wave);
-  const r=1+extra+.02*wave;
-  return [r*.093*Math.sin(a)*Math.sin(phi),.158+r*(ghost?.135:.146)*Math.cos(phi),-.025-r*.125*Math.cos(a)*Math.sin(phi)];
+  const phi=u*(1.65-.55*front-.27*Math.max(front,0)**4+.13*Math.sin(angle*2));
+  const a=angle+.09*wave,r=1+extra+.02*wave;
+  return [r*.093*Math.sin(a)*Math.sin(phi),.158+r*.135*Math.cos(phi),-.025-r*.125*Math.cos(a)*Math.sin(phi)];
  };
  const cap=new T.PlaneGeometry(1,1,48,12);
  for(let i=0;i<cap.attributes.position.count;i++)cap.attributes.position.setXYZ(i,...lock(i%49*PI/24,Math.floor(i/49)/12,0));
  cap.computeVertexNormals();b.form(cap,0,0,0,1,1,1,hair,11);
- for(let i=0;i<(ghost?86:covered?0:76);i++){
-  const a=i*2.39996,paths=[],r=random()*(ghost?.07:.115),length=.171+random()*.046;
+ for(let i=0;i<86;i++){
+  const a=i*2.39996,paths=[],r=random()*.07,length=.171+random()*.046;
   for(let j=0;j<=5;j++)paths.push(lock(a,.07+j*length,r));
   let [x,y,z]=paths[5];
-  if(long&&Math.cos(a)<.66){
-   const side=Math.sin(a)<0?-1:1;
-   paths.push([side*.095,.124,z],[side*(.096+r*.22),.041,z],[side*.093,.018-r*.35,z-.009]);
+  const side=Math.sin(a)<0?-1:1;
+  if(Math.cos(a)>.62){
+   paths.push([side*(.067+r*.35),.15,-.102],[side*(.081+r*.42),.047,-.102]);
+   z=-.155-r;
   }
-  if(ghost){
-   const side=Math.sin(a)<0?-1:1;
-   if(Math.cos(a)>.62){
-    paths.push([side*(.067+r*.35),.15,-.102],[side*(.081+r*.42),.047,-.102]);
-    z=-.155-r;
-   }
-   paths.push([side*(.115+r),-.046,z],[side*(.133+r),-.16-r*2,z-.012]);
-  }
-  const strand=new T.TubeGeometry(new T.CatmullRomCurve3(paths.map(p=>new T.Vector3(...p))),ghost?15:9,ghost?.007:.008,5,false);
+  paths.push([side*(.115+r),-.046,z],[side*(.133+r),-.16-r*2,z-.012]);
+  const strand=new T.TubeGeometry(new T.CatmullRomCurve3(paths.map(p=>new T.Vector3(...p))),15,.007,5,false);
   const pos=strand.attributes.position;
   for(let k=0;k<pos.count;k++){
-   const u=Math.floor(k/6)/(ghost?15:9);
+   const u=Math.floor(k/6)/15;
    const center=strand.parameters.path.getPointAt(u);
    const v=new T.Vector3().fromBufferAttribute(pos,k).lerp(center,u**5*.97);
    pos.setXYZ(k,v.x,v.y,v.z);
   }
-  b.form(strand,0,0,0,1,1,1,ghost?[hair,0x292220,0x191819,0x100f12][i%4]:new T.Color(hair).multiplyScalar([1,1.34,.69,.88][i%4]).getHex(),11);
+  b.form(strand,0,0,0,1,1,1,[hair,0x292220,0x191819,0x100f12][i%4],11);
  }
  b.build(pivot);return pivot;
 }
@@ -673,8 +735,11 @@ function makePerson(id,name,ghost=false){
    [1.082,.208,.142],[1.049,.223,.145],[1.029,.216,.141],[.991,.223,.153],
    [.945,.229,.155],[.922,.214,.144],[.893,.204,.138],[.872,.196,.126]],coat);
  if(!ghost){
-  cloth(torso,[[1.535,.055,.057],[1.55,.089,.094],[1.54,.104,.106],[1.51,.118,.115],[1.48,.152,.13],[1.461,.177,.126]],0x25292c,.001);
-  cloth(torso,[[1.552,.092,.095],[1.545,.101,.104]],0x625945,.001);
+  const scarf=[1,3,7].includes(id);
+  if(!scarf){
+   cloth(torso,[[1.535,.055,.057],[1.55,.089,.094],[1.54,.104,.106],[1.51,.118,.115],[1.48,.152,.13],[1.461,.177,.126]],0x25292c,.001);
+   cloth(torso,[[1.552,.092,.095],[1.545,.101,.104]],0x625945,.001);
+  }
   cloth(torso,[[.927,.224,.151],[.906,.217,.148],[.87,.207,.139]],0x232d30);
   torso.ball(0,1.454,.101,.173,.094,.106,coat,11);
   const zip=[[0,1.535,-.094],[0,1.485,-.123],[0,1.42,-.132],[0,1.32,-.158],[0,1.2,-.151],[0,1.05,-.152],[0,.961,-.163],[0,.898,-.147]];
@@ -696,8 +761,8 @@ function makePerson(id,name,ghost=false){
    torso.box(.165*s,1.306,-.158,.044,.015,.004,trim,10)
   }
   const role=cast[id];
-  if([1,3,7].includes(id)){
-   for(let j=0;j<3;j++)torso.ball(0,1.47+j*.03,-.011,.178-j*.024,.051,.174-j*.015,role.trim,11,0,.09,(j-1)*.17);
+  if(scarf){
+   for(let j=0;j<3;j++)torso.ball(0,1.46+j*.029,-.011,.178-j*.024,.044,.174-j*.015,role.trim,11,0,.09,(j-1)*.17);
    torso.line([[.104,1.47,-.121],[.126,1.35,-.153],[.098,1.18,-.157]],.027,role.trim,11);
   }else{
    torso.box(-.084,1.273,-.153,.083,.055,.008,role.trim,11);
