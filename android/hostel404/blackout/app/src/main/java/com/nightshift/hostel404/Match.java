@@ -33,10 +33,13 @@ final class Match {
         long seen,stunUntil,dangerSince,shield,attempt;
         boolean lamp=true,read=false,copy,running,answered;
         double x,z,a,b;
+        int signal,signalFloor;
+        double signalX,signalZ;
+        long signalUntil;
         int discovered,hits,floor=4;
         Player(int id,String name,String token){this.id=id;this.name=name;this.token=token;}
         void reset(int i){
-            inbox.clear();listening=false;
+            inbox.clear();listening=false;signalUntil=0;
             x=i%2==0?-.58:.58;
             z=new double[]{9.34,6.55,5.29,4.10,7.64,8.17,10.15,9.78}[i];a=b=0;
             discovered=0;floor=4;lamp=true;copy=read=running=answered=false;hits=0;attempt=stunUntil=dangerSince=shield=0;
@@ -292,6 +295,15 @@ final class Match {
                 }
             }
             if(stage<5)move(me,args,t);
+            if(!solo && stage<5 && op.equals("signal") && t>=me.stunUntil){
+                int kind=number(args.get("kind"));
+                if(kind>=0 && kind<3 && t>=me.signalUntil-9000){
+                    me.signal=kind;
+                    me.signalFloor=me.floor;
+                    me.signalX=me.x;me.signalZ=me.z;
+                    me.signalUntil=t+12000;
+                }
+            }
             if(warden!=null)warden.advance(t,people);
             haunt(me,t);
             if(stage<5 && op.equals("use"))act(me,args,t);
@@ -318,6 +330,12 @@ final class Match {
             if(phase.equals("playing")||phase.equals("won"))
                 info.put("floor",p.floor).put("x",p.x).put("z",p.z).put("a",p.a).put("b",p.b).put("lamp",p.lamp)
                     .put("hits",p.hits).put("ready",atGate(p)).put("read",p.read);
+            if(phase.equals("playing") && stage<5 && t<p.signalUntil && t-p.seen<=8000){
+                JSONObject mark=new JSONObject().put("kind",p.signal).put("until",p.signalUntil-start);
+                if(!scattered || (me.discovered & (1<<p.signalFloor))!=0)
+                    mark.put("floor",p.signalFloor).put("x",p.signalX).put("z",p.signalZ);
+                info.put("signal",mark);
+            }
             players.put(info);
         }
         return state.put("players",players);

@@ -278,6 +278,30 @@ public class MatchTest {
         act(0,"lobby");
         ok(act(0,"start","scatter","1").getInt("discovered")==0,"reset discovery");
     }
+    void signals()throws Exception{
+        start(2);
+        act(0,"lobby");
+        JSONObject s=act(0,"start","scatter","1");
+        edition=""+s.getInt("edition");
+        int n=s.getJSONArray("players").getJSONObject(0).getInt("floor");
+        travel(0,n,0,0);
+        act(0,"signal","edition","-1","kind","1");
+        act(0,"signal","edition",edition,"kind","99");
+        ok(!snapshot(1).getJSONArray("players").getJSONObject(0).has("signal"),"bad calls rejected");
+        act(0,"signal","edition",edition,"kind","2");
+        act(0,"signal","edition",edition,"kind","0");
+        travel(0,n,1,3);
+        JSONObject mark=snapshot(1).getJSONArray("players").getJSONObject(0).getJSONObject("signal");
+        ok(!mark.has("floor")&&!mark.has("x")&&mark.getInt("kind")==2,"hidden position and cooldown");
+        mark=snapshot(0).getJSONArray("players").getJSONObject(0).getJSONObject("signal");
+        ok(mark.getInt("floor")==n && mark.getDouble("z")==0,"fixed position");
+        clock+=12000;
+        ok(!snapshot(0).getJSONArray("players").getJSONObject(0).has("signal"),"signal expires");
+        act(0,"signal","edition",edition,"kind","1");
+        act(0,"lobby");
+        snapshot(1);
+        ok(!act(0,"start").getJSONArray("players").getJSONObject(0).has("signal"),"clear at restart");
+    }
     void radio()throws Exception{
         start(3);
         String[] listen={"edition",edition,"listen","1"};
@@ -302,7 +326,7 @@ public class MatchTest {
     }
     public static void main(String[] args)throws Exception{
         MatchTest test=new MatchTest();
-        test.radio();test.campus();test.scattered();test.carbonCopies();
+        test.signals();test.radio();test.campus();test.scattered();test.carbonCopies();
         for(int n=1;n<=8;n++)for(int i=0;i<10;i++)test.play(n);
         test.recovery();
         test.patrol();

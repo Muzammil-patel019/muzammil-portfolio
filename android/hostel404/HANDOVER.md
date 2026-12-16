@@ -8,7 +8,13 @@
 
 Give the new chat access to **Muzammil-patel019/muzammil-portfolio**. The separate `hostel-404` repository contained only a README when inspected. A private repository requires a connected account with read access. If access is unavailable, attach a ZIP of this branch. All paths below start at the portfolio repository root unless stated otherwise.
 
-## Current Android development · 0.10.0-dev · code 100
+## Current Android development · 0.11.0-dev · code 110
+
+Team signals work in multiplayer with the pin button or P. Meet here, Danger and Need help mark the sender’s position for 12 seconds with a three-second cooldown. The map lists calls and draws a pulsing marker on discovered floors. In split starts the host withholds the marker location until discovery. Existing movement snapshots still include player positions. Two Chromium clients passed touch and keyboard calls plus escape and rematch with SKIP_DRAW=1. Java tests cover cooldown, expiration, invalid input, reset and disclosure.
+
+Community design notes · [Co-op ping suggestion](https://github.com/Anuken/Mindustry-Suggestions/issues/4702) and [mobile discussion](https://github.com/Anuken/Mindustry-Suggestions/issues/6273) informed the short-lived pin and visible touch control. [Voice chat discussion](https://github.com/Anuken/Mindustry-Suggestions/issues/3486) raised concerns about pressure to speak and device load. Signals use existing state updates and no microphone. [Independent campaign discussion](https://github.com/Anuken/Mindustry-Suggestions/issues/5994) inspired exploring parallel tasks with a shared result. These are community proposals, not endorsements. No third-party assets or code copied.
+
+## Previous Android build · 0.10.0-dev · code 100
 
 Source commit `b752731`. Patch base `6a02d6f`. The classic quick-share escape, reload and rematch also passed with SKIP_DRAW=1.
 

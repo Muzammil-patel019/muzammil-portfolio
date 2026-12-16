@@ -220,3 +220,8 @@ header{margin-top:clamp(2px,1.4vh,20px)} header .tag{font-size:11px;letter-spaci
 
 #radioStatus{min-height:40px;padding:0 10px;border:1px solid #acd6bd;border-radius:12px;background:#0d201f;color:#c5f5dc;font:13px Mono}
 #radioStatus.live{background:#6b181a;color:#fff;border-color:#ff9898}
+
+#callList:not(:empty){color:#ffda99;border-left:2px solid;padding:5px 10px;margin:8px 0;font:12px/1.5 Mono}
+#call1{background:#ffad92}
+#call2{background:#ffd688}
+@media(max-width:740px){.hud:has(#signal) #crew{display:none}.hud:has(#signal){gap:5px}}

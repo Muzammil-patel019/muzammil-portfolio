@@ -6,8 +6,8 @@ android {
         applicationId 'com.nightshift.hostel404.blackout'
         minSdk 26
         targetSdk 35
-        versionCode 100
-        versionName '0.10.0'
+        versionCode 110
+        versionName '0.11.0'
         manifestPlaceholders = [gameTitle: 'Hostel 404 · Blackout']
     }
     compileOptions {

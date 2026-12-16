@@ -354,6 +354,19 @@ const Campus=(()=>{
   });
   return 'Face stairs · left up, right down. Turn across the landing.<br>'+list.reverse().join('<br>');
  }
+ function drawCalls(g,p,state,X,Y){
+  for(const v of state.players){
+   const m=v.signal;
+   if(!m||m.floor!==p.floor)continue;
+   g.save();
+   g.translate(X(m.x),Y(m.z));
+   g.lineWidth=3;
+   g.strokeStyle=g.fillStyle=['#79e8cd','#ff826d','#ffd18d'][m.kind];
+   g.beginPath();g.arc(0,0,14+2*Math.sin(state.elapsed/180),0,2*PI);g.stroke();
+   g.font='bold 21px Mono';g.fillText(['◆','!','?'][m.kind],24,0);
+   g.restore();
+  }
+ }
  function drawMap(g,p,state){
   const n=p.floor,s=n===0?8:14,X=x=>312+x*s,Y=z=>(n===0?304:202)+s*z;
   function rect(x,z,w,d){
@@ -377,6 +390,7 @@ const Campus=(()=>{
   g.fillStyle=state.evidence&(1<<n)?'#93dbc0':'#ffd18d';
   g.fillRect(X(x)-5,Y(z)-5,10,10);g.fillText(title,X(x),Y(z)-20);
   g.fillStyle='#ddd3b7';g.fillText('STAIRS',X(0)+77,Y(14));
+  drawCalls(g,p,state,X,Y);
   for(const v of state.players){
    if(v.away||v.floor!==n)continue;
    const a=v.id===state.me?p:v;
@@ -384,5 +398,5 @@ const Campus=(()=>{
    g.fillStyle=a===p?'#fff':'#85bdf2';g.beginPath();g.moveTo(0,-12);g.lineTo(-7,6);g.lineTo(7,6);g.fill();g.restore();
   }
  }
- return {animate,guide,drawMap,build,update,elevation,blocked,cross,names,clues};
+ return {animate,guide,drawCalls,drawMap,build,update,elevation,blocked,cross,names,clues};
 })();

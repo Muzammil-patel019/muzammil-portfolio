@@ -15,6 +15,7 @@ const paths={
  check:'M4 12l5 5L20 6',
  torch:'M7 3h10v5l-2 3v10H9V11L7 8z M8 8h8M12 13v2',
  run:'M13 5a1.7 1.7 0 1 0 .01-3.4A1.7 1.7 0 0 0 13 5 M6 11l2-4 5 .5 3 4 4-1 M12 8l-2 6 5 2 1 5 M10 14l-3 4H2',
+ signal:'M12 22l-6-9a7 7 0 1 1 12 0z M15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
  map:'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2z M9 3v16M15 5v16',
  hand:'M7 13V5a1.5 1.5 0 0 1 3 0v6-8a1.5 1.5 0 0 1 3 0v8-6a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v8q-1 6-6 6t-7-4l-3-5q0-3 2-2l2 2',
  arrow:'M3 12h17M14 6l6 6-6 6',
@@ -375,14 +376,14 @@ function openMap(){
   on('journal',journal);
   return;
  }
- show('Campus · '+(Game.player.floor===6?'Roof':'Floor '+Game.player.floor),`<div class="mapBox"><canvas id="mapCanvas" width="624" height="494"></canvas><div><div class="meta red" id="mapTask"></div><p id="mapHint"></p>
+ show('Campus · '+(Game.player.floor===6?'Roof':'Floor '+Game.player.floor),`<div class="mapBox"><canvas id="mapCanvas" width="624" height="494"></canvas><div><div id="callList" aria-live="polite"></div><div class="meta red" id="mapTask"></div><p id="mapHint"></p>
  <p class="small" id="directory">${Campus.guide(Game.player,state)}</p><button class="slim" id="journal">Read shared records</button>
  <section id="mapPages" hidden>
  <div class="meta" id="privateCopy">Private · <span id="ownPage"></span></div>
  <div class="meta" id="teamPage"></div>
  <button class="slim" id="sharePage">Share my digits with everyone</button>
  </section><div id="register"></div></div></div>`);
- syncPages();on("journal",journal);listPlayers();Game.drawMap()
+ syncCalls();syncPages();on("journal",journal);listPlayers();Game.drawMap()
 }
 function register(){
  show('Night register',`<div class="paper"><div class="meta">Block D &nbsp; / &nbsp; 04 AUG 2004 &nbsp; / &nbsp; WARDEN</div>
@@ -410,12 +411,39 @@ function keypad(){
   $('entry').textContent=attempt.padEnd(4,'_').split('').join(' ');
  };
 }
+const calls=['Meet here','Danger','Need help'];
+function callLabel(p){
+ const m=p.signal;
+ const floor=m.floor==null?'Uncharted':Campus.names[m.floor];
+ return p.name+' · '+calls[m.kind]+' · '+floor;
+}
+function callMenu(){
+ if(state.solo||state.stage>=5)return;
+ show('Signal the team','<p>Mark where you stand for 12 seconds. Friends see the location once they discover this floor.</p>'+
+  calls.map((name,i)=>button('call'+i,name,'signal')).join('')+'<div id="callList"></div>');
+ calls.forEach((_,i)=>on('call'+i,()=>{hide();send('signal',{kind:i})}));
+ syncCalls();
+}
+function syncCalls(old){
+ if(state.solo)return;
+ const list=$('callList'),active=state.players.filter(p=>p.signal);
+ if(list){
+  const mine=active.find(p=>p.id===state.me);
+  if($('call0'))calls.forEach((_,i)=>$('call'+i).disabled=!!mine&&mine.signal.until-state.elapsed>9000);
+  list.textContent=active.map(callLabel).join('  /  ');
+ }
+ if(old)for(const p of active){
+  if(old.players.find(v=>v.id===p.id)?.signal?.until===p.signal.until)continue;
+  toast(callLabel(p));
+  tone([590,290,830][p.signal.kind],440,.21,.17);
+ }
+}
 function play(){
  answerEdition=-1;
  scene('game');
  $('content').innerHTML=`<div id="look"></div><div id="bleed"></div>
  <div class="objective"><span class="meta" id="location">D Wing</span><div id="task"></div><span id="detail"></span></div>
- <div class="hud"><button hidden id="radioStatus"></button><span id="crew"></span>${circle('mapOpen','map','Floor map')}${circle('menu','menu','Menu')}</div>
+ <div class="hud"><button hidden id="radioStatus"></button><span id="crew"></span>${state.solo?'':circle('signal','signal','Signal the team · P')}${circle('mapOpen','map','Floor map')}${circle('menu','menu','Menu')}</div>
  <span id="meter" ${saved('metrics')==='on'?'':'hidden'}></span>
  <div id="focus"></div><div id="pad"><div id="knob"></div></div>
  ${circle('run','run','Toggle sprint')}${circle('torch','torch','Toggle flashlight')}
@@ -423,11 +451,12 @@ function play(){
  <div id="warning" hidden>Walk with your light off</div>
  <div id="lesson" aria-live="polite"></div><div id="dawn">Six witnesses. One voice left.</div>
  <div id="caught" hidden>She found you.</div>`;
- on('menu',menu);on('radioStatus',Radio.toggle);Radio.draw();Game.enter();
+ on('signal',callMenu);on('menu',menu);on('radioStatus',Radio.toggle);Radio.draw();Game.enter();
 }
 function syncGame(old){
  const me=state.players.find(p=>p.id===state.me),before=old?.players?.find(p=>p.id===state.me);
  if(old)Game.tick(old);
+ syncCalls(old);
  if(state.scatter && old && old.discovered!==state.discovered){
   knock(1);
   if($('blankMap')&&!uncharted(Game.player.floor))openMap();

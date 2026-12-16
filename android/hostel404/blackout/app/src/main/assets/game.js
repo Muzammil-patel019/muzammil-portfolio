@@ -144,6 +144,7 @@ const Game=(()=>{
   if(!e.repeat&&(e.code==='KeyM'&&(by('mapCanvas')||by('blankMap'))||e.code==='KeyE'&&by('putAway'))){hide();return}
   if(!enabled())return;
   keys[e.code]=true;if(e.repeat)return;
+  if(e.code==='KeyP')callMenu();
   if(e.code==='KeyH')tutorial();
   if(e.code==='KeyR')by('run').click();
   if(e.code==='KeyF'||e.code==='KeyL')light();if(e.code==='KeyE'||e.code==='Space')use();
@@ -442,6 +443,7 @@ const Game=(()=>{
   }
   g.fillStyle='#ff826d';g.fillText('404',ox,Y(-14));
   g.fillStyle='#ddd3b7';g.fillText('STAIRS',ox+75,Y(14));
+  Campus.drawCalls(g,player,state,X,Y);
   for(const p of state.players){
    if(p.away||p.floor!==4)continue;
    const x=X(p.x),y=Y(p.z);

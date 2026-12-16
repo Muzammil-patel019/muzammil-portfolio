@@ -1,4 +1,4 @@
-# Hostel 404 · Blackout 0.10 development build
+# Hostel 404 · Blackout 0.11 development build
 
 A first-person Android playtest for 2–8 people on one local network. Play solo to explore the hostel. The host runs the game in an Android WebView and serves the same 3D client to friends' browsers. The APK contains all textures, models, typefaces, scripts, and sounds. No account, cloud server, or internet connection is required to play.
 
@@ -8,7 +8,7 @@ See the [technical audit and playtest plan](PLAYTEST-0.3.md) for the engine deci
 
 1. Install the development APK on the host phone. The app is labelled **Hostel 404 · Blackout Dev** and installs alongside the published 0.2 game. Use the Dev icon to host this version. For USB debugging on a connected, authorised device, use the following command in the download folder.
 
-       adb install "Blackout-0.10.0-dev.apk"
+       adb install "Blackout-0.11.0-dev.apk"
 
 2. Turn on the host's hotspot and have friends join it. Alternatively, use one private Wi-Fi network that lets devices communicate. The app does not turn on the hotspot for you.
 3. Tap **Host a game**, enter a nickname, then **Create room**. Keep the app open in the foreground. Guests scan the lobby QR code in their camera and open the local HTTP link in a modern WebGL-capable browser. Guests may also type the full address shown under the QR. Everyone should rotate their phone to landscape.
@@ -16,6 +16,10 @@ See the [technical audit and playtest plan](PLAYTEST-0.3.md) for the engine deci
 5. If the QR link fails, verify that the host address belongs to the shared network. Use the address selector or **Change host address**. For a phone hotspot the gateway shown in a guest's Wi-Fi details is usually the host. Stay connected even if Wi-Fi reports that internet access is unavailable. Guest Wi-Fi with client isolation may block the game. Use a different LAN or a phone hotspot in that case.
 
 Use a trusted network and nicknames. The room uses plain HTTP on local IPv4, usually port 8404. The server accepts private, link-local and loopback addresses. The host link printed by the desktop test harness grants control of the room and should stay private. A guest invitation contains a six-digit code. The host can remove a disconnected player from the roster. Closing the host process ends the session. There is no persistent save.
+
+## Team signals
+
+Tap the pin beside the map or press **P** in multiplayer. Choose **Meet here**, **Danger** or **Need help**. The host marks your current spot for 12 seconds. Open the map for the list of calls. The location stays hidden until you discover that floor. A new call replaces yours after a three-second cooldown.
 
 ## Team radio · experimental
 
