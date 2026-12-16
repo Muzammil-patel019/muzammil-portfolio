@@ -482,7 +482,7 @@ function keypad(){
   else if(n==='↵'){
    if(attempt.length===4){send('use',{item:8,pin:attempt});attempt=''}
   }else if(attempt.length<4)attempt+=n;
-  $('entry').textContent=attempt.padEnd(4,'_').split('').join(' ');
+  if($('entry'))$('entry').textContent=attempt.padEnd(4,'_').split('').join(' ');
  };
 }
 function beat(value,delay=0){
