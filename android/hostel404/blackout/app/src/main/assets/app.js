@@ -278,7 +278,7 @@ function lobbyStatus(old){
 
 function objective(){
  if(uncharted(Game.player.floor))return 'Where am I?';
- let n=state.players.filter(p=>p.ready).length;
+ let n=state.players.filter(p=>p.ready&&!p.away).length;
  return [
   `Find the fuses   ·   ${bits(state.fuses)}/3`,
   'Restore power beside 404',
@@ -339,6 +339,19 @@ function shareControl(){
  return '<button class="slim" id="sharePage">Share my digits with everyone</button>';
 }
 function syncPages(){
+ const task=$('mapTask');
+ if(task){
+  const title=objective(),hint=taskHint();
+  if(task.textContent!==title)task.textContent=title;
+  if($('mapHint').textContent!==hint)$('mapHint').textContent=hint;
+  const panel=$('mapPages');
+  const visible=state.stage===3 && !state.solo;
+  panel.hidden=!visible;
+  if(visible){
+   $('privateCopy').hidden=state.pin==='––––';
+   $('sharePage').hidden=state.pin==='––––';
+  }
+ }
  if($('teamPage'))$('teamPage').textContent='Shared · '+state.teamPage;
  if($('ownPage'))$('ownPage').textContent=state.pin;
  const button=$('sharePage');
@@ -356,9 +369,13 @@ function openMap(){
   on('journal',journal);
   return;
  }
- show('Campus · '+(Game.player.floor===6?'Roof':'Floor '+Game.player.floor),`<div class="mapBox"><canvas id="mapCanvas" width="624" height="494"></canvas><div><div class="meta red">${objective()}</div><p>${taskHint()}</p>
+ show('Campus · '+(Game.player.floor===6?'Roof':'Floor '+Game.player.floor),`<div class="mapBox"><canvas id="mapCanvas" width="624" height="494"></canvas><div><div class="meta red" id="mapTask"></div><p id="mapHint"></p>
  <p class="small" id="directory">${Campus.guide(Game.player,state)}</p><button class="slim" id="journal">Read shared records</button>
- ${state.scatter && state.stage===3?'<div class="meta">Private copy · <span id="ownPage"></span></div>':''}<div class="meta" id="teamPage"></div>${shareControl()}<div id="register"></div></div></div>`);
+ <section id="mapPages" hidden>
+ <div class="meta" id="privateCopy">Private · <span id="ownPage"></span></div>
+ <div class="meta" id="teamPage"></div>
+ <button class="slim" id="sharePage">Share my digits with everyone</button>
+ </section><div id="register"></div></div></div>`);
  syncPages();on("journal",journal);listPlayers();Game.drawMap()
 }
 function register(){
@@ -405,13 +422,16 @@ function play(){
 function syncGame(old){
  const me=state.players.find(p=>p.id===state.me),before=old?.players?.find(p=>p.id===state.me);
  if(old)Game.tick(old);
- if(state.scatter && old && old.discovered!==state.discovered)knock(1);
+ if(state.scatter && old && old.discovered!==state.discovered){
+  knock(1);
+  if($('blankMap')&&!uncharted(Game.player.floor))openMap();
+ }
  syncPages();
  if(old && old.fuses===0 && state.fuses){
   knock(3);
   tone(320,92,.65,.09,1.34,'triangle',.7);
  }
- if(old && old.stage===1 && state.stage===2)tone(570,64,1.2,.13,0,'triangle',-.6);
+ if(old && old.stage===1 && state.stage>=2)tone(570,64,1.2,.13,0,'triangle',-.6);
  const floor=Game.player.floor,missing=[6,5,3,2,1,0].filter(i=>!(state.evidence&(1<<i)));
  const here=missing.includes(floor);
  let task=objective(),detail='';

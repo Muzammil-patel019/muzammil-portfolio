@@ -1,0 +1,95 @@
+"""Two rendered clients with scripted positions and real LAN actions."""
+import math
+from browser import click, errors, join_pair, opts, sync_playwright, use, wait
+
+
+def move(page, floor, x, z):
+    page.evaluate("""([floor,x,z])=>{
+        Object.assign(Game.player,{floor,x,z,lamp:false});
+        send();
+    }""", [floor,x,z])
+    wait(page, f"state.players.some(p=>p.id===state.me && p.floor==={floor} && p.z==={z} && p.x==={x})")
+
+
+def stairs(page, target):
+    floor = page.evaluate("Game.player.floor")
+    while floor != target:
+        direction = 1 if floor < target else -1
+        floor += direction
+        move(page, floor, -direction, 16)
+
+
+def record(page, floor):
+    stairs(page, floor)
+    x,z = page.evaluate("n=>Campus.clues[n].slice(0,2)",floor)
+    move(page, floor, x, z+1)
+    page.evaluate("Game.player.a=0;Game.player.b=-.15")
+    wait(page, "!document.getElementById('use').hidden")
+    click(page,'use')
+    wait(page, f"!!(state.evidence & (1<<{floor}))")
+    click(page,'putAway')
+
+
+def play(browser):
+    host, guest = join_pair(browser)
+    click(host,'start')
+    for page in (host, guest):
+        wait(page,"state?.phase==='playing' && state.scatter && !state.discovered")
+    assert host.evaluate("Game.player.floor") != guest.evaluate("Game.player.floor")
+    record(host,5)
+    record(guest,3)
+    print("Read two records on separate floors")
+    stairs(host,4)
+    click(guest,'mapOpen')
+    assert guest.locator('#mapPages').is_hidden()
+    mask = host.evaluate('state.targets')
+    for i in range(6):
+        if mask & (1<<i):
+            side = 1 if i%2 else -1
+            use(host,5.23*side,6-6*(i//2),-side*math.pi*.5,-.22)
+            wait(host,f"!!(state.fuses & (1<<{i}))")
+    use(host,1.32,-9.15)
+    wait(guest,"state.stage===3 && !document.querySelector('#mapPages').hidden")
+    note = guest.locator('#ownPage').text_content()
+    assert note == guest.evaluate('state.pin') and note != '––––'
+    assert host.evaluate('state.teamPage') == '––––'
+    print("Private digits appeared on the open map")
+    guest.reload(wait_until='domcontentloaded',timeout=60000)
+    guest.wait_for_function("()=>state?.phase==='playing' && state.me===1",timeout=60000)
+    assert guest.evaluate('state.pin') == note
+    click(guest,'mapOpen')
+    use(host,-1.32,9.3,math.pi)
+    host.locator('#entry').wait_for()
+    click(guest,'sharePage')
+    wait(host,f"state.teamPage==='{note}'")
+    pin = host.evaluate("[...state.pin].map((n,i)=>n==='–'?state.teamPage[i]:n).join('')")
+    assert pin.isdigit() and host.evaluate('state.players.every(p=>!p.read)')
+    for digit in pin+'↵':
+        host.locator(f'[data-num="{digit}"]').evaluate('(el)=>el.click()')
+    wait(guest,"state.stage===4 && document.querySelector('#mapPages').hidden")
+    guest.evaluate('hide()')
+    print("Guest rejoined and shared, relay unlocked without the register")
+    record(host,6)
+    for n in [2,1,0]:
+        record(guest,n)
+    move(guest,0,0,-32)
+    wait(host,"state.evidence===111 && state.stage===4")
+    stairs(host,0)
+    move(host,0,0,-32)
+    for page in (host, guest):
+        wait(page,"state.phase==='won'")
+    click(host,'again')
+    for page in (host, guest):
+        wait(page,"state.run===2 && state.scatter && state.phase==='playing'")
+        assert page.evaluate("!state.discovered && !state.evidence && state.pin==='––––' && state.teamPage==='––––'")
+    print("Escaped together and reset personal maps, copies and shares")
+
+
+if __name__ == '__main__':
+    with sync_playwright() as pl:
+        browser = pl.chromium.launch(**opts)
+        try:
+            play(browser)
+        finally:
+            browser.close()
+        assert not errors,errors

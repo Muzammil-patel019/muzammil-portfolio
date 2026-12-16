@@ -25,7 +25,7 @@ def use(q,*args):
  wait(q,'!document.getElementById("use").hidden && document.getElementById("actionText").textContent=="'+expected+'"')
  print('Using',expected)
  click(q,'use')
-def exercise(b):
+def join_pair(b):
  h=device(b,760,360); g=device(b,690,345)
  for q in (h,g):
   q.set_default_timeout(24000)
@@ -40,6 +40,10 @@ def exercise(b):
  g.goto(invitation,wait_until='domcontentloaded',timeout=60000);g.fill('#name','Player2');click(g,'submit')
  wait(g,"state?.phase==='lobby' && state.players.length===2")
  wait(h,"state.players.length===2")
+ return h,g
+
+def exercise(b):
+ h,g=join_pair(b)
  if os.getenv('SCATTER'):
   click(h,'start')
   for q in (h,g):

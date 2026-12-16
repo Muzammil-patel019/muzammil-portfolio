@@ -8,7 +8,13 @@
 
 Give the new chat access to **Muzammil-patel019/muzammil-portfolio**. The separate `hostel-404` repository contained only a README when inspected. A private repository requires a connected account with read access. If access is unavailable, attach a ZIP of this branch. All paths below start at the portfolio repository root unless stated otherwise.
 
-## Current Android development · 0.9.0-dev · code 90
+## Current Android development · 0.9.1-dev · code 91
+
+The map now refreshes objectives, private copies and sharing controls while open. This fixes the missing Share button when another player powers the relay. Away players no longer count as present on the gate HUD. A newly discovered floor replaces the blank map immediately.
+
+Use `python3 tests/scattered.py` with a fresh preview as described below. Passed a split-start round with scripted movement, two WebGL clients, records on separate floors, a map held open across power-up, guest reload, relay entry without visiting the register, all six records, escape and rematch.
+
+## Previous Android build · 0.9.0-dev · code 90
 
 Source commit `783c9d2` · Development build only. The APK installs as `com.nightshift.hostel404.blackout.dev`. Use Download raw file on GitHub. The source ZIP includes Blackout and the handover at build time. Apply the patch only to the recovered eca6cc4 tree. The original source upload remains alongside these files.
 
@@ -47,7 +53,7 @@ Start a fresh preview per browser test. In another shell set HOST_URL to the pri
 
 Current results include 80 host rounds plus the cross-floor manual solve, no Send required. Two Chromium clients with SKIP_DRAW=1 passed personal discovery, both manual and quick-share classic solves, two endings and guest reload on rematch after correcting an extra-round assumption in the test. Debug build, APK signature and 16 KB alignment, bundle validation and all 29 asset comparisons passed. Lint reports 0 errors and 3 warnings for orientation, JavaScript and backup settings.
 
-1. Next test a full scattered round in two rendered clients, including reading records on different floors, sharing, disconnect recovery and rematch. Check actual Android devices on trusted Wi-Fi and hotspot, QR join, small-screen controls, resume and sustained FPS on iQOO 15 if available. No phone tests yet. Preserve Dev data if signing keys differ.
+1. Next check actual Android devices on trusted Wi-Fi and hotspot, QR join, small-screen controls, resume and sustained FPS on iQOO 15 if available. No phone tests yet. Preserve Dev data if signing keys differ.
 2. Restore opt-in voice from scratch if the interrupted source remains missing. Default mic off, mute while listening, no recording, disclose any unencrypted LAN transport. Keep mic-free browser play. Test spoken code entry without sharing and verify Android permissions. Ordinary HTTP browsers may lack mic access.
 3. Expand beyond D Wing into a walkable clinic, radio studio and generator hall. Other buildings remain scenery. Plan alternate exits, changing puzzles, third-person view, private scares, rescue, persistent discoveries and variable campus events. The nine-record iteration is unverified and absent here.
 
