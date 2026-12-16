@@ -22,7 +22,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
         route.fulfill(response=response, body=code)
 
     page.route("**/game.js", instrument)
-    page.goto(f"http://127.0.0.1:{server.server_port}/game/blackout/index.html")
+    page.goto(f"http://127.0.0.1:{server.server_port}/game/dev/blackout/0.12.2/index.html")
     page.wait_for_function("state?.phase==='playing'")
     page.evaluate("""()=>{
       const key=code=>document.dispatchEvent(new KeyboardEvent('keydown',{code}));
@@ -66,7 +66,30 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, dir
     }""")
     assert page.evaluate("state.stage===5")
     assert page.locator(".final h2").inner_text() == "No reply"
+    page.locator('#again').click()
+    page.wait_for_function("state.run===2 && state.stage===0 && state.fuses===0 && state.evidence===0")
+    page.evaluate('''()=>{
+      for(const floor of [0,1,2,3,5,6]){
+        const [x,z]=Campus.clues[floor];
+        Object.assign(Game.player,{floor,x,z});send('use',{item:10+floor});
+      }
+      Object.assign(Game.player,{floor:4});
+      for(let i=0;i<6;i++)if(state.targets&(1<<i)){
+        Object.assign(Game.player,{x:i%2?6.65:-6.65,z:6-6*Math.floor(i/2)});
+        send('use',{item:i});
+      }
+      Object.assign(Game.player,{x:1.53,z:-10});send('use',{item:6});
+      Object.assign(Game.player,{x:0,z:-13.2});send('use',{item:7});hide();
+      Object.assign(Game.player,{x:-1.32,z:10});send('use',{item:8,pin:state.pin});
+      Object.assign(Game.player,{floor:0,x:12,z:-24});send();
+      studioPanel();
+    }''')
+    frequency = page.evaluate('state.band*10+state.decimal')
+    page.locator('#dial').fill(str(frequency))
+    page.locator('#transmit').click()
+    page.wait_for_function("state.phase==='won' && state.broadcast")
+    assert page.locator('.final h2').inner_text() == 'Last transmission'
     assert not errors, errors
-    print("PASS walking all levels, maps, six records, watch office, gate and ending")
+    print("PASS walking all levels, maps, six records, watch office, gate, replay and radio ending")
     browser.close()
     server.shutdown()

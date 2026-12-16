@@ -3,12 +3,12 @@ android {
     namespace 'com.nightshift.hostel404'
     compileSdk 35
     defaultConfig {
-        applicationId 'com.nightshift.hostel404.blackout'
+        applicationId 'com.nightshift.hostel404.blackout.playtest'
         minSdk 26
         targetSdk 35
-        versionCode 120
-        versionName '0.12.0'
-        manifestPlaceholders = [gameTitle: 'Hostel 404 · Blackout']
+        versionCode 122
+        versionName '0.12.2'
+        manifestPlaceholders = [gameTitle: 'Hostel 404 · Blackout Playtest']
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8

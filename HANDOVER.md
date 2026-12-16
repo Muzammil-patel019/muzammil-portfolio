@@ -1,0 +1,26 @@
+# Hostel 404: Blackout | development handover
+Branch: `dev/blackout-night`. Last working checkpoint: this v0.12.2 commit (`git log -1 --format=%H -- HANDOVER.md`); Android parent `0552cca41f6dcce2a6d683bff117d72872a40868`, web solo source `ea762c521aaf55b7926fe641692c3a19de763e3a`.
+Never merge this branch into production. Publish only new, versioned files under `web/public/game/dev/` from a clean main-based branch. Leave all old URLs and the games page unchanged.
+
+## v0.12.2
+- [Signed playtest APK](web/public/game/dev/blackout/0.12.2/Hostel404-Blackout-0.12.2.apk) · [Browser files](web/public/game/dev/blackout/0.12.2/index.html). Website publication pending [additive PR #55](https://github.com/Muzammil-patel019/muzammil-portfolio/pull/55): [APK](https://www.muzammilpatel.com/game/dev/blackout/0.12.2/Hostel404-Blackout-0.12.2.apk), [browser solo](https://www.muzammilpatel.com/game/dev/blackout/0.12.2/index.html).
+- SHA-256 `73ffb00e823eb1e0a3f77cfa38bf703f63565d7227ad74afe62e7073cf3be892`; v2/v3 signed, code 122, SDK 26–35. Independent `com.nightshift.hostel404.blackout.playtest` avoids replacing older signed builds. No signing material in git. Keep Android protections on. No Roll Call scratch files used.
+- Done: version labels on host, guest and web HUD. No gameplay changes. Confirmed 32 APK assets and exact students.jpg, portrait.js, world.js and game.js parity. Eight portraits rendered in host lobby. The public browser starts in solo; no lobby picker there.
+- Passed: 80 randomized Java matches, Chromium desktop simulation of phone sizes 844×390 and 390×844, browser solo routes, gate, replay and radio ending. Two loopback clients verified cast selection, scatter, movement, light, shared fuses, reload, endings and replay with drawing stubbed for that test only. Separate screen captures used real WebGL software rendering. No physical install, phone FPS, hotspot or microphone test.
+- Known issues: current live gameplay is multi-floor and reveals all fuse room numbers; placement is predictable. Previous Android debug APK lacks current art. No duration claim. Failed setup: system Chromium wrapper lacked a binary; use a working Playwright browser. Direct ECJ compilation needs SDK core-lambda-stubs.jar on bootclasspath.
+
+## Build and run
+1. Checkout this branch. From repo root: `python -m http.server 8060 --bind 127.0.0.1 --directory web/public`; open `http://127.0.0.1:8060/game/dev/blackout/0.12.2/index.html`. Solo state runs locally; do not serve on public interfaces.
+2. Android project: `cd android/hostel404/blackout`. JDK 17, Gradle 8.9, SDK/build tools 35, AGP 8.7.3: `gradle :app:assembleDebug` for a separate debug app; release: `gradle :app:assembleRelease`, zipalign, sign externally with apksigner, verify with `apksigner verify --verbose --print-certs` and `aapt dump badging`. This build used ECJ 8 bytecode, D8, AAPT2 and those SDK signing tools, not Gradle. Never expose a key. Preserve each version folder.
+3. Set JSON_JAR to an absolute org.json 20240303 jar path. `sh tests/run.sh` then `sh tests/run.sh preview`. Keep the printed loopback host URL private. In another terminal set HOST_URL to it, install Playwright and Chromium, set CHROMIUM to the browser executable. Run `CAST=1 SCATTER=1 SKIP_DRAW=1 python tests/browser.py` against a fresh preview; run `python tests/solo.py` independently. Use full rendering for visual QA.
+
+## In progress / next five
+1. New version only: mandatory fourth-floor key → three individually hidden fuses → damaged wiring note and slots; test ordering, wrong placement and bypass attempts on Java host and browser.
+2. Separate switch and generator, cooperative hold or solo timed latch. Noise wakes Warden; one outage changes escape path with a guaranteed alternative.
+3. Audit touch, collision, graphics and audio on small viewports. Record research, effort, value and five selected ideas in IDEAS.md.
+4. Erased-student register, two-half puzzles, pursuit, capture/rescue, solo fallback, easy/hard. Never strand a disconnected team.
+5. Full solo and simulated multiplayer regression, speed/skip tests, screenshots and fresh version. Target 15–20 min first solo run; only a real playtest measures this.
+After every task push code and this file together on the dev branch. Never force-push or replace earlier builds. Work only with existing free access.
+
+## Assets
+Three.js r160 and Kazuhiko Arase QR generator: MIT; Bebas Neue, Caveat, DM Mono and Inter: SIL OFL (notices in each build). [MakeHuman hm08 head/neck](android/hostel404/blackout/tools/README.md): CC0. [Six Poly Haven surface textures and creators](android/hostel404/blackout/README.md#credits): CC0. Monsoon material, restaged portraits, scene geometry and synthesized sound are project-created; no external art added.
