@@ -28,6 +28,9 @@ Version 0.13.0 under test; not published. WebView now has easy/hard, ordinary ba
 ### Browser adaptation (after 3fef158)
 Web solo adapter mirrors the fourth-floor host progression. `python tools/build_solo.py /tmp/blackout-new` creates a fresh browser build; refuses overwrite. Browser `CHROMIUM=… python tests/circuit.py web hard` passed through the ending (22.81 seconds with position injection, not a walk). Fixed the synchronous successful PIN dismissing its dialog before the final text update. Full-render host easy solo also reached the ending using synthetic poses. Last rendered-client checkpoint 3fef158; only 0.12.2 is public. Next: measure an input-driven route, audit mobile overlays, build and verify isolated v0.13.0.
 
+### Short-phone accessibility (after 4329b76)
+Fixed a repeatable register problem: 6 of 8 fixtures clipped or obscured digits, reply or share controls; the worst team fixture at 568×320 clipped the actions by 155 px. Compact side-by-side paper and replies, and no duplicate notice over the paper. `python tests/overlay.py` passes 8/8 simulated solo/team panels at 568×320, 640×360, 844×390 and 390×844 in Chromium; not a physical phone test. Browser adapter checkpoint 4329b76, website unchanged.
+
 ## In progress / next five
 1. New version only: mandatory fourth-floor key → three individually hidden fuses → damaged wiring note and slots; test ordering, wrong placement and bypass attempts on Java host and browser.
 2. Separate switch and generator, cooperative hold or solo timed latch. Noise wakes Warden; one outage changes escape path with a guaranteed alternative.

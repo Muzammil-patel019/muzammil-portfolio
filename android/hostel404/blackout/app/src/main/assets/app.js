@@ -460,11 +460,11 @@ function openMap(){
  syncCalls();syncPages();on("journal",journal);listPlayers();Game.drawMap()
 }
 function register(){
- show('Night register',`<div class="paper"><div class="meta">Block D &nbsp; / &nbsp; 04 AUG 2004 &nbsp; / &nbsp; WARDEN</div>
+ show('Night register',`<div class="recordPage"><div class="paper"><div class="meta">Block D &nbsp; / &nbsp; 04 AUG 2004 &nbsp; / &nbsp; WARDEN</div>
  <p>404 · Name scratched out. Hold the page against the emergency light. The old pen marks spell AARAV. Someone knocks three times.</p><div class="fragment" id="ownPage">${state.pin}</div><div class="meta">Gate relay &nbsp; / &nbsp; digit positions 1–4</div></div>
- <p>${state.pin.includes('–')?'Say the visible digits and their positions. Ask your friends to read their own page.':'Remember these digits for the keypad at the stairs.'}</p>
+ <div class="recordActions"><p>${state.pin.includes('–')?'Say the visible digits and their positions. Ask your friends to read their own page.':'Remember these digits for the keypad at the stairs.'}</p>
  ${shareControl()}<div class="reply"><button id="noteBack">Stay silent</button>
- ${state.answered?'':'<button id="answer">Knock back</button>'}</div>`);
+ ${state.answered?'':'<button id="answer">Knock back</button>'}</div></div></div>`);
  syncPages();on('noteBack',hide);
  on('answer',()=>{
   hide();knock(3);
