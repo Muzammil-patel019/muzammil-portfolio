@@ -29,12 +29,35 @@ def exercise(b):
  h=device(b,760,360); g=device(b,690,345)
  for q in (h,g):
   q.set_default_timeout(24000)
+  if os.getenv("SKIP_DRAW"):
+   # Exercise DOM and networking without software rasterization on small CI hosts.
+   q.add_init_script("""for(const C of [WebGLRenderingContext, WebGL2RenderingContext])
+    for(const k of ['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced'])
+     C.prototype[k]=()=>{};""")
   q.add_init_script("localStorage.setItem('quality','.72')")
  h.goto(url); click(h,'host');h.fill('#name','Player1');click(h,'submit')
  invitation=h.locator('#invite .address').inner_text()
  g.goto(invitation,wait_until='domcontentloaded',timeout=60000);g.fill('#name','Player2');click(g,'submit')
  wait(g,"state?.phase==='lobby' && state.players.length===2")
- wait(h,"state.players.length===2");click(h,'start')
+ wait(h,"state.players.length===2")
+ if os.getenv('SCATTER'):
+  click(h,'start')
+  for q in (h,g):
+   wait(q,"state.phase==='playing' && state.scatter && !state.discovered")
+   click(q,'mapOpen')
+   assert q.locator('#cover').inner_text().lower().find('unmarked floor')>=0
+   assert q.locator('#mapCanvas').count()==0
+   q.evaluate('hide()')
+  assert h.evaluate('Game.player.floor')!=g.evaluate('Game.player.floor')
+  pose(h,0,0)
+  wait(h,"state.discovered===(1<<Game.player.floor)")
+  click(h,'mapOpen')
+  assert h.locator('#directory').inner_text().count('· · ·')==6
+  assert g.evaluate('state.discovered')==0
+  h.evaluate("hide();send('lobby')")
+  for q in (h,g):wait(q,"state.phase==='lobby'")
+  print('Split starts, personal map and lobby return verified')
+ click(h,'scatter');click(h,'start')
  for q in (h,g):wait(q,"state.phase==='playing' && state.players.length===2")
  print('Joined')
  click(g,'menu')

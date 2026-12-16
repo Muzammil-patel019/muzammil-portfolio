@@ -23,7 +23,9 @@ Tell a teammate the positions and digits out loud, or tap **Share** on the regis
 
 ## Explore the hostel
 
-You start on floor 4 facing Room 404. Turn around to see the stairs. Take the left flight to climb or the right flight to descend. At the far landing cross to the other side, turn around and keep walking. The stairs are open from the start.
+Multiplayer starts apart by default. Each round shuffles the seven levels. An eighth player starts across the same floor as another player. Explore the centre of the corridor, step into a side room or reach the stairs to uncover a floor. A single knock marks discovery. Each player keeps their own map until the rematch.
+
+Uncheck **Start apart** for a group start. In this mode and solo practice you start on floor 4 facing Room 404. Turn around to see the stairs. Take the left flight to climb or the right flight to descend. At the far landing cross to the other side, turn around and keep walking. The stairs are open from the start.
 
 Use the map to find the amber record in each new area. Visit the watch office across the courtyard through the ground floor lobby, lecture rooms on 1, records on 2, common rooms on 3, the observatory on 5 and the roof beyond it. Friends can split up. Open the map and select **Read shared records** to review pages the team has found. The team needs all six records. Collect them in any order. The choice you make in Room 404 changes your own ending.
 

@@ -55,9 +55,10 @@ const Game=(()=>{
   lesson.ran ||= player.running;
   lesson.map ||= !!by('mapCanvas');
   const hint=t<5?'04:04  /  My brother died last monsoon. Tonight he signed me out of 404.':
+   uncharted(player.floor)?'Explore the hostel. Watch for signs in the dark.':
    t<10?'Find six records across the hostel. Power the gate on 4. Escape through the courtyard.':
    !lesson.walked?'Walk · left stick or WASD':
-   !lesson.looked?'Look · drag the view. Stairs are behind you.':
+   !lesson.looked?'Look · drag the view.':
    !lesson.light?'Switch the light · torch button or L':
    !lesson.ran&&!state.fuses?'Run · tap the runner or R, or hold Shift while moving':
    !lesson.map?'Check each floor · tap the map or press M':
@@ -140,7 +141,7 @@ const Game=(()=>{
    }
    return;
   }
-  if(!e.repeat&&(e.code==='KeyM'&&by('mapCanvas')||e.code==='KeyE'&&by('putAway'))){hide();return}
+  if(!e.repeat&&(e.code==='KeyM'&&(by('mapCanvas')||by('blankMap'))||e.code==='KeyE'&&by('putAway'))){hide();return}
   if(!enabled())return;
   keys[e.code]=true;if(e.repeat)return;
   if(e.code==='KeyH')tutorial();
@@ -203,7 +204,7 @@ const Game=(()=>{
   if(candidate!==obj){
    obj=candidate;by('use').hidden=obj<0;by('actionText').textContent=label;by('focus').classList.toggle('active',obj>=0)
   }
-  const loc=player.z>10.69?'Stairwell · '+player.floor:player.floor===4?here():("Floor "+player.floor+" · "+(player.floor===6?"Roof":player.floor===0?"Ground":"Hostel"));if(by('location').textContent!==loc)by('location').textContent=loc;
+  const loc=uncharted(player.floor)?'Unknown':player.z>10.69?'Stairwell · '+player.floor:player.floor===4?here():("Floor "+player.floor+" · "+(player.floor===6?"Roof":player.floor===0?"Ground":"Hostel"));if(by('location').textContent!==loc)by('location').textContent=loc;
  }
  function enter(){
   Haunting.reset();

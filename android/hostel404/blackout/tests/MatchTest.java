@@ -236,9 +236,28 @@ public class MatchTest {
         act(1,"state","edition",edition,"hits","0","floor","4","x","-1","z","16");
         ok(pickup(target,1).getInt("fuses")!=0,"return upstairs");
     }
+    void scattered()throws Exception{
+        start(8);
+        act(0,"lobby");
+        JSONObject s=act(0,"start","scatter","1");
+        edition=""+s.getInt("edition");
+        Set<Integer> floors=new HashSet<>();
+        for(int i=0;i<8;i++){
+            JSONObject p=s.getJSONArray("players").getJSONObject(i);
+            floors.add(p.getInt("floor"));
+            ok(snapshot(i).getInt("discovered")==0,"blank map");
+            ok(p.getDouble("z")== (i==7?-2:9.4),"distinct starts");
+        }
+        ok(floors.size()==7,"use all levels");
+        int floor=s.getJSONArray("players").getJSONObject(0).getInt("floor");
+        ok(travel(0,floor,0,0).getInt("discovered")==1<<floor,"explore corridor");
+        ok(snapshot(1).getInt("discovered")==0,"personal discovery");
+        act(0,"lobby");
+        ok(act(0,"start","scatter","1").getInt("discovered")==0,"reset discovery");
+    }
     public static void main(String[] args)throws Exception{
         MatchTest test=new MatchTest();
-        test.campus();
+        test.campus();test.scattered();
         for(int n=1;n<=8;n++)for(int i=0;i<10;i++)test.play(n);
         test.recovery();
         test.patrol();

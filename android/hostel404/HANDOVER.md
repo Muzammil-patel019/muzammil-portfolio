@@ -10,7 +10,11 @@ Give the new chat access to **Muzammil-patel019/muzammil-portfolio**. The separa
 
 ## Current Android development · 0.9.0-dev · code 90
 
-Recovered baseline at eca6cc4. Register digits stay private by default. Read a page and either speak in person or send its visible slots from the page or map. The keypad updates live. Guests cannot submit other digits or stale pages. Sharing is independent of the ending choice. Rematch clears all shares. No audio transport or microphone permission in this build.
+Default multiplayer now shuffles starting floors. Seven levels provide eight positions. Exploring the middle of the hall, a side room or the stairs reveals a personal floor map and directory entry. Others’ floor labels are hidden until you discover that floor. These are UI rules, actual positions still travel over trusted LAN. Uncheck Start apart in the lobby for classic play. Solo stays classic. Play again retains the mode and reshuffles. Host tests cover eight spawns, revealing a floor and reset. SCATTER=1 adds the browser discovery test. SKIP_DRAW=1 skips WebGL draw calls for faster networking checks.
+
+Design references include [Godot multiplayer spawn slots](https://github.com/godotengine/godot-demo-projects/blob/master/networking/multiplayer_bomber/gamestate.gd) and [Luanti per-player HUD](https://github.com/luanti-org/luanti/blob/master/doc/lua_api.md). No outside assets added.
+
+Recovered baseline at eca6cc4. Sharing checkpoint 9ee8182 passed a rendered two-browser escape, guest reload and rematch with QUICK_SHARE=1. Register digits stay private by default. Read a page and either speak in person or send its visible slots from the page or map. The keypad updates live. Guests cannot submit other digits or stale pages. Sharing is independent of the ending choice. Rematch clears all shares. No audio transport or microphone permission in this build.
 
 Host suite passed 80 rounds including sharing, invalid requests and reset. Run tests/browser.py with QUICK_SHARE=1 for the map sharing route or without it for manual code entry. Neither route tests microphone audio.
 

@@ -203,7 +203,7 @@ async function request(cmd){
  else if(failures){$('link').hidden=true;toast('Couldn’t connect. Check the host phone and try again.')}
 }
 function roster(players,manage){
- return players.map(p=>`<div class="player"><i class="dot ${p.away?'away':''}" style="background:#${jackets[p.id%8].toString(16)}"></i><b>${p.name}</b><small>${p.away?'away':state.phase==='playing'?(p.floor===6?'Roof':p.floor?'Floor '+p.floor:'Ground'):p.id===0?'Host':p.id===state.me?'You':p.read?'Read':''}</small>${manage&&p.id!==0?`<button class="remove" aria-label="Remove ${p.name}" data-id="${p.id}">${icon('close')}</button>`:''}</div>`).join('');
+ return players.map(p=>`<div class="player"><i class="dot ${p.away?'away':''}" style="background:#${jackets[p.id%8].toString(16)}"></i><b>${p.name}</b><small>${p.away?'away':state.phase==='playing'?uncharted(p.floor)?'Unknown':(p.floor===6?'Roof':p.floor?'Floor '+p.floor:'Ground'):p.id===0?'Host':p.id===state.me?'You':p.read?'Read':''}</small>${manage&&p.id!==0?`<button class="remove" aria-label="Remove ${p.name}" data-id="${p.id}">${icon('close')}</button>`:''}</div>`).join('');
 }
 function bindRemove(){
  document.querySelectorAll('.remove').forEach(el=>el.onclick=()=>{
@@ -258,8 +258,9 @@ function lobby(){
  <p class="intro">${state.host?'Join the same Wi-Fi or hotspot and scan to play.':'Keep this page open. Your host will start the night when everyone is here.'}</p>
  ${state.host?'<div id="invite"></div>':'<div class="quote">The register has an extra name.</div><br>'}
  </section><section class="column"><div class="row"><span class="meta">Guest register</span><small id="total"></small></div><div id="register"></div>
+ ${state.host?'<label class="metrics"><input type="checkbox" id="scatter" checked>Start apart · discover the map</label>':''}
  <div class="under">${state.host?button('start','Start night','key'):'<p>Waiting for the host…</p>'}<button class="slim" id="help">${icon('help')}How to play</button></div></section></div>`;
- bindSound();on('start',()=>send('start'));on('back',confirmLeave);on('help',help);
+ bindSound();on('start',()=>send('start',{scatter:$('scatter').checked?1:0}));on('back',confirmLeave);on('help',help);
 }
 function lobbyStatus(old){
  invite();
@@ -276,6 +277,7 @@ function lobbyStatus(old){
 
 
 function objective(){
+ if(uncharted(Game.player.floor))return 'Where am I?';
  let n=state.players.filter(p=>p.ready).length;
  return [
   `Find the fuses   ·   ${bits(state.fuses)}/3`,
@@ -288,6 +290,7 @@ function objective(){
 }
 function bits(n){return n.toString(2).split('1').length-1}
 function taskHint(){
+ if(uncharted(Game.player.floor))return 'Look for a familiar landmark.';
  const remaining=mapRooms.filter((m,i)=>(state.targets&~state.fuses)&(1<<i)).map(m=>m.n).join(' / ');
  return [
   'On floor 4, search the window tables in '+remaining+'.',
@@ -344,7 +347,15 @@ function syncPages(){
  button.textContent=state.stage!==3?'Relay online':button.disabled?'Digits shared':'Share '+state.pin+' with everyone';
  button.onclick=()=>send('share',{page:state.pin});
 }
+function uncharted(floor){
+ return state.scatter && !(state.discovered & (1<<floor));
+}
 function openMap(){
+ if(uncharted(Game.player.floor)){
+  show('Unmarked floor','<p id="blankMap">The ink has washed away. Explore the corridor or reach the stairs to fill in this page.</p><button class="btn" id="journal">Read shared records</button>');
+  on('journal',journal);
+  return;
+ }
  show('Campus · '+(Game.player.floor===6?'Roof':'Floor '+Game.player.floor),`<div class="mapBox"><canvas id="mapCanvas" width="624" height="494"></canvas><div><div class="meta red">${objective()}</div><p>${taskHint()}</p>
  <p class="small" id="directory">${Campus.guide(Game.player,state)}</p><button class="slim" id="journal">Read shared records</button>
  <div class="meta" id="teamPage"></div>${shareControl()}<div id="register"></div></div></div>`);
@@ -394,6 +405,7 @@ function play(){
 function syncGame(old){
  const me=state.players.find(p=>p.id===state.me),before=old?.players?.find(p=>p.id===state.me);
  if(old)Game.tick(old);
+ if(state.scatter && old && old.discovered!==state.discovered)knock(1);
  syncPages();
  if(old && old.fuses===0 && state.fuses){
   knock(3);
@@ -403,7 +415,8 @@ function syncGame(old){
  const floor=Game.player.floor,missing=[6,5,3,2,1,0].filter(i=>!(state.evidence&(1<<i)));
  const here=missing.includes(floor);
  let task=objective(),detail='';
- if(state.stage===5)detail='Keep walking. Don’t look back.';
+ if(uncharted(floor))detail='Explore to uncover your map';
+ else if(state.stage===5)detail='Keep walking. Don’t look back.';
  else if(floor===4&&state.stage<4){
   detail=state.stage===0?mapRooms.filter((r,i)=>(state.targets&~state.fuses)&1<<i).map(m=>m.n).join(' / '):state.stage===3&&me.read?state.pin.split('').join('  '):'Records · '+bits(state.evidence)+'/6';
  }else if(here){
@@ -431,7 +444,7 @@ function ending(){
  <div class="stats"><div><b>${clock(state.elapsed)}</b><small>Time</small></div><div><b>${count}</b><small>Escaped</small></div><div><b>${state.encounters}</b><small>Caught</small></div></div>
  ${state.host?button('again','Play again','key')+(state.solo?'':button('lobby','Back to lobby','','')):'<p>Waiting for the next game…</p>'}
  <button id="quit" class="slim">${state.host?'Return to title':'Leave room'}</button></section>`;
- bindSound();on('again',()=>send('start'));on('lobby',()=>send('lobby'));
+ bindSound();on('again',()=>send('start',{scatter:state.scatter?1:0}));on('lobby',()=>send('lobby'));
  on('quit',()=>state.solo?send('close'):confirmLeave());
  tone(state.answered?107:165,state.answered?39:247,2.38,.12);
 }

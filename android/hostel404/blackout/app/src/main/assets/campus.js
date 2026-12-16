@@ -347,6 +347,7 @@ const Campus=(()=>{
  }
  function guide(p,state){
   const list=names.map((name,i)=>{
+   if(state.scatter && !(state.discovered & (1<<i)))return "· · ·";
    const count=state.players.filter(v=>!v.away&&v.floor===i).length;
    const mark=i===4?(state.stage>=4?'Relay ✓':'Relay'):state.evidence&(1<<i)?'✓':clues[i][2];
    return (p.floor===i?'▸ ':'')+(i===6?'R':i||'G')+' · '+name+' — '+mark+(count?' ('+count+')':'');

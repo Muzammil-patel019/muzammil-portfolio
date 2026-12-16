@@ -19,6 +19,7 @@ final class Match {
     private String sighting;
     private int witness = -1;
     private long gateTime;
+    private boolean scattered;
     private int sharedDigits;
     private int evidence,edition,run,nextId,targets,fuses,stage,encounters;
     private boolean solo;
@@ -29,12 +30,12 @@ final class Match {
         long seen,stunUntil,dangerSince,shield,attempt;
         boolean lamp=true,read=false,running,answered;
         double x,z,a,b;
-        int hits,floor=4;
+        int discovered,hits,floor=4;
         Player(int id,String name,String token){this.id=id;this.name=name;this.token=token;}
         void reset(int i){
             x=i%2==0?-.58:.58;
             z=new double[]{9.34,6.55,5.29,4.10,7.64,8.17,10.15,9.78}[i];a=b=0;
-            floor=4;lamp=true;read=running=answered=false;hits=0;attempt=stunUntil=dangerSince=shield=0;
+            discovered=0;floor=4;lamp=true;read=running=answered=false;hits=0;attempt=stunUntil=dangerSince=shield=0;
         }
     }
     private String key() {
@@ -55,7 +56,7 @@ final class Match {
         return null;
     }
     private void lobby(){
-        phase="lobby";edition++;gateTime=0;sharedDigits=0;evidence=stage=fuses=targets=encounters=0;notice="";start=finished=0;warden=null;witness=-1;
+        scattered=false;phase="lobby";edition++;gateTime=0;sharedDigits=0;evidence=stage=fuses=targets=encounters=0;notice="";start=finished=0;warden=null;witness=-1;
         for(int i=0;i<people.size();i++)people.get(i).reset(i);
     }
     private void begin(long t){
@@ -63,6 +64,20 @@ final class Match {
         pin=String.valueOf(1000+random.nextInt(9000));
         // One fuse in each pair of rooms. The side varies on every run.
         for(int i=0;i<3;i++)targets|=1<<(i*2+random.nextInt(2));
+    }
+    private void scatter(){
+        scattered=true;
+        List<Integer> floors=new ArrayList<>();
+        for(int i=0;i<7;i++)floors.add(i);
+        java.util.Collections.shuffle(floors,random);
+        for(int i=0;i<people.size();i++){
+            Player p=people.get(i);
+            // Eight players, seven levels. The last starts at the opposite end.
+            p.floor=floors.get(i%7);
+            p.x=0;
+            p.z=i==7?-2:9.4;
+            p.a=i==7?Math.PI:0;
+        }
     }
     private void say(String text,long t){ notice=text;noticeUntil=t+2900; }
     private static double dist(Player p,double x,double z){return Math.hypot(p.x-x,p.z-z);}
@@ -94,6 +109,8 @@ final class Match {
                 : floor==0 && z< -11 ? Math.abs(x)<16.5 && z>-35
                 : Math.abs(x)<8 && z>=-11;
         if(valid){
+            if(scattered && (floor!=p.floor || z>10.69 || Math.abs(x)>2 || Math.abs(z)<1))
+                p.discovered|=1<<floor;
             p.floor=floor;
             p.x=x;p.z=z;
             p.running="1".equals(args.get("running"));
@@ -223,6 +240,7 @@ final class Match {
             if(!solo && people.size()<2)return err("At least two players are needed.");
             for(Player p:people)if(t-p.seen>8000)return err(p.name+" is offline. Reconnect or remove them first.");
             begin(t);
+            if(!solo && "1".equals(args.get("scatter")))scatter();
         }
         if(phase.equals("playing")&&number(args.get("edition"))==edition){
             if(me.id==witness && sighting.equals(args.get("seen")))witness=-1;
@@ -241,6 +259,7 @@ final class Match {
             tick(t);
         }
         JSONObject state=new JSONObject().put("phase",phase).put("host",host).put("solo",solo)
+            .put("scatter",scattered).put("discovered",scattered?me.discovered:127)
             .put("me",me.id).put("run",run).put("edition",edition).put("stage",stage)
             .put("evidence",evidence).put("targets",targets).put("fuses",fuses).put("pin",fragment(me)).put("teamPage",teamPage()).put("encounters",encounters)
             .put("elapsed",start==0?0:(finished!=0?finished:t)-start).put("notice",t<noticeUntil?notice:"")
