@@ -1,0 +1,633 @@
+diff --git a/android/hostel404/HANDOVER.md b/android/hostel404/HANDOVER.md
+index d8cd3aa..6311229 100644
+--- a/android/hostel404/HANDOVER.md
++++ b/android/hostel404/HANDOVER.md
+@@ -2,16 +2,49 @@
+ 
+ ## Paste this into a new chat
+ 
+-> Continue Muzammil Patel’s Hostel 404 Blackout Android game in https://github.com/Muzammil-patel019/muzammil-portfolio on branch `feature/blackout-next` . Read `android/hostel404/HANDOVER.md` first. Verify the branch and current source, review the game code and tests, then implement the next priority below unless I give a different task. Preserve offline multiplayer, browser guests, solo practice, the Original game and the portfolio. Build and test a separate development APK. Report actual results and outstanding device checks. Update this handover for the next chat.
++> Continue Muzammil Patel’s Hostel 404 Blackout Android game in https://github.com/Muzammil-patel019/muzammil-portfolio on branch `feature/blackout-next`. Read `android/hostel404/HANDOVER.md` first. Verify the branch and current source, review the game code and tests, then implement the next priority below unless I give a different task. Preserve offline multiplayer, browser guests, solo practice, the Original game and the portfolio. Build and test a separate development APK. Report actual results and outstanding device checks. After each feature, update this file, commit and push the checkpoint to feature/blackout-next and verify the remote hash. Before context runs low, record incomplete tests and the next action. Keep the production site unchanged.
+ 
+ [Direct GitHub link to this document](https://github.com/Muzammil-patel019/muzammil-portfolio/blob/feature/blackout-next/android/hostel404/HANDOVER.md)
+ 
+ Give the new chat access to **Muzammil-patel019/muzammil-portfolio**. The separate `hostel-404` repository contained only a README when inspected. A private repository requires a connected account with read access. If access is unavailable, attach a ZIP of this branch. All paths below start at the portfolio repository root unless stated otherwise.
+ 
++## Current Android development · 0.9.0-dev · code 90
++
++**New puzzle path** · In Start apart mode, inspect any of the six physical records before or after the breaker. Power reveals a private carbon copy to that reader. The shared journal cannot unlock it. Read digits on the map and speak or share them. A teammate can enter the PIN on 4 without anyone opening the register. Only reading the actual register lets you knock back. The six records, breaker, relay and courtyard exit remain mandatory.
++
++**Checkpoint b171c49** · Default multiplayer now shuffles starting floors. Seven levels provide eight positions. Exploring the middle of the hall, a side room or the stairs reveals a personal floor map and directory entry. Others’ floor labels are hidden until you discover that floor. These are UI rules, actual positions still travel over trusted LAN. Uncheck Start apart in the lobby for classic play. Solo stays classic. Play again retains the mode and reshuffles. Host tests cover eight spawns, revealing a floor and reset. SCATTER=1 adds the browser discovery test. SKIP_DRAW=1 skips WebGL draw calls for faster networking checks.
++
++Design references include [Godot multiplayer spawn slots](https://github.com/godotengine/godot-demo-projects/blob/master/networking/multiplayer_bomber/gamestate.gd) and [Luanti per-player HUD](https://github.com/luanti-org/luanti/blob/master/doc/lua_api.md). No outside assets added.
++
++Recovered baseline at eca6cc4. Sharing checkpoint 9ee8182 passed a rendered two-browser escape, guest reload and rematch with QUICK_SHARE=1. Register digits stay private by default. Read a page and either speak in person or send its visible slots from the page or map. The keypad updates live. Guests cannot submit other digits or stale pages. Sharing is independent of the ending choice. Rematch clears all shares. No audio transport or microphone permission in this build.
++
++Host suite passed 80 rounds including sharing, invalid requests and reset. Run tests/browser.py with QUICK_SHARE=1 for the map sharing route or without it for manual code entry. Neither route tests microphone audio.
++
+ ## Recovery on feature/blackout-next
+ 
+ Restored Android from the supplied playtests/Blackout-0.8.0-source.zip (SHA-256 d209cfbb683b369225b916fb42627d01a49de80224c7e0077a220e8b826fc1be). Its web files stay inside the archive. Leave the website unchanged. The recovered host passed 80 simulated rounds. The interrupted newer campus and voice source was absent. Keep pushing each feature with this document to the same branch. No deployment.
+ 
++## Verification and next work
++
++From android/hostel404/blackout use JDK 17, Gradle 8.9, Android SDK 35 and set JSON_JAR to org.json json-20240303.jar.
++
++~~~sh
++sh tests/run.sh
++gradle --max-workers=3 :app:assembleDebug :app:bundleDebug :app:lintDebug
++sh tests/run.sh preview
++~~~
++
++Start a fresh preview per browser test. In another shell set HOST_URL to the private loopback URL printed by the server, CHROMIUM to the browser executable and install Python Playwright. Run `SCATTER=1 python3 tests/browser.py`, then repeat with QUICK_SHARE=1. The browser test verifies separate starts and map discovery before returning to the lobby for the classic full round. The Java carbonCopies test covers the cross-floor solve. For controls and setup see [Blackout README](blackout/README.md).
++
++Current results include 80 host rounds plus the cross-floor manual solve, no Send required. Two Chromium clients with SKIP_DRAW=1 passed personal discovery, the classic manual solve, two endings and guest reload on rematch after correcting an extra-round assumption in the test. Debug build, APK signature and 16 KB alignment, bundle validation and all 29 asset comparisons passed. Lint reports 0 errors and 3 warnings for orientation, JavaScript and backup settings.
++
++1. Next test a full scattered round in two rendered clients, including reading records on different floors, sharing, disconnect recovery and rematch. Check actual Android devices on trusted Wi-Fi and hotspot, QR join, small-screen controls, resume and sustained FPS on iQOO 15 if available. No phone tests yet. Preserve Dev data if signing keys differ.
++2. Restore opt-in voice from scratch if the interrupted source remains missing. Default mic off, mute while listening, no recording, disclose any unencrypted LAN transport. Keep mic-free browser play. Test spoken code entry without sharing and verify Android permissions. Ordinary HTTP browsers may lack mic access.
++3. Expand beyond D Wing into a walkable clinic, radio studio and generator hall. Other buildings remain scenery. Plan alternate exits, changing puzzles, third-person view, private scares, rescue, persistent discoveries and variable campus events. The nine-record iteration is unverified and absent here.
++
++<details>
++<summary>Historical reports and older setup notes through 0.8. Use the current instructions above.</summary>
++
+ ## Historical 0.8.0-dev checkpoint
+ 
+ Local branch `feature/blackout-next`, implementation `11390be`, Android Dev version code 80. No deployment or push. The fourth-floor relay now starts stage 4. The team must also recover six records, in any order, on G, 1, 2, 3, 5 and the roof. Read the shared file from the map. The route crosses the rain court through the new watch office. With evidence mask 111 and everyone at the north gate, stage 5 opens the gate and runs a 3.2 second exit shot. Answering the register changes the individual epilogue. The Warden still patrols 4. Private memories now appear at the other records. Skyline buildings are scenery.
+@@ -73,19 +106,6 @@ Continue from local branch `feature/blackout-next`, implementation `804851a` bas
+ - The [MP Games website](https://www.muzammilpatel.com/game) uses Next.js on Vercel. The tracked downloads contain Original 0.1 and Blackout 0.2. The 0.3 APK, AAB, single-file solo export and gameplay captures from the development session were local deliverables. Build fresh artifacts from source in a new environment. The tracked trailer depicts 0.2.
+ - Primary handset for acceptance testing is an iQOO 15 running Android 17. Minimum API 26, compile and target API 35 at this checkpoint. Use landscape for Blackout.
+ 
+-## Get the correct code
+-
+-For the 0.3 baseline, run the following in a writable directory. To restore 0.8 from the full patch, use `git switch -c feature/blackout-next 99a7e82` then `git am /path/to/Blackout-0.8.0.patch` from the repository root. Skip these steps on the existing development branch.
+-
+-```sh
+-git clone --branch feature/blackout-0.3 https://github.com/Muzammil-patel019/muzammil-portfolio.git
+-cd muzammil-portfolio
+-git status -sb
+-git log -3 --oneline
+-```
+-
+-In an existing checkout, inspect `git status -sb` first and preserve local work. Fetch with `git fetch origin feature/blackout-0.3`. On a clean checkout you can start a new development branch with `git switch -c feature/blackout-next FETCH_HEAD`. If the branch has since merged, check the current main history for the latest implementation. Confirm that `Warden.java` and `haunting.js` exist before assuming 0.3 is present. Read applicable AGENTS.md files, especially `web/AGENTS.md` for website work.
+-
+ ## Architecture and source map
+ 
+ Keep Three.js r160, WebGL and the Java WebView host for the next iteration. This lets a single Android phone host the entire game over a LAN. Friends need only a browser. The asset pipeline uses local textures, batched geometry, custom shaders and Web Audio. Evaluate Godot 4 separately if animation quality or level authoring becomes a constraint. Compare device frame times, guest startup over local HTTP, download size and memory before migrating. Unity would also require rebuilding the guest path and reviewing licensing.
+@@ -156,12 +176,7 @@ Stop the preview and restart `sh tests/run.sh preview` for each subsequent test.
+ 
+ At the 0.3 checkpoint the Gradle build, APK signature and alignment, bundle structure, and 25 packaged asset comparisons passed. Lint reported zero errors and three warnings covering landscape orientation, WebView JavaScript and backup configuration. Blackout passed 80 randomized rounds across solo through eight players, pursuit and stale-input checks, 320 updates from eight loopback clients, two-browser touch movement, private sightings, clue sharing, escape and replay. Traversal verified all fuse tables, the locked office, breaker, register and keypad. Desktop Chromium completed web solo and replay. Original passed 140 Java simulations. Scripted captures used desktop rendering. Repeat relevant checks after changes.
+ 
+-### Next priorities in order
+-
+-1. **Connection recovery and device testing.** Start by adding regression coverage for guest reload during pursuit, disconnection after reading the register, clue reassignment and rejoining across replay. The 0.3.1 checkpoint covers these regressions on desktop. Verify on phones next. Verify that stale input cannot corrupt the next round. Requests currently wait 86 ms after each response. Measure delays before changing the protocol. Client movement and sprint intent assume a trusted group.
+-2. **Android acceptance.** Test installation, app resume, local network access on Android 17, QR joining, hotspot and shared Wi-Fi, audio focus and up to eight phones. Profile 20-minute sessions on the iQOO 15 and a mid-range device. Record FPS, frame times, thermal behavior, memory and battery use. Targets are 60 FPS on capable flagships and 30 FPS on supported mid-range phones. All physical-device results are still pending.
+-3. **Replayability.** Test alternate clue locations and a two-room cooperative objective with a solo fallback. Evaluate hiding, richer AI, customizable controls, stamina, proximity audio and further story events from playtest feedback. Defer extra floors and engine migration until the core loop is proven.
+-4. **Release preparation.** Review current Android requirements, lint findings, permissions, asset licences and release signing. Verify signed downloads and SHA-256 checksums. Prepare gameplay footage, screenshots, changelog, setup instructions and known issues. Publish builds or deploy the production site only with the owner's approval.
++</details>
+ 
+ ## Rules for future changes
+ 
+diff --git a/android/hostel404/blackout/README.md b/android/hostel404/blackout/README.md
+index 04181e2..b054e0a 100644
+--- a/android/hostel404/blackout/README.md
++++ b/android/hostel404/blackout/README.md
+@@ -1,4 +1,4 @@
+-# Hostel 404 · Blackout 0.8 development build
++# Hostel 404 · Blackout 0.9 development build
+ 
+ A first-person Android playtest for 2–8 people on one local network. Play solo to explore the hostel. The host runs the game in an Android WebView and serves the same 3D client to friends' browsers. The APK contains all textures, models, typefaces, scripts, and sounds. No account, cloud server, or internet connection is required to play.
+ 
+@@ -8,7 +8,7 @@ See the [technical audit and playtest plan](PLAYTEST-0.3.md) for the engine deci
+ 
+ 1. Install the development APK on the host phone. The app is labelled **Hostel 404 · Blackout Dev** and installs alongside the published 0.2 game. Use the Dev icon to host this version. For USB debugging on a connected, authorised device, use the following command in the download folder.
+ 
+-       adb install "Blackout-0.8.0-dev.apk"
++       adb install "Blackout-0.9.0-dev.apk"
+ 
+ 2. Turn on the host's hotspot and have friends join it. Alternatively, use one private Wi-Fi network that lets devices communicate. The app does not turn on the hotspot for you.
+ 3. Tap **Host a game**, enter a nickname, then **Create room**. Keep the app open in the foreground. Guests scan the lobby QR code in their camera and open the local HTTP link in a modern WebGL-capable browser. Guests may also type the full address shown under the QR. Everyone should rotate their phone to landscape.
+@@ -17,9 +17,17 @@ See the [technical audit and playtest plan](PLAYTEST-0.3.md) for the engine deci
+ 
+ Use a trusted network and nicknames. The room uses plain HTTP on local IPv4, usually port 8404. The server accepts private, link-local and loopback addresses. The host link printed by the desktop test harness grants control of the room and should stay private. A guest invitation contains a six-digit code. The host can remove a disconnected player from the roster. Closing the host process ends the session. There is no persistent save.
+ 
++## Share the register
++
++With **Start apart** on, inspect any story record in person. After the breaker is on, the carbon copy on its back reveals your private digits on the map. Several players can inspect the same record. You can solve the relay without entering Room 404. Reading the register still lets you knock back.
++
++Tell a teammate the positions and digits out loud, or tap **Share** on the register or map. The keypad shows your page and the shared digits separately. Enter all four digits yourself. Sharing is optional and separate from knocking back. Shared digits survive a player leaving until the round resets. This build has no microphone feature.
++
+ ## Explore the hostel
+ 
+-You start on floor 4 facing Room 404. Turn around to see the stairs. Take the left flight to climb or the right flight to descend. At the far landing cross to the other side, turn around and keep walking. The stairs are open from the start.
++Multiplayer starts apart by default. Each round shuffles the seven levels. An eighth player starts across the same floor as another player. Explore the centre of the corridor, step into a side room or reach the stairs to uncover a floor. A single knock marks discovery. Each player keeps their own map until the rematch.
++
++Uncheck **Start apart** for a group start. In this mode and solo practice you start on floor 4 facing Room 404. Turn around to see the stairs. Take the left flight to climb or the right flight to descend. At the far landing cross to the other side, turn around and keep walking. The stairs are open from the start.
+ 
+ Use the map to find the amber record in each new area. Visit the watch office across the courtyard through the ground floor lobby, lecture rooms on 1, records on 2, common rooms on 3, the observatory on 5 and the roof beyond it. Friends can split up. Open the map and select **Read shared records** to review pages the team has found. The team needs all six records. Collect them in any order. The choice you make in Room 404 changes your own ending.
+ 
+diff --git a/android/hostel404/blackout/app/build.gradle b/android/hostel404/blackout/app/build.gradle
+index 7b25264..c77567d 100644
+--- a/android/hostel404/blackout/app/build.gradle
++++ b/android/hostel404/blackout/app/build.gradle
+@@ -6,8 +6,8 @@ android {
+         applicationId 'com.nightshift.hostel404.blackout'
+         minSdk 26
+         targetSdk 35
+-        versionCode 80
+-        versionName '0.8.0'
++        versionCode 90
++        versionName '0.9.0'
+         manifestPlaceholders = [gameTitle: 'Hostel 404 · Blackout']
+     }
+     compileOptions {
+diff --git a/android/hostel404/blackout/app/src/main/assets/app.js b/android/hostel404/blackout/app/src/main/assets/app.js
+index 501b9a8..a1e9b4e 100644
+--- a/android/hostel404/blackout/app/src/main/assets/app.js
++++ b/android/hostel404/blackout/app/src/main/assets/app.js
+@@ -203,7 +203,7 @@ async function request(cmd){
+  else if(failures){$('link').hidden=true;toast('Couldn’t connect. Check the host phone and try again.')}
+ }
+ function roster(players,manage){
+- return players.map(p=>`<div class="player"><i class="dot ${p.away?'away':''}" style="background:#${jackets[p.id%8].toString(16)}"></i><b>${p.name}</b><small>${p.away?'away':state.phase==='playing'?(p.floor===6?'Roof':p.floor?'Floor '+p.floor:'Ground'):p.id===0?'Host':p.id===state.me?'You':p.read?'Read':''}</small>${manage&&p.id!==0?`<button class="remove" aria-label="Remove ${p.name}" data-id="${p.id}">${icon('close')}</button>`:''}</div>`).join('');
++ return players.map(p=>`<div class="player"><i class="dot ${p.away?'away':''}" style="background:#${jackets[p.id%8].toString(16)}"></i><b>${p.name}</b><small>${p.away?'away':state.phase==='playing'?uncharted(p.floor)?'Unknown':(p.floor===6?'Roof':p.floor?'Floor '+p.floor:'Ground'):p.id===0?'Host':p.id===state.me?'You':p.read?'Read':''}</small>${manage&&p.id!==0?`<button class="remove" aria-label="Remove ${p.name}" data-id="${p.id}">${icon('close')}</button>`:''}</div>`).join('');
+ }
+ function bindRemove(){
+  document.querySelectorAll('.remove').forEach(el=>el.onclick=()=>{
+@@ -258,8 +258,9 @@ function lobby(){
+  <p class="intro">${state.host?'Join the same Wi-Fi or hotspot and scan to play.':'Keep this page open. Your host will start the night when everyone is here.'}</p>
+  ${state.host?'<div id="invite"></div>':'<div class="quote">The register has an extra name.</div><br>'}
+  </section><section class="column"><div class="row"><span class="meta">Guest register</span><small id="total"></small></div><div id="register"></div>
++ ${state.host?'<label class="metrics"><input type="checkbox" id="scatter" checked>Start apart · discover the map</label>':''}
+  <div class="under">${state.host?button('start','Start night','key'):'<p>Waiting for the host…</p>'}<button class="slim" id="help">${icon('help')}How to play</button></div></section></div>`;
+- bindSound();on('start',()=>send('start'));on('back',confirmLeave);on('help',help);
++ bindSound();on('start',()=>send('start',{scatter:$('scatter').checked?1:0}));on('back',confirmLeave);on('help',help);
+ }
+ function lobbyStatus(old){
+  invite();
+@@ -276,24 +277,26 @@ function lobbyStatus(old){
+ 
+ 
+ function objective(){
++ if(uncharted(Game.player.floor))return 'Where am I?';
+  let n=state.players.filter(p=>p.ready).length;
+  return [
+   `Find the fuses   ·   ${bits(state.fuses)}/3`,
+   'Restore power beside 404',
+-  'Read the register in 404',
+-  state.pin==='––––'?'Read your page in 404':'Power the gate on 04',
++  state.scatter?'Inspect a record or the register':'Read the register in 404',
++  state.pin==='––––'?(state.scatter?'Inspect any record':'Read your page in 404'):'Power the gate on 04',
+   state.evidence!==111?'Recover records · '+bits(state.evidence)+'/6':'Courtyard gate · '+n+'/'+state.players.length,
+   'The last roll call'
+  ][state.stage]
+ }
+ function bits(n){return n.toString(2).split('1').length-1}
+ function taskHint(){
++ if(uncharted(Game.player.floor))return 'Look for a familiar landmark.';
+  const remaining=mapRooms.filter((m,i)=>(state.targets&~state.fuses)&(1<<i)).map(m=>m.n).join(' / ');
+  return [
+   'On floor 4, search the window tables in '+remaining+'.',
+   'Find the fuse box to the right of the red door. Face it and restore power.',
+-  'Room 404 is open. Walk in and read the book on the desk.',
+-  'Read your page in 404. Say the digits in their positions. The keypad is at the opposite end of the corridor.',
++  state.scatter?'Look for the carbon copy tucked into any record. The register in 404 works too.':'Room 404 is open. Walk in and read the book on the desk.',
++  state.scatter?'Inspect any record for a private copy. Share the digits or say them aloud. Enter the code by the stairs on 4.':'Read your page in 404. Say the digits in their positions. The keypad is at the opposite end of the corridor.',
+   state.evidence!==111?'Find the missing records. Follow the amber squares on each floor map.':'Walk out through the ground lobby. Pass the watch office and gather under the EXIT sign.',
+   'The gate is opening.'
+  ][state.stage]
+@@ -331,19 +334,40 @@ function journal(){
+  show('Aarav’s file · '+bits(state.evidence)+'/6','<div class="journal">'+(pages||'<p>Records you and your friends find will appear here. Check the amber marks on the map.</p>')+'</div><button class="btn" id="backMap">Back to map</button>');
+  on('backMap',openMap);
+ }
++function shareControl(){
++ if(state.solo||state.stage!==3||state.pin==='––––')return '';
++ return '<button class="slim" id="sharePage">Share my digits with everyone</button>';
++}
++function syncPages(){
++ if($('teamPage'))$('teamPage').textContent='Shared · '+state.teamPage;
++ if($('ownPage'))$('ownPage').textContent=state.pin;
++ const button=$('sharePage');
++ if(!button)return;
++ button.disabled=state.stage!==3||[...state.pin].every((n,i)=>n==='–'||n===state.teamPage[i]);
++ button.textContent=state.stage!==3?'Relay online':button.disabled?'Digits shared':'Share '+state.pin+' with everyone';
++ button.onclick=()=>send('share',{page:state.pin});
++}
++function uncharted(floor){
++ return state.scatter && !(state.discovered & (1<<floor));
++}
+ function openMap(){
++ if(uncharted(Game.player.floor)){
++  show('Unmarked floor','<p id="blankMap">The ink has washed away. Explore the corridor or reach the stairs to fill in this page.</p><button class="btn" id="journal">Read shared records</button>');
++  on('journal',journal);
++  return;
++ }
+  show('Campus · '+(Game.player.floor===6?'Roof':'Floor '+Game.player.floor),`<div class="mapBox"><canvas id="mapCanvas" width="624" height="494"></canvas><div><div class="meta red">${objective()}</div><p>${taskHint()}</p>
+  <p class="small" id="directory">${Campus.guide(Game.player,state)}</p><button class="slim" id="journal">Read shared records</button>
+- <div id="register"></div></div></div>`);
+- on("journal",journal);listPlayers();Game.drawMap()
++ ${state.scatter && state.stage===3?'<div class="meta">Private copy · <span id="ownPage"></span></div>':''}<div class="meta" id="teamPage"></div>${shareControl()}<div id="register"></div></div></div>`);
++ syncPages();on("journal",journal);listPlayers();Game.drawMap()
+ }
+ function register(){
+  show('Night register',`<div class="paper"><div class="meta">Block D &nbsp; / &nbsp; 04 AUG 2004 &nbsp; / &nbsp; WARDEN</div>
+- <p>Aarav · 404. “Ma used to knock three times. I always knocked back. Tonight she’s calling from outside the window.”</p><div class="fragment">${state.pin}</div><div class="meta">Gate relay &nbsp; / &nbsp; digit positions 1–4</div></div>
++ <p>Aarav · 404. “Ma used to knock three times. I always knocked back. Tonight she’s calling from outside the window.”</p><div class="fragment" id="ownPage">${state.pin}</div><div class="meta">Gate relay &nbsp; / &nbsp; digit positions 1–4</div></div>
+  <p>${state.pin.includes('–')?'Say the visible digits and their positions. Ask your friends to read their own page.':'Remember these digits for the keypad at the stairs.'}</p>
+- <div class="reply"><button id="noteBack">Stay silent</button>
++ ${shareControl()}<div class="reply"><button id="noteBack">Stay silent</button>
+  ${state.answered?'':'<button id="answer">Knock back</button>'}</div>`);
+- on('noteBack',hide);
++ syncPages();on('noteBack',hide);
+  on('answer',()=>{
+   hide();knock(3);
+   answerEdition=state.edition;
+@@ -351,8 +375,8 @@ function register(){
+  });
+ }
+ function keypad(){
+- show('Gate relay',`<div class="padwrap"><section><div class="meta">Your page &nbsp; ${state.pin}</div><div id="entry">_ _ _ _</div><p>Enter all four digits in order. Talk to the others to fill any blanks.</p></section><div class="digits">${['1','2','3','4','5','6','7','8','9','⌫','0','↵'].map(n=>`<button data-num="${n}">${n}</button>`).join('')}</div></div>`);
+- let attempt='';
++ show('Gate relay',`<div class="padwrap"><section><div class="meta">Your page &nbsp; <span id="ownPage">${state.pin}</span></div><div class="meta" id="teamPage"></div><div id="entry">_ _ _ _</div><p>Enter all four digits in order. Talk to the others to fill any blanks.</p></section><div class="digits">${['1','2','3','4','5','6','7','8','9','⌫','0','↵'].map(n=>`<button data-num="${n}">${n}</button>`).join('')}</div></div>`);
++ syncPages();let attempt='';
+  for(const btn of document.querySelectorAll('[data-num]'))btn.onclick=()=>{
+   const n=btn.dataset.num;
+   tone(355+Number.parseInt(n||'0')*12||280,250,.106,.148);
+@@ -381,6 +405,8 @@ function play(){
+ function syncGame(old){
+  const me=state.players.find(p=>p.id===state.me),before=old?.players?.find(p=>p.id===state.me);
+  if(old)Game.tick(old);
++ if(state.scatter && old && old.discovered!==state.discovered)knock(1);
++ syncPages();
+  if(old && old.fuses===0 && state.fuses){
+   knock(3);
+   tone(320,92,.65,.09,1.34,'triangle',.7);
+@@ -389,9 +415,13 @@ function syncGame(old){
+  const floor=Game.player.floor,missing=[6,5,3,2,1,0].filter(i=>!(state.evidence&(1<<i)));
+  const here=missing.includes(floor);
+  let task=objective(),detail='';
+- if(state.stage===5)detail='Keep walking. Don’t look back.';
++ if(uncharted(floor))detail='Explore to uncover your map';
++ else if(state.stage===5)detail='Keep walking. Don’t look back.';
+  else if(floor===4&&state.stage<4){
+-  detail=state.stage===0?mapRooms.filter((r,i)=>(state.targets&~state.fuses)&1<<i).map(m=>m.n).join(' / '):state.stage===3&&me.read?state.pin.split('').join('  '):'Records · '+bits(state.evidence)+'/6';
++  detail=state.stage===0?mapRooms.filter((r,i)=>(state.targets&~state.fuses)&1<<i).map(m=>m.n).join(' / '):state.stage===3&&state.pin!=='––––'?state.pin.split('').join('  '):'Records · '+bits(state.evidence)+'/6';
++ }else if(state.scatter && state.stage===3 && state.pin!=='––––'){
++  task='Private copy · '+state.pin;
++  detail='Say the digits or share on map';
+  }else if(here){
+   task='Find '+Campus.clues[floor][2]+' · '+bits(state.evidence)+'/6';
+   detail=floor===0?'Watch office · courtyard':'Map · amber square';
+@@ -417,7 +447,7 @@ function ending(){
+  <div class="stats"><div><b>${clock(state.elapsed)}</b><small>Time</small></div><div><b>${count}</b><small>Escaped</small></div><div><b>${state.encounters}</b><small>Caught</small></div></div>
+  ${state.host?button('again','Play again','key')+(state.solo?'':button('lobby','Back to lobby','','')):'<p>Waiting for the next game…</p>'}
+  <button id="quit" class="slim">${state.host?'Return to title':'Leave room'}</button></section>`;
+- bindSound();on('again',()=>send('start'));on('lobby',()=>send('lobby'));
++ bindSound();on('again',()=>send('start',{scatter:state.scatter?1:0}));on('lobby',()=>send('lobby'));
+  on('quit',()=>state.solo?send('close'):confirmLeave());
+  tone(state.answered?107:165,state.answered?39:247,2.38,.12);
+ }
+diff --git a/android/hostel404/blackout/app/src/main/assets/campus.js b/android/hostel404/blackout/app/src/main/assets/campus.js
+index 400af4b..55eab8f 100644
+--- a/android/hostel404/blackout/app/src/main/assets/campus.js
++++ b/android/hostel404/blackout/app/src/main/assets/campus.js
+@@ -347,6 +347,7 @@ const Campus=(()=>{
+  }
+  function guide(p,state){
+   const list=names.map((name,i)=>{
++   if(state.scatter && !(state.discovered & (1<<i)))return "· · ·";
+    const count=state.players.filter(v=>!v.away&&v.floor===i).length;
+    const mark=i===4?(state.stage>=4?'Relay ✓':'Relay'):state.evidence&(1<<i)?'✓':clues[i][2];
+    return (p.floor===i?'▸ ':'')+(i===6?'R':i||'G')+' · '+name+' — '+mark+(count?' ('+count+')':'');
+diff --git a/android/hostel404/blackout/app/src/main/assets/game.js b/android/hostel404/blackout/app/src/main/assets/game.js
+index a2a2273..de72e39 100644
+--- a/android/hostel404/blackout/app/src/main/assets/game.js
++++ b/android/hostel404/blackout/app/src/main/assets/game.js
+@@ -55,9 +55,10 @@ const Game=(()=>{
+   lesson.ran ||= player.running;
+   lesson.map ||= !!by('mapCanvas');
+   const hint=t<5?'04:04  /  My brother died last monsoon. Tonight he signed me out of 404.':
++   uncharted(player.floor)?'Explore the hostel. Watch for signs in the dark.':
+    t<10?'Find six records across the hostel. Power the gate on 4. Escape through the courtyard.':
+    !lesson.walked?'Walk · left stick or WASD':
+-   !lesson.looked?'Look · drag the view. Stairs are behind you.':
++   !lesson.looked?'Look · drag the view.':
+    !lesson.light?'Switch the light · torch button or L':
+    !lesson.ran&&!state.fuses?'Run · tap the runner or R, or hold Shift while moving':
+    !lesson.map?'Check each floor · tap the map or press M':
+@@ -95,7 +96,7 @@ const Game=(()=>{
+    if(!(state.evidence&(1<<player.floor)))Echo.recall(player.floor);
+    lesson=null;by('lesson').hidden=true;
+    send('use',{item:obj});Game.reset();
+-   show(title,'<p class="memory">'+line+'</p><button class="btn primary" id="putAway">Put away</button>');
++   show(title,'<p class="memory">'+line+'</p>'+(state.scatter && state.stage<4?'<p>A carbon copy is stuck to the back. Check your map once the power returns.</p>':'')+'<button class="btn primary" id="putAway">Put away</button>');
+    by('putAway').onclick=hide;
+    tone(317,112,.8,.13);return;
+   }
+@@ -140,7 +141,7 @@ const Game=(()=>{
+    }
+    return;
+   }
+-  if(!e.repeat&&(e.code==='KeyM'&&by('mapCanvas')||e.code==='KeyE'&&by('putAway'))){hide();return}
++  if(!e.repeat&&(e.code==='KeyM'&&(by('mapCanvas')||by('blankMap'))||e.code==='KeyE'&&by('putAway'))){hide();return}
+   if(!enabled())return;
+   keys[e.code]=true;if(e.repeat)return;
+   if(e.code==='KeyH')tutorial();
+@@ -203,7 +204,7 @@ const Game=(()=>{
+   if(candidate!==obj){
+    obj=candidate;by('use').hidden=obj<0;by('actionText').textContent=label;by('focus').classList.toggle('active',obj>=0)
+   }
+-  const loc=player.z>10.69?'Stairwell · '+player.floor:player.floor===4?here():("Floor "+player.floor+" · "+(player.floor===6?"Roof":player.floor===0?"Ground":"Hostel"));if(by('location').textContent!==loc)by('location').textContent=loc;
++  const loc=uncharted(player.floor)?'Unknown':player.z>10.69?'Stairwell · '+player.floor:player.floor===4?here():("Floor "+player.floor+" · "+(player.floor===6?"Roof":player.floor===0?"Ground":"Hostel"));if(by('location').textContent!==loc)by('location').textContent=loc;
+  }
+  function enter(){
+   Haunting.reset();
+diff --git a/android/hostel404/blackout/app/src/main/java/com/nightshift/hostel404/Match.java b/android/hostel404/blackout/app/src/main/java/com/nightshift/hostel404/Match.java
+index 3458425..1ebb7a6 100644
+--- a/android/hostel404/blackout/app/src/main/java/com/nightshift/hostel404/Match.java
++++ b/android/hostel404/blackout/app/src/main/java/com/nightshift/hostel404/Match.java
+@@ -19,6 +19,8 @@ final class Match {
+     private String sighting;
+     private int witness = -1;
+     private long gateTime;
++    private boolean scattered;
++    private int sharedDigits;
+     private int evidence,edition,run,nextId,targets,fuses,stage,encounters;
+     private boolean solo;
+     private final List<Player> people=new ArrayList<>();
+@@ -26,14 +28,14 @@ final class Match {
+         final int id;
+         final String name,token;
+         long seen,stunUntil,dangerSince,shield,attempt;
+-        boolean lamp=true,read=false,running,answered;
++        boolean lamp=true,read=false,copy,running,answered;
+         double x,z,a,b;
+-        int hits,floor=4;
++        int discovered,hits,floor=4;
+         Player(int id,String name,String token){this.id=id;this.name=name;this.token=token;}
+         void reset(int i){
+             x=i%2==0?-.58:.58;
+             z=new double[]{9.34,6.55,5.29,4.10,7.64,8.17,10.15,9.78}[i];a=b=0;
+-            floor=4;lamp=true;read=running=answered=false;hits=0;attempt=stunUntil=dangerSince=shield=0;
++            discovered=0;floor=4;lamp=true;copy=read=running=answered=false;hits=0;attempt=stunUntil=dangerSince=shield=0;
+         }
+     }
+     private String key() {
+@@ -54,7 +56,7 @@ final class Match {
+         return null;
+     }
+     private void lobby(){
+-        phase="lobby";edition++;gateTime=0;evidence=stage=fuses=targets=encounters=0;notice="";start=finished=0;warden=null;witness=-1;
++        scattered=false;phase="lobby";edition++;gateTime=0;sharedDigits=0;evidence=stage=fuses=targets=encounters=0;notice="";start=finished=0;warden=null;witness=-1;
+         for(int i=0;i<people.size();i++)people.get(i).reset(i);
+     }
+     private void begin(long t){
+@@ -63,6 +65,20 @@ final class Match {
+         // One fuse in each pair of rooms. The side varies on every run.
+         for(int i=0;i<3;i++)targets|=1<<(i*2+random.nextInt(2));
+     }
++    private void scatter(){
++        scattered=true;
++        List<Integer> floors=new ArrayList<>();
++        for(int i=0;i<7;i++)floors.add(i);
++        java.util.Collections.shuffle(floors,random);
++        for(int i=0;i<people.size();i++){
++            Player p=people.get(i);
++            // Eight players, seven levels. The last starts at the opposite end.
++            p.floor=floors.get(i%7);
++            p.x=0;
++            p.z=i==7?-2:9.4;
++            p.a=i==7?Math.PI:0;
++        }
++    }
+     private void say(String text,long t){ notice=text;noticeUntil=t+2900; }
+     private static double dist(Player p,double x,double z){return Math.hypot(p.x-x,p.z-z);}
+     private static double read(String s,double fallback,double min,double max){
+@@ -93,6 +109,8 @@ final class Match {
+                 : floor==0 && z< -11 ? Math.abs(x)<16.5 && z>-35
+                 : Math.abs(x)<8 && z>=-11;
+         if(valid){
++            if(scattered && (floor!=p.floor || z>10.69 || Math.abs(x)>2 || Math.abs(z)<1))
++                p.discovered|=1<<floor;
+             p.floor=floor;
+             p.x=x;p.z=z;
+             p.running="1".equals(args.get("running"));
+@@ -124,6 +142,10 @@ final class Match {
+                 int flag=1<<p.floor;
+                 if((evidence&flag)==0)say(p.name+" recovered a record. "+(Integer.bitCount(evidence)+1)+" / 6",t);
+                 evidence|=flag;
++                if(scattered){
++                    p.copy=true;
++                    if(stage==2)stage=3;
++                }
+             }
+             return;
+         }
+@@ -137,7 +159,9 @@ final class Match {
+                 if(fuses==targets)stage=1;
+             }
+         }else if(picked==6&&stage==1&&dist(p,1.53,-10.75)<2.4){
+-            stage=2;say("Power restored. Room 404 is open.",t);
++            stage=2;
++            for(Player reader:people)if(reader.copy)stage=3;
++            say(stage==3?"Power restored. Check your map for carbon copies.":"Power restored. Room 404 is open.",t);
+         }else if(picked==7&&stage>=2&&dist(p,0,-14.68)<2.45){
+             p.read=true;
+             if(stage==2){stage=3;say("The register has an extra name.",t);}
+@@ -162,9 +186,14 @@ final class Match {
+     private String fragment(Player p){
+         StringBuilder s=new StringBuilder(); int i=people.indexOf(p);
+         for(int k=0;k<4;k++)
+-            s.append(p.read&&((k%people.size()==i)||(people.size()>4&&i%4==k))?pin.charAt(k):'–');
++            s.append((p.read || (p.copy && stage>=3))&&((k%people.size()==i)||(people.size()>4&&i%4==k))?pin.charAt(k):'–');
+         return s.toString();
+     }
++    private String teamPage(){
++        StringBuilder page=new StringBuilder("––––");
++        for(int k=0;k<4;k++)if((sharedDigits & (1<<k))!=0)page.setCharAt(k,pin.charAt(k));
++        return page.toString();
++    }
+     private JSONObject err(String msg) throws Exception {
+         return new JSONObject().put("error",msg);
+     }
+@@ -217,10 +246,18 @@ final class Match {
+             if(!solo && people.size()<2)return err("At least two players are needed.");
+             for(Player p:people)if(t-p.seen>8000)return err(p.name+" is offline. Reconnect or remove them first.");
+             begin(t);
++            if(!solo && "1".equals(args.get("scatter")))scatter();
+         }
+         if(phase.equals("playing")&&number(args.get("edition"))==edition){
+             if(me.id==witness && sighting.equals(args.get("seen")))witness=-1;
+             if(me.read && "1".equals(args.get("answer")))me.answered=true;
++            // A departure can reassign pages between rendering and pressing Share.
++            if(stage==3 && (me.read || me.copy) && op.equals("share")){
++                String page=fragment(me);
++                if(page.equals(args.get("page"))){
++                    for(int k=0;k<4;k++)if(page.charAt(k)!='–')sharedDigits|=1<<k;
++                }
++            }
+             if(stage<5)move(me,args,t);
+             if(warden!=null)warden.advance(t,people);
+             haunt(me,t);
+@@ -228,8 +265,9 @@ final class Match {
+             tick(t);
+         }
+         JSONObject state=new JSONObject().put("phase",phase).put("host",host).put("solo",solo)
++            .put("scatter",scattered).put("discovered",scattered?me.discovered:127)
+             .put("me",me.id).put("run",run).put("edition",edition).put("stage",stage)
+-            .put("evidence",evidence).put("targets",targets).put("fuses",fuses).put("pin",fragment(me)).put("encounters",encounters)
++            .put("evidence",evidence).put("targets",targets).put("fuses",fuses).put("pin",fragment(me)).put("teamPage",teamPage()).put("encounters",encounters)
+             .put("elapsed",start==0?0:(finished!=0?finished:t)-start).put("notice",t<noticeUntil?notice:"")
+             .put("danger",me.dangerSince==0?0:Math.max(1,t-me.dangerSince)).put("stun",Math.max(0,me.stunUntil-t));
+         if(me.answered)state.put("answered",true);
+diff --git a/android/hostel404/blackout/tests/MatchTest.java b/android/hostel404/blackout/tests/MatchTest.java
+index 02fcf4a..126f6b2 100644
+--- a/android/hostel404/blackout/tests/MatchTest.java
++++ b/android/hostel404/blackout/tests/MatchTest.java
+@@ -94,6 +94,15 @@ public class MatchTest {
+             for(int k=0;k<4;k++)if(note.charAt(k)!='–')pin.setCharAt(k,note.charAt(k));
+         }
+         ok(pin.toString().matches("[0-9]{4}"),"complete PIN");
++        ok(snapshot(0).getString("teamPage").equals("––––"),"private by default");
++        if(tokens.size()==2){
++            String page=snapshot(1).getString("pin");
++            act(1,"share","edition","-1","page",page);
++            act(1,"share","edition",edition,"page",pin.toString());
++            ok(snapshot(0).getString("teamPage").equals("––––"),"reject stale and forged shares");
++            act(1,"share","edition",edition,"page",page);
++            ok(snapshot(0).getString("teamPage").equals(page),"only shared positions");
++        }
+         ok(use(0,8,-1.32,9.27,"0000").getInt("stage")==3,"reject incorrect code");
+         clock+=1010;
+         s=use(0,8,-1.32,9.27,pin.toString());
+@@ -102,7 +111,7 @@ public class MatchTest {
+         s=escape(java.util.stream.IntStream.range(0,count).toArray());
+         ok("won".equals(s.getString("phase")),"finish");
+         s=act(0,"start");
+-        ok(s.getInt("stage")==0 && s.getInt("evidence")==0 && !s.has("ghost") && !s.has("witness"),"replay");
++        ok(s.getString("teamPage").equals("––––") && s.getInt("stage")==0 && s.getInt("evidence")==0 && !s.has("ghost") && !s.has("witness"),"replay");
+         ok(pickup(first,0).getInt("fuses")==0,"ignore stale input");
+         ok("home".equals(act(0,"close").getString("phase")),"close");
+         if(count>1)ok(snapshot(1).optBoolean("expired"),"expired session");
+@@ -227,9 +236,51 @@ public class MatchTest {
+         act(1,"state","edition",edition,"hits","0","floor","4","x","-1","z","16");
+         ok(pickup(target,1).getInt("fuses")!=0,"return upstairs");
+     }
++    void carbonCopies()throws Exception{
++        start(2);
++        act(0,"lobby");
++        JSONObject s=act(0,"start","scatter","1");
++        edition=""+s.getInt("edition");
++        for(int i=0;i<2;i++){
++            int n=s.getJSONArray("players").getJSONObject(i).getInt("floor");
++            while(n!=3){
++                int d=Integer.signum(3-n);
++                n+=d;
++                travel(i,n,-d,16);
++            }
++            ok(use(i,13,-6,5,"").getString("pin").equals("––––"),"no copy before power");
++        }
++        travel(0,4,-1,16);
++        for(int i=0;i<6;i++)if((s.getInt("targets")&(1<<i))!=0)pickup(i,0);
++        s=use(0,6,1.15,-9.22,"");
++        ok(s.getInt("stage")==3,"copies activate with breaker");
++        String a=s.getString("pin"),b=snapshot(1).getString("pin");
++        ok(s.getString("teamPage").equals("––––"),"private copies");
++        String code=""+a.charAt(0)+b.charAt(1)+a.charAt(2)+b.charAt(3);
++        ok(use(0,8,-1.32,9.27,code).getInt("stage")==4,"manual solve across floors without office");
++    }
++    void scattered()throws Exception{
++        start(8);
++        act(0,"lobby");
++        JSONObject s=act(0,"start","scatter","1");
++        edition=""+s.getInt("edition");
++        Set<Integer> floors=new HashSet<>();
++        for(int i=0;i<8;i++){
++            JSONObject p=s.getJSONArray("players").getJSONObject(i);
++            floors.add(p.getInt("floor"));
++            ok(snapshot(i).getInt("discovered")==0,"blank map");
++            ok(p.getDouble("z")== (i==7?-2:9.4),"distinct starts");
++        }
++        ok(floors.size()==7,"use all levels");
++        int floor=s.getJSONArray("players").getJSONObject(0).getInt("floor");
++        ok(travel(0,floor,0,0).getInt("discovered")==1<<floor,"explore corridor");
++        ok(snapshot(1).getInt("discovered")==0,"personal discovery");
++        act(0,"lobby");
++        ok(act(0,"start","scatter","1").getInt("discovered")==0,"reset discovery");
++    }
+     public static void main(String[] args)throws Exception{
+         MatchTest test=new MatchTest();
+-        test.campus();
++        test.campus();test.scattered();test.carbonCopies();
+         for(int n=1;n<=8;n++)for(int i=0;i<10;i++)test.play(n);
+         test.recovery();
+         test.patrol();
+diff --git a/android/hostel404/blackout/tests/browser.py b/android/hostel404/blackout/tests/browser.py
+index 56f598d..e86eb57 100644
+--- a/android/hostel404/blackout/tests/browser.py
++++ b/android/hostel404/blackout/tests/browser.py
+@@ -29,12 +29,35 @@ def exercise(b):
+  h=device(b,760,360); g=device(b,690,345)
+  for q in (h,g):
+   q.set_default_timeout(24000)
++  if os.getenv("SKIP_DRAW"):
++   # Exercise DOM and networking without software rasterization on small CI hosts.
++   q.add_init_script("""for(const C of [WebGLRenderingContext, WebGL2RenderingContext])
++    for(const k of ['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced'])
++     C.prototype[k]=()=>{};""")
+   q.add_init_script("localStorage.setItem('quality','.72')")
+  h.goto(url); click(h,'host');h.fill('#name','Player1');click(h,'submit')
+  invitation=h.locator('#invite .address').inner_text()
+  g.goto(invitation,wait_until='domcontentloaded',timeout=60000);g.fill('#name','Player2');click(g,'submit')
+  wait(g,"state?.phase==='lobby' && state.players.length===2")
+- wait(h,"state.players.length===2");click(h,'start')
++ wait(h,"state.players.length===2")
++ if os.getenv('SCATTER'):
++  click(h,'start')
++  for q in (h,g):
++   wait(q,"state.phase==='playing' && state.scatter && !state.discovered")
++   click(q,'mapOpen')
++   assert q.locator('#cover').inner_text().lower().find('unmarked floor')>=0
++   assert q.locator('#mapCanvas').count()==0
++   q.evaluate('hide()')
++  assert h.evaluate('Game.player.floor')!=g.evaluate('Game.player.floor')
++  pose(h,0,0)
++  wait(h,"state.discovered===(1<<Game.player.floor)")
++  click(h,'mapOpen')
++  assert h.locator('#directory').inner_text().count('· · ·')==6
++  assert g.evaluate('state.discovered')==0
++  h.evaluate("hide();send('lobby')")
++  for q in (h,g):wait(q,"state.phase==='lobby'")
++  print('Split starts, personal map and lobby return verified')
++ click(h,'scatter');click(h,'start')
+  for q in (h,g):wait(q,"state.phase==='playing' && state.players.length===2")
+  print('Joined')
+  click(g,'menu')
+@@ -106,6 +129,13 @@ def exercise(b):
+  print('Distinct and complete register fragments')
+  use(h,-1.32,9.3,math.pi)
+  h.locator('#entry').wait_for()
++ assert h.evaluate('state.teamPage')=='––––'
++ if os.getenv('QUICK_SHARE'):
++  g.evaluate('openMap()')
++  click(g,'sharePage')
++  wait(h,"state.teamPage==='"+notes[1]+"' && document.querySelector('#teamPage').textContent.includes(state.teamPage)")
++  pin=h.evaluate("[...state.pin].map((v,i)=>v==='–'?state.teamPage[i]:v).join('')")
++  g.evaluate('hide()')
+  h.evaluate('pin=>{for(let k of pin+"↵")document.querySelector("[data-num=\\""+k+"\\"]").click()}',pin)
+  wait(g,'state.stage===4')
+  assert h.evaluate("state.phase==='playing'")
+@@ -128,12 +158,13 @@ def exercise(b):
+  assert g.locator('.final h2').text_content()=='One followed'
+  assert h.locator('.final h2').text_content()=='No reply'
+  print('Team escaped with distinct endings')
++ expected_run=h.evaluate('state.run')+1
+  click(h,'again')
+  for q in (h,g):wait(q,"state.phase==='playing' && state.stage===0 && state.fuses===0 && !state.witness && !state.ghost")
+  g.reload(wait_until='domcontentloaded',timeout=60000)
+  # Allow the same cold WebGL startup budget as initial guest navigation.
+  g.wait_for_function("()=>state?.phase==='playing'",timeout=60000,polling=120)
+- assert g.evaluate("()=>state.run===2 && state.me===1 && state.pin==='––––' && !state.witness && state.evidence===0 && Game.player.floor===4")
++ assert g.evaluate("()=>state.run==="+str(expected_run)+" && state.teamPage==='––––' && state.me===1 && state.pin==='––––' && !state.witness && state.evidence===0 && Game.player.floor===4")
+  print('Rematch reset and guest reload OK')
+ if __name__=='__main__':
+  with sync_playwright() as p:

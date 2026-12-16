@@ -10,6 +10,15 @@ Give the new chat access to **Muzammil-patel019/muzammil-portfolio**. The separa
 
 ## Current Android development · 0.9.0-dev · code 90
 
+Source commit `783c9d2` · Development build only. The APK installs as `com.nightshift.hostel404.blackout.dev`. Use Download raw file on GitHub. The source ZIP includes Blackout and the handover at build time. Apply the patch only to the recovered eca6cc4 tree. The original source upload remains alongside these files.
+
+| Playtest file | SHA-256 |
+| --- | --- |
+| [Blackout-0.8-to-0.9.patch](playtests/Blackout-0.8-to-0.9.patch) | `1fe56179b437adf5129f147381ead522987522c2a7d8c016a564988c36e118fe` |
+| [Blackout-0.9.0-dev.aab](playtests/Blackout-0.9.0-dev.aab) | `dc8ed2f60677e29403ccd8ac737d944f4a304a8ae7da3c1b291117daf738708f` |
+| [Blackout-0.9.0-dev.apk](playtests/Blackout-0.9.0-dev.apk) | `dcaf4cfe80a77e13e63e24823b989fde9a9c53ee8a7e75cdc3b26ec8636af372` |
+| [Blackout-0.9.0-source.zip](playtests/Blackout-0.9.0-source.zip) | `209fbbea9b6b0d1cf878a7f1bb68806970965796cdfd216cfe4a87a0ff139d82` |
+
 **New puzzle path** · In Start apart mode, inspect any of the six physical records before or after the breaker. Power reveals a private carbon copy to that reader. The shared journal cannot unlock it. Read digits on the map and speak or share them. A teammate can enter the PIN on 4 without anyone opening the register. Only reading the actual register lets you knock back. The six records, breaker, relay and courtyard exit remain mandatory.
 
 **Checkpoint b171c49** · Default multiplayer now shuffles starting floors. Seven levels provide eight positions. Exploring the middle of the hall, a side room or the stairs reveals a personal floor map and directory entry. Others’ floor labels are hidden until you discover that floor. These are UI rules, actual positions still travel over trusted LAN. Uncheck Start apart in the lobby for classic play. Solo stays classic. Play again retains the mode and reshuffles. Host tests cover eight spawns, revealing a floor and reset. SCATTER=1 adds the browser discovery test. SKIP_DRAW=1 skips WebGL draw calls for faster networking checks.
@@ -36,7 +45,7 @@ sh tests/run.sh preview
 
 Start a fresh preview per browser test. In another shell set HOST_URL to the private loopback URL printed by the server, CHROMIUM to the browser executable and install Python Playwright. Run `SCATTER=1 python3 tests/browser.py`, then repeat with QUICK_SHARE=1. The browser test verifies separate starts and map discovery before returning to the lobby for the classic full round. The Java carbonCopies test covers the cross-floor solve. For controls and setup see [Blackout README](blackout/README.md).
 
-Current results include 80 host rounds plus the cross-floor manual solve, no Send required. Two Chromium clients with SKIP_DRAW=1 passed personal discovery, the classic manual solve, two endings and guest reload on rematch after correcting an extra-round assumption in the test. Debug build, APK signature and 16 KB alignment, bundle validation and all 29 asset comparisons passed. Lint reports 0 errors and 3 warnings for orientation, JavaScript and backup settings.
+Current results include 80 host rounds plus the cross-floor manual solve, no Send required. Two Chromium clients with SKIP_DRAW=1 passed personal discovery, both manual and quick-share classic solves, two endings and guest reload on rematch after correcting an extra-round assumption in the test. Debug build, APK signature and 16 KB alignment, bundle validation and all 29 asset comparisons passed. Lint reports 0 errors and 3 warnings for orientation, JavaScript and backup settings.
 
 1. Next test a full scattered round in two rendered clients, including reading records on different floors, sharing, disconnect recovery and rematch. Check actual Android devices on trusted Wi-Fi and hotspot, QR join, small-screen controls, resume and sustained FPS on iQOO 15 if available. No phone tests yet. Preserve Dev data if signing keys differ.
 2. Restore opt-in voice from scratch if the interrupted source remains missing. Default mic off, mute while listening, no recording, disclose any unencrypted LAN transport. Keep mic-free browser play. Test spoken code entry without sharing and verify Android permissions. Ordinary HTTP browsers may lack mic access.
