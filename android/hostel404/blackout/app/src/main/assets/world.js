@@ -5,6 +5,11 @@ const mapRooms=[
  {n:402,title:'Reading hall',x:-5,z:0},{n:406,title:'Washroom',x:5,z:0},
  {n:403,title:'Infirmary',x:-5,z:-6},{n:407,title:'Mess hall',x:5,z:-6}
 ];
+const hidingSpots=[
+ [-5.41,3.84,'bedding'],[-2.87,8.51,'locker'],[6.83,5.38,'bag'],[6.83,6.42,'drawer'],
+ [-4.51,.11,'bag'],[-6.83,.42,'drawer'],[6.83,-.62,'bag'],[6.83,.42,'drawer'],
+ [-5.41,-8.16,'bedding'],[-2.87,-3.49,'locker'],[6.83,-6.62,'bag'],[6.83,-5.58,'drawer']
+];
 function buildHostel(){
  const {T,V,PI,scene,shader,Batch,canvas,rect,rand,doors,lights,fuses,glow,fans}=H;
  const brass=0xbb9048,metal=0x363f3c,shadow=0x182224,steel=0x8e9791,ivory=0xc6c1aa,rust=0x75452e,teal=0x305854;
@@ -196,15 +201,10 @@ function buildHostel(){
   }
   rect(x,z,.68,.59)
  }
- function battery(x,z,i){
-  const F=new Batch();
-  F.box(0,.051,0,.36,.096,.21,metal,4);
-  for(let j of [-1,0,1]){
-   F.rod(j*.104,.14,0,.039,.173,0xffba31,6,PI/2);
-   for(let s of [-1,1])F.rod(j*.104,.14,s*.087,.044,.032,0xe5bc6d,4,PI/2);
-  }
-  const obj=F.build();obj.position.set(x,.842,z);glow(0,.26,0,0xffaa2c,.75,.7,.71,obj);
-  fuses.push(obj);
+ function canvasBag(x,z){
+  G.box(x,1,z,.43,.3,.31,0x534337,11);
+  G.box(x,1.158,z,.44,.028,.32,0x2c231c,11);
+  G.line([[x-.12,1.16,z],[x-.09,1.24,z],[x+.09,1.24,z],[x+.12,1.16,z]],.017,0x2f251c);
  }
  function noticeboard(s,z){
   const x=s*1.881;
@@ -291,6 +291,7 @@ function buildHostel(){
   G.box(1.455+a*.14,1.735,-10.62,.065,.04,.024,0xff7137,6);
  }
  G.label('FUSES',1.467,2.06,-10.909,.606,.157);
+ G.box(1.46,1.30,-10.54,.38,.057,.09,0x86452b,4);
  G.build();
  for(let i=0;i<mapRooms.length;i++){
   G=new Batch();
@@ -299,7 +300,7 @@ function buildHostel(){
   G.box(x,3.357,z,6.1,.114,6.06,0x9daca0,5);
   windowBars(s*7.89,z,s);
   if(i===0||i===2||i===4)curtains(s*7.59,z,s);
-  if(i!==3){
+  if(i%2===0){
    flask(s*6.97,.84,z-.76);
    for(let k=0;k<3;k++){
     const y=.868+.056*k;
@@ -311,7 +312,11 @@ function buildHostel(){
   fan(s*3.8,z+.17);
   table(s*6.83,z,1.015,1.85);
   papers(s*6.92,.846,z-.526,4);lamp(s*6.85,z+.632);
-  battery(s*6.65,z,i);
+  if(i%2===1)canvasBag(6.83,z-.62);
+  if(i!==0&&i!==4){
+   G.box(s*6.83,.626,z+.42,.97,.224,.65,0x6a4530,3);
+   G.box(s*6.306,.64,z+.42,.06,.048,.22,metal,4);
+  }
   for(let j=0;j<5;j++)papers(s*(3.19+rand()*3.32),.002,z+(rand()-.5)*3.2,2);
   if(i===0){
    // A line above the lower bunk, with a red shirt left behind.
@@ -352,10 +357,21 @@ function buildHostel(){
      }
     }
    }
-   table(-4.51,.11,1.28,1.55);papers(-4.5,.843,0,9);seat(-4.47,1.26,1)
+   table(-4.51,.11,1.28,1.55);papers(-4.5,.843,0,9);seat(-4.47,1.26,1);
+   canvasBag(-4.51,.11);
+   G.box(-3.91,.59,.11,.15,.35,.57,0x31483e,4);
+   G.label('BACKUP',-3.817,.61,.11,.46,.14,PI/2,'#223d34','#d4ccb8');
   }else if(i===1){
    for(let f of [-1,1])for(let a=0;a<3;a++){
     const xx=3.52+1.18*a,zz=z+f*2.286;
+    if(f===-1&&a===0){
+     G.box(xx,.59,zz,1.09,1.18,1.08,0x755332,4);rect(xx,zz,1.09,1.08);
+     for(let i=0;i<6;i++)G.box(xx,.24+i*.083,zz+.554,.86,.035,.05,shadow);
+     G.label('GENERATOR',xx,1.01,zz+.554,.94,.19,0,'#382c1d','#e4d5b4');
+     G.rod(xx,.796,zz+.647,.064,.26,metal,4,PI/2);
+     G.box(xx,.8,zz+.79,.33,.069,.083,0x42291e,3);
+     continue;
+    }
     G.box(xx,.605,zz,1.088,1.21,1.075,0x939d97,4);rect(xx,zz,1.092,1.114);
     G.rod(xx,.526,zz-f*.55,.418,.082,metal,4,PI/2);
     G.rod(xx,.526,zz-f*.609,.336,.052,0x263538,4,PI/2);

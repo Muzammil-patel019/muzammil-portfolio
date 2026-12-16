@@ -1,0 +1,170 @@
+from pathlib import Path
+from contextlib import contextmanager
+from playwright.sync_api import sync_playwright
+import os,sys,time
+from urllib.parse import urlsplit
+DIR=Path(__file__).resolve().parent
+web='web' in sys.argv
+multi='multi' in sys.argv
+hards='hard' in sys.argv
+render='visual' in sys.argv
+work=DIR.parent
+assets=work/'app/src/main/assets'
+screens=Path(os.getenv('CAPTURE_DIR','/tmp/hostel404-screens'))
+screens.mkdir(exist_ok=True)
+@contextmanager
+def host():
+ if web:
+  from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
+  from threading import Thread
+  from functools import partial
+  with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,directory=work.parents[2]/'web/public')) as serv:
+   Thread(target=serv.serve_forever,daemon=True).start()
+   yield f'http://127.0.0.1:{serv.server_port}/game/dev/blackout/0.13.0/index.html'
+  return
+ url=os.environ['HOST_URL']
+ assert urlsplit(url).hostname=='127.0.0.1'
+ yield url
+def wait(q,cond,ms=29000):
+ q.wait_for_function('()=>'+cond,timeout=ms,polling=90)
+def click(q,selector):
+ q.locator(selector).wait_for(state='visible')
+ q.locator(selector).tap(timeout=20000)
+def settle(q):
+ if not web:wait(q,'!busy')
+def pose(q,x,z,gx,gz):
+ settle(q)
+ q.evaluate('''([x,z,gx,gz])=>{Object.assign(Game.player,{x,z,a:Math.atan2(x-gx,z-gz),lamp:false});Game.check();send()}''',[x,z,gx,gz])
+ settle(q)
+def use(q,expect):
+ wait(q,"!document.getElementById('use').hidden")
+ actual=q.locator('#actionText').inner_text().lower()
+ assert expect in actual,(expect,actual,q.evaluate('state.grid'))
+ rev=q.evaluate('state.grid.rev')
+ click(q,'#use')
+ if expect not in ('open fuse','read register','enter code'):wait(q,'state.grid.rev>'+str(rev))
+ return actual
+def note(q):
+ s=q.evaluate('state.grid.note').split(' ')
+ answer=[0,0,0];amp=int(s[3]);answer['ABC'.index(s[1])]=amp
+ vals=[j for j in (5,10,15) if j!=amp]
+ answer['ABC'.index(s[5])]=vals[0]
+ answer['ABC'.index(s[9][0])]=vals[1]
+ return answer
+def snap(q,name):
+ if render:q.screenshot(path=str(screens/(name+'.png')))
+def play():
+ errors=[]
+ with host() as url,sync_playwright() as pl:
+  b=pl.chromium.launch(executable_path=os.getenv('CHROMIUM'),args=['--enable-unsafe-swiftshader','--use-angle=swiftshader'])
+  def device():
+   q=b.new_page(viewport={'width':844,'height':390},has_touch=True,is_mobile=True)
+   q.on('pageerror',lambda e:(errors.append(e.message),print('JS ERROR',e.message)))
+   q.on('console',lambda m:print(m.text[:190]) if m.type=='error' else None)
+   if not render:
+    q.add_init_script("for(const C of [WebGLRenderingContext,WebGL2RenderingContext])for(const k of ['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced'])C.prototype[k]=()=>{};")
+   def route(r):
+    original=r.fetch()
+    r.fulfill(response=original,body=original.text().replace('return {start,enter','return {blocked:clip,check:interaction,advance,start,enter'))
+   q.route('**/game.js',route)
+   return q
+  q=device()
+  q.goto(url,timeout=60000)
+  if multi:
+   click(q,'#host');q.fill('#name','Jaya');click(q,'#submit')
+   invite=q.locator('#invite .address').inner_text()
+   g=device();g.goto(invite);g.fill('#name','Neel');click(g,'#submit')
+   wait(q,"state?.players.length===2");click(q,'#start')
+  else:click(q,'#solo')
+  click(q,'#hard' if hards else '#easy')
+  wait(q,"state?.phase==='playing' && state.grid?.phase===0")
+  if multi: wait(g,"state?.phase==='playing' && state.grid?.phase===0")
+  print('Started',('two clients' if multi else 'solo'),('hard' if hards else 'easy'))
+  t=time.monotonic()
+  snap(q,'night')
+  click(q,'#mapOpen')
+  assert 'key' in q.locator('#mapHint').inner_text()
+  snap(q,'clue');click(q,'#dismiss')
+  locations=q.evaluate('''()=>{
+   const step=.2;
+   const origin={x:0,z:9.4,d:0},queue=[origin],seen=new Set();
+   for(let k=0;k<queue.length;k++){
+    const p=queue[k];
+    for(const [dx,dz] of [[1,0],[-1,0],[0,-1],[0,1]]){
+      const x=p.x+dx*step,z=p.z+dz*step,key=Math.round(x*5)+Math.round(z*5)*256;
+      if(seen.has(key)||Game.blocked(x,z)||Game.blocked(x-dx*.1,z-dz*.1))continue;
+      queue.push({x,z,d:p.d+step});seen.add(key);
+    }
+   }
+   if(queue.some(p=>p.z<-11||p.z>10.69))throw Error("floor bypass");
+   const out=[];
+   const save={...Game.player};
+   for(const [i,[tx,tz,name]] of hidingSpots.entries()){
+    const p=queue.find(p=>{
+     if(Math.hypot(p.x-tx,p.z-tz)>1.4)return false;
+     Object.assign(Game.player,{x:p.x,z:p.z,a:Math.atan2(p.x-tx,p.z-tz)});
+     Game.check();
+     return !document.getElementById('use').hidden&&document.getElementById('actionText').textContent.endsWith(name);
+    });
+    if(!p)throw Error("inaccessible "+i+" "+name);
+    out.push([p.x,p.z,tx,tz,name]);
+   }
+   Object.assign(Game.player,save);Game.check();return out;
+  }''')
+  print('12 hide locations reachable via collision graph. Office/stairs initially sealed.')
+  rooms=['red shirt','spinning drums','rows of books','mirrors fog','first-aid','dinner plates']
+  for k in range(5):
+   hint=q.evaluate('state.grid.hint')
+   r=next(i for i,title in enumerate(rooms) if title in hint)
+   n=2*r+int('drawer' in hint or 'locker' in hint)
+   x,z,tx,tz,title=locations[n]
+   pose(q,x,z,tx,tz)
+   if not k:snap(q,'search')
+   use(q,title)
+   print(k+1,title,q.evaluate('[state.grid.phase,state.grid.found]'))
+  assert q.evaluate('state.grid.phase===3')
+  answer=note(q)
+  pose(q,1.27,-9.4,1.46,-10.7)
+  for i,a in enumerate(answer):
+   use(q,'open fuse')
+   if not i:snap(q,'note')
+   click(q,'[data-amps="'+str(a)+'"]')
+   wait(q,'state.grid.placed==='+str(i+1))
+  print('Wired using note text')
+  pull=g if multi else q
+  if multi:
+   pose(g,3.55,5.05,3.55,3.84)
+   keep=q.locator('#use').bounding_box()
+   client=q.context.new_cdp_session(q)
+   client.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[dict(x=keep['x']+12,y=keep['y']+12,id=4)]})
+   wait(g,'state.grid.held===true')
+  else:
+   use(q,'latch')
+   pose(q,3.55,5.05,3.55,3.84)
+  snap(pull,'pull');use(pull,'pull')
+  if multi:client.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+  wait(q,'state.grid.phase===5')
+  print('Engine running')
+  pose(q,-3.36,.11,-4.51,.11)
+  wait(q,'state.grid.phase===6')
+  use(q,'reset')
+  wait(q,'state.stage===2')
+  for p in ([q,g] if multi else [q]):
+   pose(p,0,-13.25,0,-14.68);use(p,'read register')
+   p.locator('#noteBack').wait_for()
+   if p==q:snap(p,'register')
+   click(p,'#noteBack')
+  pins=[p.evaluate('state.pin') for p in ([q,g] if multi else [q])]
+  code=''.join(next(v[i] for v in pins if v[i]!='–') for i in range(4))
+  pose(q,-1.15,9.1,-1.64,10.78)
+  use(q,'enter code')
+  for k in code+'↵':click(q,'[data-num="'+k+'"]')
+  wait(q,'state.stage===4')
+  for p in ([q,g] if multi else [q]):pose(p,0,10,0,11)
+  wait(q,"state.phase==='won'")
+  if multi:wait(g,"state.phase==='won'")
+  snap(q,'win')
+  assert not errors,errors
+  print('PASS simulated run %.2fs, synthetic poses and taps, not human run time'%(time.monotonic()-t))
+  b.close()
+if __name__=='__main__':play()

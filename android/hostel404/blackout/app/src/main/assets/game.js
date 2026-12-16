@@ -5,6 +5,7 @@ const Game=(()=>{
  const player={floor:4,x:0,z:9,a:0,b:0,lamp:true,running:false,hits:0};
  let renderer,hand,warden,active=false,failed=false,old=0,clockT=0,phase=0,run=-1,step=0,foot=0,lastKnock=0,heartbeat=0;
  let analog={x:0,z:0},keys={},turn=null,walk=null,sprint=false,obj=-1,warning=0;
+ let holding=false;
  let group=new Map(),ghostPos=null,power=0,lastScreen=0,quality=1,dragSpeed=1;
  const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
  const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -32,7 +33,7 @@ const Game=(()=>{
  function start(){
   try{
    renderer=H.init();buildHostel();Campus.build();resize();hand=handLamp();warden=makePerson(0,'',true);
-   for(let i=0;i<6;i++)H.fuses[i].visible=false;
+
    window.addEventListener('resize',resize);
    document.fonts.ready.then(H.updateAtlas);
    by('view').addEventListener('webglcontextlost',event=>{
@@ -54,24 +55,24 @@ const Game=(()=>{
   lesson.light ||= player.lamp!==lesson.lamp;
   lesson.ran ||= player.running;
   lesson.map ||= !!by('mapCanvas');
-  const hint=t<5?'04:04  /  My brother died last monsoon. Tonight he signed me out of 404.':
+  const hint=t<5?'04:04  /  My brother’s name is gone. Only his key tag remains.':
    uncharted(player.floor)?'Explore the hostel. Watch for signs in the dark.':
-   t<10?'Find six records across the hostel. Power the gate on 4. Escape through the courtyard.':
+   t<10?'Read the clue on your map. Search up close. Nothing glows.':
    !lesson.walked?'Walk · left stick or WASD':
    !lesson.looked?'Look · drag the view.':
    !lesson.light?'Switch the light · torch button or L':
    !lesson.ran&&!state.fuses?'Run · tap the runner or R, or hold Shift while moving':
-   !lesson.map?'Check each floor · tap the map or press M':
+   !lesson.map?'Read the clue · tap the map or press M':
    'Face a clue · tap its prompt or press E. Use H to replay.';
   if(panel.textContent!==hint){panel.textContent=hint;lesson.since=ms}
-  panel.hidden=!by('cover').hidden||state.stage===5||!!state.danger||t>50||ms-lesson.since>6500;
+  panel.hidden=obj!==-1||!by('cover').hidden||state.stage===5||!!state.danger||t>50||ms-lesson.since>6500;
  }
  function enabled(){return active&&state.stage!==5&&!document.hidden&&by('cover').hidden&&!state.stun}
  function aim(dx,dy){
   const sc=dragSpeed*2.76/Math.max(320,innerHeight);
   player.a=wrap(player.a-dx*sc);player.b=clamp(player.b-dy*sc,-1.23,1.22);
  }
- const sync=()=>active?{floor:player.floor,x:player.x.toFixed(3),z:player.z.toFixed(3),a:player.a.toFixed(3),b:player.b.toFixed(3),hits:player.hits,running:player.running?1:0,lamp:player.lamp?1:0}:{};
+ const sync=()=>active?{hold:holding?1:0,floor:player.floor,x:player.x.toFixed(3),z:player.z.toFixed(3),a:player.a.toFixed(3),b:player.b.toFixed(3),hits:player.hits,running:player.running?1:0,lamp:player.lamp?1:0}:{};
  function light(){
   if(!active)return;player.lamp=!player.lamp;
   tone(675,125,.112,.18,0,'triangle');tone(390,100,.087,.14,.05);
@@ -82,6 +83,7 @@ const Game=(()=>{
   by('torch').classList.toggle('on',player.lamp);by('torch').setAttribute('aria-pressed',String(player.lamp));
  }
  function reset(){
+  holding=false;
   analog.x=analog.z=0;keys={};walk=turn=null;sprint=player.running=false;
   if(by('knob'))by('knob').style.transform='';
   if(by('run'))by('run').classList.remove('on')
@@ -91,16 +93,9 @@ const Game=(()=>{
   if(!enabled())return;
   interaction();if(obj===-1)return;
   reach=1;
-  if(obj===9){studioPanel();return}
-  if(obj>=10){
-   const [, ,title,line]=Campus.clues[player.floor];
-   if(!(state.evidence&(1<<player.floor)))Echo.recall(player.floor);
-   lesson=null;by('lesson').hidden=true;
-   send('use',{item:obj});Game.reset();
-   show(title,'<p class="memory">'+line+'</p>'+(state.scatter && state.stage<4?'<p>A carbon copy is stuck to the back. Check your map once the power returns.</p>':'')+(state.solo?'':'<div id="pipes"></div>')+'<button class="btn primary" id="putAway">Put away</button>');
-   by('putAway').onclick=hide;syncPipes();
-   tone(317,112,.8,.13);return;
-  }
+  if(obj===32){wirePanel();return}
+  if(obj===33&&!state.grid.single){holding=true;send();return}
+  if(obj>=20){send('use',{item:obj,rev:state.grid.rev});return}
   if(obj===8){keypad();return}
   if(obj===7&&state.players.find(p=>p.id===state.me).read){register();return}
   tone(520,130,.13,.15,0,'triangle');send('use',{item:obj});
@@ -128,7 +123,17 @@ const Game=(()=>{
    turn.x=e.clientX;turn.y=e.clientY;
   };
   look.onpointerup=look.onlostpointercapture=look.onpointercancel=e=>{if(turn&&turn.id===e.pointerId)turn=null};
-  by('torch').onclick=light;by('use').onclick=use;
+  by('torch').onclick=light;
+  const action=by('use');
+  action.onpointerdown=e=>{
+   if(obj!==33||state.grid.single||!enabled())return;
+   action.setPointerCapture(e.pointerId);holding=true;send();
+  };
+  action.onpointerup=action.onpointercancel=action.onlostpointercapture=()=>{
+   if(!holding)return;
+   holding=false;send();
+  };
+  action.onclick=()=>{if(obj!==33||state.grid.single)use()};
   runbtn.onclick=()=>{sprint=!sprint;runbtn.classList.toggle('on',sprint)};
   by('mapOpen').onclick=()=>openMap();
   uiLight()
@@ -151,11 +156,11 @@ const Game=(()=>{
   if(e.code==='KeyF'||e.code==='KeyL')light();if(e.code==='KeyE'||e.code==='Space')use();
   if(e.code==='KeyM')openMap();
  });
- document.addEventListener('keyup',e=>{delete keys[e.code]});
+ document.addEventListener('keyup',e=>{delete keys[e.code];if(holding&&(e.code==='KeyE'||e.code==='Space')){holding=false;send()}});
  function clip(x,z){
   const r=.249;
   if(player.floor===4&&x< -1.12&&z>10.42&&z<11.3)return true;
-  if(player.floor!==4||z>10.69)return Campus.blocked(player,x,z);
+  if(player.floor!==4||z>10.69)return true;
   if(Math.abs(x)>7.73||z>10.69||z<-16.69)return true;
   if(z< -10.64&&z> -11.38&&Math.abs(x)<1.14&&state.stage<2)return true;
   for(const b of H.solids){
@@ -192,19 +197,24 @@ const Game=(()=>{
    if((-Math.sin(player.a)*dx-Math.cos(player.a)*dz)/Math.max(d,.01)<.23)return;
    best=d;candidate=id;label=text;
   }
-  if(player.floor!==4){
-   const [x,z,name]=Campus.clues[player.floor];
-   near(10+player.floor,x,z,name,2.3);
-   if(player.floor===0&&player.z> -25.5)near(9,12,-25.8,'Tune transmitter',2.45);
-  }else{
-  if(state.stage===0)mapRooms.forEach((m,i)=>{
-   if((state.targets&~state.fuses)&(1<<i))near(i,Math.sign(m.x)*6.65,m.z,'Take fuse')
-  });
-  if(state.stage===1)near(6,1.53,-10.75,'Restore power',2.28);
-  if(state.stage>=2)near(7,0,-14.68,'Read register',2.35);
-  if(state.stage===3&&player.z<=10.69)near(8,-1.64,10.78,'Enter code',2.29);
+  const grid=state.grid;
+  if(grid.phase<=2){
+   for(let i=0;i<hidingSpots.length;i++){
+    const [x,z,title]=hidingSpots[i];
+    if(Math.abs(player.x)<=2.1||Math.abs(player.z-(6-6*Math.floor(i/4)))>=2.97)continue;
+    near(20+i,x,z,(grid.checked&(1<<i)?'Recheck ':'Search ')+title,1.64);
+   }
   }
-  if(candidate!==obj){
+  if(grid.phase===3)near(32,1.46,-10.7,'Open fuse box',1.9);
+  if(grid.phase===4){
+   near(33,1.46,-10.7,grid.single?'Latch switch':holding?'Holding…':'Hold switch',1.9);
+   near(34,3.55,3.84,'Pull starter',1.66);
+  }
+  if(grid.phase===6)near(35,-4.51,.11,'Reset backup',1.55);
+  if(state.stage>=2)near(7,0,-14.68,'Read register',2.35);
+  if(state.stage===3)near(8,-1.64,10.78,'Enter code',2.29);
+  if(candidate!==33)holding=false;
+  if(candidate!==obj||by('actionText').textContent!==label){
    obj=candidate;by('use').hidden=obj<0;by('actionText').textContent=label;by('focus').classList.toggle('active',obj>=0)
   }
   const loc=uncharted(player.floor)?'Unknown':player.floor===0&&player.x>8&&player.z< -19&&player.z> -27?'B  /  Radio studio':player.z>10.69?'Stairwell · '+player.floor:player.floor===4?here():("Floor "+player.floor+" · "+(player.floor===6?"Roof":player.floor===0?"Ground":"Hostel"));if(by('location').textContent!==loc)by('location').textContent=loc;
@@ -247,10 +257,14 @@ const Game=(()=>{
    by('caught').hidden=false;
   }
   by('caught').hidden=!state.stun;
-  if(!oldState||oldState.fuses!==state.fuses){
-   H.fuses.forEach((o,i)=>o.visible=!!((state.targets&~state.fuses)&(1<<i)));
-   if(oldState){tone(484,402,.32,.2);tone(707,643,.6,.18,.14)}
+  if(oldState&&oldState.fuses!==state.fuses){tone(484,402,.32,.2);tone(707,643,.6,.18,.14)}
+  if(oldState&&state.grid.noise>oldState.grid.noise){
+   if(state.grid.phase===5){
+    tone(43,74,4,.46,0,'sawtooth');tone(94,123,3.6,.32,.1,'triangle');
+    for(let i=0;i<6;i++)tone(115,39,.18,.22,i*.19,'square');
+   }else{tone(640,44,.6,.3,0,'sawtooth');knock(3)}
   }
+  if(oldState&&state.grid.phase===6&&oldState.grid.phase!==6){tone(88,22,.82,.3);knock(2)}
   if(oldState&&oldState.stage!==state.stage)knock(2);
   if(oldState&&oldState.stage<2&&state.stage>=2)tone(45,126,1.32,.34,.17,'triangle');
   const list=new Set();
@@ -345,7 +359,7 @@ const Game=(()=>{
    D.t+=clamp(((close?1:0)-D.t),-dt*1.71,dt*2.12);
    D.panel.position.z=D.z+1.562*D.t*D.t*(3-2*D.t)
   }
-  H.sealed.position.x+=(power*2.07-H.sealed.position.x)*Math.min(1,dt*3);
+  H.sealed.position.x+=((active&&state.stage>=2?2.07:0)-H.sealed.position.x)*Math.min(1,dt*3);
  }
  let sampleStart = null, frameCount = 0;
  function measure(ms){
@@ -394,7 +408,7 @@ const Game=(()=>{
      cam.position.set(12,Campus.elevation(player)+1.7,-21-3.1*shot);
      cam.rotation.set(-.05-.14*shot,0,0,'YXZ');
     }else{
-    cam.position.set(0,Campus.elevation(player)+1.6+.02*Math.sin(t*7),-30.5-6*shot*shot);
+    cam.position.set(0,1.6+.02*Math.sin(t*7),9.7-1.8*shot);
     cam.rotation.set(.085-.08*shot,0,0,'YXZ');
     }
    }
@@ -402,7 +416,7 @@ const Game=(()=>{
    hand.position.set(.237+.014*roll-.05*stride,-.174+.008*bob+.004*Math.sin(t*2)-.039*stride-.085*grasp,-.382-.009*bob-.048*grasp);
    hand.rotation.z=.045*roll-.24*stride-.25*grasp;
    hand.rotation.x=.27-.009*bob+.006*Math.sin(t*2.1);hand.spark.visible=player.lamp;
-   power+=(Number(state.stage>=2)-power)*Math.min(1,dt*2.68);
+   power+=(Number(state.stage>=2||state.grid.phase===5)-power)*Math.min(1,dt*2.68);
    shader.torch.value=player.lamp?1:0;
    syncActors(dt,t);Haunting.advance(dt,t,player,warden);interaction();
    shader.black.value=state.stun?.91:0;
@@ -434,7 +448,7 @@ const Game=(()=>{
  }
  function drawMap(){
   const c=by('mapCanvas');if(!c)return;
-  const directory=by("directory"),guide=Campus.guide(player,state);
+  const directory=by("directory"),guide=state.grid.hard?'Hard · no room numbers in clues':'Easy · room numbers in clues';
   if(directory&&directory.innerHTML!==guide)directory.innerHTML=guide;
   const g=c.getContext('2d'),scale=13.5,ox=312,oy=247;
   const X=x=>ox+scale*x,Y=z=>oy+scale*z;
@@ -444,11 +458,10 @@ const Game=(()=>{
   g.clearRect(0,0,c.width,c.height);
   g.font='16px Mono';g.textBaseline='middle';g.textAlign='center';
   if(player.floor!==4){Campus.drawMap(g,player,state);return}
-  room(0,14,4,6);room(0,0,4,22);room(0,-14,8,6);
+  room(0,0,4,22);room(0,-14,8,6);
   for(let [i,m] of mapRooms.entries()){
-   let full=(state.targets&~state.fuses)&(1<<i);
-   room(m.x,m.z,6,6,full?'#493624':'#223130');
-   g.fillStyle=full?'#ffc573':'#c8cebf';g.fillText(String(m.n),X(m.x),Y(m.z)-8);
+   room(m.x,m.z,6,6);
+   g.fillStyle='#c8cebf';g.fillText(String(m.n),X(m.x),Y(m.z)-8);
    g.font='13px Text';g.fillText(m.title,X(m.x),Y(m.z)+12,85);g.font='16px Mono';
    g.fillRect(X(Math.sign(m.x)*2)-3,Y(m.z)-11,6,22);
   }
