@@ -41,6 +41,18 @@ function tone(hz,end,len,gain,delay=0,type='sine',pan=0){
  }else g.connect(master);
  o.start(a);o.stop(a+len+.05);
 }
+// One continuous rain bed. Walls muffle it and the nearest window fixes its bearing.
+let rainFilter,rainPan,nextRainUpdate=0;
+function mixRain(player){
+ if(!rainFilter||ctx.state!=='running'||ctx.currentTime<nextRainUpdate)return;
+ const t=ctx.currentTime;
+ nextRainUpdate=t+.1;
+ const office=player.z < -11;
+ const near=Math.max(0,Math.min(1,(office?-player.z-11:Math.abs(player.x)-2)/6));
+ const bearing=office?Math.sin(player.a):Math.sign(player.x)*Math.cos(player.a);
+ rainFilter.frequency.setTargetAtTime(900+near*near*4200,t,.14);
+ if(rainPan)rainPan.pan.setTargetAtTime(.72*near*bearing,t,.12);
+}
 function awaken(){
  if(!sound||document.hidden)return;
  try{
@@ -51,7 +63,12 @@ function awaken(){
   for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*.033;
   const rain=ctx.createBufferSource(),filter=ctx.createBiquadFilter();
   rain.buffer=b;rain.loop=true;filter.type='lowpass';filter.frequency.value=1450;
-  rain.connect(filter);filter.connect(master);rain.start();
+  rainFilter=filter;
+  rainPan=ctx.createStereoPanner?.();
+  rain.connect(filter);
+  if(rainPan)filter.connect(rainPan).connect(master);
+  else filter.connect(master);
+  rain.start();
   for(const f of [56,56.4,113.3]){
    const hum=ctx.createOscillator(),g=ctx.createGain();hum.frequency.value=f;
    hum.connect(g);g.connect(master);g.gain.value=.024;hum.start();
@@ -61,6 +78,12 @@ function awaken(){
  }catch(e){sound=false;}
 }
 function knock(n=2){for(let i=0;i<n;i++){tone(164,45,.29,.32,i*.42,'triangle');tone(610,80,.1,.065,i*.42)}}
+function resetRain(){
+ if(!rainFilter)return;
+ nextRainUpdate=0;
+ rainFilter.frequency.setTargetAtTime(1450,ctx.currentTime,.15);
+ if(rainPan)rainPan.pan.setTargetAtTime(0,ctx.currentTime,.15);
+}
 function quiet(){Game.reset();if(ctx&&ctx.state==='running')ctx.suspend()}
 window.quiet=quiet;
 document.addEventListener('visibilitychange',()=>document.hidden?quiet():awaken());
@@ -76,8 +99,8 @@ function scene(mode,room='hall'){
 }
 let toastId;
 function toast(msg){clearTimeout(toastId);$('toast').textContent=msg;$('toast').className='show';toastId=setTimeout(()=>$('toast').className='',3150)}
-function hide(){$('cover').hidden=true;$('cover').innerHTML=''}
-function show(title,html){Game.reset();
+function hide(){$('app').classList.remove('watching');$('cover').hidden=true;$('cover').innerHTML=''}
+function show(title,html){hide();Game.reset();
  $('cover').hidden=false;
  $('cover').innerHTML=`<section class="sheet" role="dialog" aria-modal="true" aria-label="${title}"><div class="row"><h2>${title}</h2>${circle('dismiss','close','Close')}</div>${html}</section>`;
  on('dismiss',hide);
@@ -88,10 +111,10 @@ const nameField=`<label for="name">Your name</label><input autocomplete="off" ma
 function help(){
  show('How to escape',[
  'One phone hosts. Friends join the same Wi-Fi or hotspot and scan the QR code with their cameras. Keep the host open.',
- 'Left thumb moves. Drag anywhere else to look. Tap the runner to sprint and the flashlight to go dark. On a keyboard, use WASD, drag to look, Shift to run and F for light.',
- 'The map marks three rooms in amber. Walk up to the yellow fuses, face them and tap Take fuse. On a keyboard press E. Restore power at the box beside 404.',
- 'The first fuse wakes the warden. She follows light in the hall and hears you run, even inside rooms. Walk in the dark or shelter in a room. If caught, you keep your fuses.',
- 'Read the register inside 404. Each phone gets part of the door code. Share the digits, unlock the stairs at the opposite end, and meet there to escape.'
+ 'Walk with the stick or WASD. Drag to look. Hold Shift or toggle R to run. L or F switches the light. E interacts. M opens the map. H repeats the tutorial.',
+ 'Find six pieces of Aarav’s last night in any order. Search the courtyard, floors 1, 2, 3 and 5, and the roof. Follow the amber markers on the map.',
+ 'On 4, take three fuses and restore power beside Room 404. Your first fuse wakes the Warden. Walk in darkness to avoid her.',
+ 'Read the register. Combine the digits and enter the code by the stairs to power the gate. Go downstairs to G. Pass the desk in the courtyard and gather at the gate.'
  ].map((s,i)=>`<div class="step"><b>0${i+1}</b>${s}</div>`).join('')+button('understood','Got it'));
  on('understood',hide);
 }
@@ -108,12 +131,13 @@ function enter(which){
 }
 function home(){
  scene('home');address=customAddress='';
- $('content').innerHTML=`<header>${tag('D Wing &nbsp; / &nbsp; Floor 04')}${soundButton()}</header>
+ $('content').innerHTML=`<header>${tag('Hostel 404 &nbsp; / &nbsp; G – Roof')}${soundButton()}</header>
  <section class="menuLeft">${brand}
  <div class="actions">${button('host','Host a game','people')}${button('solo','Play solo','person','')}</div>
- <div class="bar"><button id="help" class="slim">${icon('help')}How to play</button><small>2–8 · LOCAL</small></div></section>
+ <div class="bar"><button id="help" class="slim">${icon('help')}How to play</button><button id="film" class="slim">▶ Aarav’s tape</button></div></section>
  <div class="caption">03:57 &nbsp; / &nbsp; THE LAST ROLL CALL</div>`;
  bindSound();on('help',help);
+ on('film',Terrace.play);
  on('solo',()=>send('solo',{name:saved('lastName')||'You'}));
  on('host',()=>{
   show('Open the hostel',`<p>Use the same Wi-Fi or turn on this phone’s hotspot. Friends can join in their browsers without installing anything.</p>${nameField}${button('submit','Create room','key')}`);enter('host');
@@ -126,7 +150,14 @@ function join(){
  ${/^\d{6}$/.test(code)?`<p>Stay connected to the host’s Wi-Fi or hotspot. Keep this page open while you play.</p>${nameField}${button('submit','Join game','key')}`:'<p>Scan the code on the host’s phone to join a room.</p>'}</div>`;
  bindSound();if($('name'))enter('join');
 }
-function forget(){Game.leave();token='';saved(localKey,'');join()}
+// Persist immediately so a refresh before the next poll cannot replay the apparition.
+let seenSighting=saved('lastSighting');
+function recordSighting(id){
+ seenSighting=id;
+ saved('lastSighting',id);
+}
+let answerEdition=-1;
+function forget(){answerEdition=-1;Game.leave();token='';saved(localKey,'');join()}
 function send(op='state',extra={}){
  if(['start','solo','host','join'].includes(op)&&!Game.ready()){toast('3D is unavailable. Check WebGL on this device.');return}
  if(['start','solo','join'].includes(op)){try{document.documentElement.requestFullscreen?.().then(()=>screen.orientation?.lock?.('landscape')).catch(()=>{});}catch(e){}}
@@ -144,8 +175,15 @@ async function request(cmd){
  let data;
  try {
   const body=new URLSearchParams({...Game.sync(),...cmd,token});
+  if(answerEdition>=0 && cmd.edition===answerEdition)body.set('answer','1');
+  if(state?.sighting && state.sighting===seenSighting)body.set("seen",seenSighting);
   const r=await fetch('/play',{method:'POST',headers:{'X-Hostel':'404'},body,cache:'no-store',signal:abort.signal});
-  data=await r.json();failures=0;$('link').hidden=true;
+  data=await r.json();
+  if(data.sighting){
+   if(data.sighting===seenSighting)data.witness=false;
+   else data.onSighting=recordSighting;
+  }
+  failures=0;$('link').hidden=true;
  } catch(e){
   failures++;
   $('link').hidden=false;
@@ -165,7 +203,7 @@ async function request(cmd){
  else if(failures){$('link').hidden=true;toast('Couldn’t connect. Check the host phone and try again.')}
 }
 function roster(players,manage){
- return players.map(p=>`<div class="player"><i class="dot ${p.away?'away':''}" style="background:#${jackets[p.id%8].toString(16)}"></i><b>${p.name}</b><small>${p.away?'away':p.id===0?'Host':p.id===state.me?'You':p.read?'Read':''}</small>${manage&&p.id!==0?`<button class="remove" aria-label="Remove ${p.name}" data-id="${p.id}">${icon('close')}</button>`:''}</div>`).join('');
+ return players.map(p=>`<div class="player"><i class="dot ${p.away?'away':''}" style="background:#${jackets[p.id%8].toString(16)}"></i><b>${p.name}</b><small>${p.away?'away':state.phase==='playing'?(p.floor===6?'Roof':p.floor?'Floor '+p.floor:'Ground'):p.id===0?'Host':p.id===state.me?'You':p.read?'Read':''}</small>${manage&&p.id!==0?`<button class="remove" aria-label="Remove ${p.name}" data-id="${p.id}">${icon('close')}</button>`:''}</div>`).join('');
 }
 function bindRemove(){
  document.querySelectorAll('.remove').forEach(el=>el.onclick=()=>{
@@ -243,25 +281,27 @@ function objective(){
   `Find the fuses   ·   ${bits(state.fuses)}/3`,
   'Restore power beside 404',
   'Read the register in 404',
-  state.pin==='––––'?'Read your page in 404':'Unlock the stairs',
-  `Meet at the stairs   ·   ${n}/${state.players.length}`
+  state.pin==='––––'?'Read your page in 404':'Power the gate on 04',
+  state.evidence!==111?'Recover records · '+bits(state.evidence)+'/6':'Courtyard gate · '+n+'/'+state.players.length,
+  'The last roll call'
  ][state.stage]
 }
 function bits(n){return n.toString(2).split('1').length-1}
 function taskHint(){
  const remaining=mapRooms.filter((m,i)=>(state.targets&~state.fuses)&(1<<i)).map(m=>m.n).join(' / ');
  return [
-  'Search the tables by the windows in '+remaining+'.',
+  'On floor 4, search the window tables in '+remaining+'.',
   'Find the fuse box to the right of the red door. Face it and restore power.',
   'Room 404 is open. Walk in and read the book on the desk.',
   'Read your page in 404. Say the digits in their positions. The keypad is at the opposite end of the corridor.',
-  'Everyone needs to be in the stair landing at the same time.'
+  state.evidence!==111?'Find the missing records. Follow the amber squares on each floor map.':'Walk out through the ground lobby. Pass the watch office and gather under the EXIT sign.',
+  'The gate is opening.'
  ][state.stage]
 }
 function menu(){
  show('Night watch',`<div class="meta red">${objective()}</div><p>${taskHint()}</p>
  <div class="row" id="panelControls"><button id="help" class="slim">${icon('help')}Guide</button>${soundButton()}${circle('fit','full','Full screen')}</div>
- <div class="prefs"><label>Graphics<select id="quality"><option value=".72">Low</option><option value="1">Medium</option><option value="1.32">High</option><option value="1.6">Ultra</option></select></label>
+ <button class="slim" id="training">Replay tutorial · H</button><button id="archive" class="slim">▶ Aarav’s tape · 22s · Night continues</button><div class="prefs"><label>Graphics<select id="quality"><option value=".72">Low</option><option value="1">Medium</option><option value="1.32">High</option><option value="1.6">Ultra</option></select></label>
  <label>Look speed<select id="sens"><option value=".64">Slow</option><option value="1">Normal</option><option value="1.56">Fast</option></select></label></div>
  <label class="metrics"><input id="metrics" type="checkbox">Show performance stats</label>
  ${state.solo?'':'<div id="register"></div>'}
@@ -275,28 +315,43 @@ function menu(){
  $('quality').onchange=e=>{saved('quality',e.target.value);Game.quality(+e.target.value)};
  $('sens').onchange=e=>{saved('sens',e.target.value);Game.speed(+e.target.value)};
  bindSound();on('fit',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch(e){toast('Use landscape mode on this device.')}});
- on('resume',hide);on('help',help);on('quit',()=>state.solo?send('close'):confirmLeave());listPlayers();
+ on('training',()=>{hide();Game.tutorial()});on('archive',Terrace.play);on('resume',hide);on('help',help);on('quit',()=>state.solo?send('close'):confirmLeave());listPlayers();
 }
 function listPlayers(){
  if(!$('register')||state.phase!=='playing')return;
  const next=roster(state.players,state.host);
  if($('register').dataset.last!==next){$('register').dataset.last=next;$('register').innerHTML=next;bindRemove()}
 }
+function journal(){
+ const pages=Campus.clues.map((clue,i)=>{
+  if(!(state.evidence&(1<<i)))return '';
+  const [,,title,line]=clue;
+  return '<article><div class="meta">'+Campus.names[i]+'　/　'+title+'</div><p>'+line+'</p></article>';
+ }).join('');
+ show('Aarav’s file · '+bits(state.evidence)+'/6','<div class="journal">'+(pages||'<p>Records you and your friends find will appear here. Check the amber marks on the map.</p>')+'</div><button class="btn" id="backMap">Back to map</button>');
+ on('backMap',openMap);
+}
 function openMap(){
- show('Floor 04',`<div class="mapBox"><canvas id="mapCanvas" width="624" height="494"></canvas><div><div class="meta red">${objective()}</div><p>${taskHint()}</p>
- <p class="small">Amber rooms hold fuses. You have a white outline. Trust the map if you see someone twice.</p>
+ show('Campus · '+(Game.player.floor===6?'Roof':'Floor '+Game.player.floor),`<div class="mapBox"><canvas id="mapCanvas" width="624" height="494"></canvas><div><div class="meta red">${objective()}</div><p>${taskHint()}</p>
+ <p class="small" id="directory">${Campus.guide(Game.player,state)}</p><button class="slim" id="journal">Read shared records</button>
  <div id="register"></div></div></div>`);
- listPlayers();Game.drawMap()
+ on("journal",journal);listPlayers();Game.drawMap()
 }
 function register(){
- show('Night register',`<div class="paper"><div class="meta">Block D &nbsp; / &nbsp; 04 DEC &nbsp; / &nbsp; WARDEN</div>
- <p>The entry after your name is still wet. It’s in your handwriting.</p><div class="fragment">${state.pin}</div><div class="meta">Stair lock &nbsp; / &nbsp; digit positions 1–4</div></div>
+ show('Night register',`<div class="paper"><div class="meta">Block D &nbsp; / &nbsp; 04 AUG 2004 &nbsp; / &nbsp; WARDEN</div>
+ <p>Aarav · 404. “Ma used to knock three times. I always knocked back. Tonight she’s calling from outside the window.”</p><div class="fragment">${state.pin}</div><div class="meta">Gate relay &nbsp; / &nbsp; digit positions 1–4</div></div>
  <p>${state.pin.includes('–')?'Say the visible digits and their positions. Ask your friends to read their own page.':'Remember these digits for the keypad at the stairs.'}</p>
- ${button('noteBack','Keep moving')}`);
- on('noteBack',hide)
+ <div class="reply"><button id="noteBack">Stay silent</button>
+ ${state.answered?'':'<button id="answer">Knock back</button>'}</div>`);
+ on('noteBack',hide);
+ on('answer',()=>{
+  hide();knock(3);
+  answerEdition=state.edition;
+  send('answer');
+ });
 }
 function keypad(){
- show('Stair lock',`<div class="padwrap"><section><div class="meta">Your page &nbsp; ${state.pin}</div><div id="entry">_ _ _ _</div><p>Enter all four digits in order. Talk to the others to fill any blanks.</p></section><div class="digits">${['1','2','3','4','5','6','7','8','9','⌫','0','↵'].map(n=>`<button data-num="${n}">${n}</button>`).join('')}</div></div>`);
+ show('Gate relay',`<div class="padwrap"><section><div class="meta">Your page &nbsp; ${state.pin}</div><div id="entry">_ _ _ _</div><p>Enter all four digits in order. Talk to the others to fill any blanks.</p></section><div class="digits">${['1','2','3','4','5','6','7','8','9','⌫','0','↵'].map(n=>`<button data-num="${n}">${n}</button>`).join('')}</div></div>`);
  let attempt='';
  for(const btn of document.querySelectorAll('[data-num]'))btn.onclick=()=>{
   const n=btn.dataset.num;
@@ -309,6 +364,7 @@ function keypad(){
  };
 }
 function play(){
+ answerEdition=-1;
  scene('game');
  $('content').innerHTML=`<div id="look"></div><div id="bleed"></div>
  <div class="objective"><span class="meta" id="location">D Wing</span><div id="task"></div><span id="detail"></span></div>
@@ -318,33 +374,52 @@ function play(){
  ${circle('run','run','Toggle sprint')}${circle('torch','torch','Toggle flashlight')}
  <button id="use" hidden>${icon('hand')}<span id="actionText"></span></button>
  <div id="warning" hidden>Walk with your light off</div>
- <div id="lesson"><span>Move</span><span>Drag to look</span></div>
+ <div id="lesson" aria-live="polite"></div><div id="dawn">Six witnesses. One voice left.</div>
  <div id="caught" hidden>She found you.</div>`;
  on('menu',menu);Game.enter();
 }
 function syncGame(old){
  const me=state.players.find(p=>p.id===state.me),before=old?.players?.find(p=>p.id===state.me);
  if(old)Game.tick(old);
- const task=objective(),detail=state.stage===0?mapRooms.filter((r,i)=>(state.targets&~state.fuses)&1<<i).map(m=>m.n).join('   /   '):state.stage===3&&me.read?state.pin.split('').join('  '):'';
+ if(old && old.fuses===0 && state.fuses){
+  knock(3);
+  tone(320,92,.65,.09,1.34,'triangle',.7);
+ }
+ if(old && old.stage===1 && state.stage===2)tone(570,64,1.2,.13,0,'triangle',-.6);
+ const floor=Game.player.floor,missing=[6,5,3,2,1,0].filter(i=>!(state.evidence&(1<<i)));
+ const here=missing.includes(floor);
+ let task=objective(),detail='';
+ if(state.stage===5)detail='Keep walking. Don’t look back.';
+ else if(floor===4&&state.stage<4){
+  detail=state.stage===0?mapRooms.filter((r,i)=>(state.targets&~state.fuses)&1<<i).map(m=>m.n).join(' / '):state.stage===3&&me.read?state.pin.split('').join('  '):'Records · '+bits(state.evidence)+'/6';
+ }else if(here){
+  task='Find '+Campus.clues[floor][2]+' · '+bits(state.evidence)+'/6';
+  detail=floor===0?'Watch office · courtyard':'Map · amber square';
+ }else if(missing.length){
+  detail='Search · '+missing.map(i=>i===6?'Roof':i||'G').join(' / ');
+ }else detail=state.stage===4?'G · past the watch office':'Return to floor 4';
  if($('task').textContent!==task)$('task').textContent=task;
  if($('detail').textContent!==detail)$('detail').textContent=detail;
  let count=state.players.filter(p=>!p.away).length;
  const crew=state.solo?'SOLO':`${count} / ${state.players.length}`;
  if($('crew').textContent!==crew)$('crew').innerHTML=icon(state.solo?'person':'people')+crew;
  if(me.read&&!before?.read&&state.stage===3)register();
- if(state.stage===4&&$('entry'))hide();
+ if(state.stage>=4&&$('entry'))hide();
  listPlayers();
 }
 function ending(){
  scene('end');Game.leave();
  const count=state.players.length;
- $('content').innerHTML=`<header>${tag('Night report')}${soundButton()}</header><section class="final"><small>Stairwell &nbsp; / &nbsp; D wing</small><h2>You escaped</h2><p>You hear ${count+1} sets of footsteps on the stairs. There ${count>1?'were':'was'} only ${count>1?count+' of you':'you'}.</p>
+ const line=state.answered
+  ? 'Six records cleared your name. The camera counted '+(count+1)+' leaving. On the bus home, a boy in your red shirt takes the seat beside you. He knocks three times on the glass.'
+  : 'Six records cleared your name. Only '+count+' left through the gate. At dawn the watchman finds a new photo under his door. The boy at the back is still waiting for you to answer.';
+ $('content').innerHTML=`<header>${tag('Night report')}${soundButton()}</header><section class="final"><small>D Wing　/　04 AUG　 ·　DAWN</small><h2>${state.answered?'One followed':'No reply'}</h2><p id="epilogue">${line}</p>
  <div class="stats"><div><b>${clock(state.elapsed)}</b><small>Time</small></div><div><b>${count}</b><small>Escaped</small></div><div><b>${state.encounters}</b><small>Caught</small></div></div>
  ${state.host?button('again','Play again','key')+(state.solo?'':button('lobby','Back to lobby','','')):'<p>Waiting for the next game…</p>'}
  <button id="quit" class="slim">${state.host?'Return to title':'Leave room'}</button></section>`;
  bindSound();on('again',()=>send('start'));on('lobby',()=>send('lobby'));
  on('quit',()=>state.solo?send('close'):confirmLeave());
- [165,247,330].forEach((f,i)=>tone(f,f*.988,2.38,.12,i*.31));
+ tone(state.answered?107:165,state.answered?39:247,2.38,.12);
 }
 function update(old){
  const changed=!old||old.phase!==state.phase||old.run!==state.run;

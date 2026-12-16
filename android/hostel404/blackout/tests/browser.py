@@ -32,7 +32,7 @@ def exercise(b):
   q.add_init_script("localStorage.setItem('quality','.72')")
  h.goto(url); click(h,'host');h.fill('#name','Player1');click(h,'submit')
  invitation=h.locator('#invite .address').inner_text()
- g.goto(invitation);g.fill('#name','Player2');click(g,'submit')
+ g.goto(invitation,wait_until='domcontentloaded',timeout=60000);g.fill('#name','Player2');click(g,'submit')
  wait(g,"state?.phase==='lobby' && state.players.length===2")
  wait(h,"state.players.length===2");click(h,'start')
  for q in (h,g):wait(q,"state.phase==='playing' && state.players.length===2")
@@ -69,31 +69,36 @@ def exercise(b):
  last=0
  for i in range(6):
   if not (1<<i)&mask:continue
-  who=(g,h)[(i//2)%2]
+  who=(h,g)[(i//2)%2]
   side=1 if i%2 else -1
   use(who,5.23*side,6-6*(i//2),-side*math.pi*.5,-.22)
   last+=1<<i
   for q in (h,g):wait(q,'state.fuses==='+str(last))
   print('Recovered fuse',i)
   if i//2==1:
-   # Player 1 collected the second fuse. Look down the empty half of the hall.
-   wait(h,'state.witness && state.ghost')
-   assert not g.evaluate('!!state.witness')
-   z=h.evaluate('state.ghost[1]')
-   pose(h,0,z+2 if z<0 else z-2,math.pi if z<0 else 0)
+   # Reload the guest after the host has acknowledged the private sighting.
+   wait(g,'state.witness && state.ghost')
+   assert not h.evaluate('!!state.witness')
+   z=g.evaluate('state.ghost[1]')
+   pose(g,0,z+2 if z<0 else z-2,math.pi if z<0 else 0)
    actors='H.scene.children.filter(o=>o.tag).length'
-   wait(h,actors+'===2')
-   assert g.evaluate(actors)==1
-   assert h.evaluate('state.players.length')==2
-   wait(h,actors+'===1')
-   print('Only the witness saw a duplicate. Roster stayed at two.')
+   wait(g,actors+'===2')
+   assert h.evaluate(actors)==1
+   assert g.evaluate('state.players.length')==2
+   wait(g,actors+'===1')
+   wait(g,'!state.witness && !state.sighting')
+   g.reload(wait_until='domcontentloaded',timeout=60000)
+   wait(g,"state?.phase==='playing' && state.me===1 && state.players.length===2")
+   wait(g,actors+'===1')
+   assert g.evaluate('!state.witness && !state.sighting')
+   print('Guest recovered without repeating the private sighting')
  use(g,1.32,-9.15)
  for q in (h,g):wait(q,"state.stage===2")
  print('Power restored')
  notes=[]
  for q in (h,g):
   use(q,0,-13.21)
-  click(q,'noteBack')
+  click(q,'answer' if q is g else 'noteBack')
   notes.append(q.evaluate('()=>state.pin'))
  assert notes[0][1]==notes[0][3]==notes[1][0]==notes[1][2]=='–'
  pin=''.join(notes[i%2][i] for i in range(4))
@@ -103,12 +108,33 @@ def exercise(b):
  h.locator('#entry').wait_for()
  h.evaluate('pin=>{for(let k of pin+"↵")document.querySelector("[data-num=\\""+k+"\\"]").click()}',pin)
  wait(g,'state.stage===4')
- pose(g,0,8.9)
+ assert h.evaluate("state.phase==='playing'")
+ def travel(q,n,x,z,item=-1):
+  wait(q,"!busy")
+  q.evaluate("([floor,x,z,item])=>{Object.assign(Game.player,{floor,x,z});send(item<0?'state':'use',{item})}",[n,x,z,item])
+  wait(q,f"!busy && state.players.find(p=>p.id===state.me).floor==={n}")
+ for n in (5,6):
+  travel(h,n,-1,16)
+  travel(h,n,6 if n==5 else 0,5 if n==5 else -6,10+n)
+ for n in (5,4,3,2,1,0):travel(h,n,1,16)
+ travel(h,0,0,-32)
+ assert h.evaluate("state.stage===4")
+ for n,x,z in [(3,-6,5),(2,6,-5),(1,-6,-5),(0,0,-23)]:
+  travel(g,n,1,16)
+  travel(g,n,x,z,10+n)
+ wait(h,"state.evidence===111 && state.stage===4")
+ travel(g,0,0,-32)
  for q in (h,g):wait(q,"state.phase==='won'")
- print('Team escaped')
+ assert g.locator('.final h2').text_content()=='One followed'
+ assert h.locator('.final h2').text_content()=='No reply'
+ print('Team escaped with distinct endings')
  click(h,'again')
  for q in (h,g):wait(q,"state.phase==='playing' && state.stage===0 && state.fuses===0 && !state.witness && !state.ghost")
- print('Rematch reset OK')
+ g.reload(wait_until='domcontentloaded',timeout=60000)
+ # Allow the same cold WebGL startup budget as initial guest navigation.
+ g.wait_for_function("()=>state?.phase==='playing'",timeout=60000,polling=120)
+ assert g.evaluate("()=>state.run===2 && state.me===1 && state.pin==='––––' && !state.witness && state.evidence===0 && Game.player.floor===4")
+ print('Rematch reset and guest reload OK')
 if __name__=='__main__':
  with sync_playwright() as p:
   b=p.chromium.launch(**opts)

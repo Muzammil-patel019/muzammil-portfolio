@@ -50,6 +50,25 @@ public class MatchTest {
     JSONObject pickup(int i,int who)throws Exception {
         return use(who,i,(i%2==0?-5.45:5.45),6-6*(i/2),"");
     }
+    JSONObject travel(int player,int floor,double x,double z)throws Exception{
+        return act(player,"state","edition",edition,"hits","0","floor",""+floor,"x",""+x,"z",""+z);
+    }
+    JSONObject escape(int... crew)throws Exception{
+        int leader=crew[0];
+        for(int who:crew)for(int n=3;n>=0;n--)travel(who,n,1,16);
+        for(int who:crew)travel(who,0,0,-32);
+        ok(snapshot(leader).getInt("stage")==4,"gate needs records");
+        for(int n=1;n<=6;n++){
+            travel(leader,n,-1,16);
+            if(n!=4)use(leader,10+n,n==6?0:n%2==0||n==5?6:-6,n==6?-6:n<=2?-5:5,"");
+        }
+        for(int n=5;n>=0;n--)travel(leader,n,1,16);
+        ok(travel(leader,0,0,-32).getInt("stage")==4,"one missing still locked");
+        ok(use(leader,10,0,-22,"").getInt("evidence")==111,"all records");
+        ok(travel(leader,0,0,-32).getInt("stage")==5,"gate opens");
+        clock+=3300;
+        return snapshot(leader);
+    }
     void play(int count)throws Exception{
         JSONObject s=start(count);
         int mask=s.getInt("targets"),first=Integer.numberOfTrailingZeros(mask);
@@ -80,10 +99,10 @@ public class MatchTest {
         s=use(0,8,-1.32,9.27,pin.toString());
         ok(s.getInt("stage")==4,"unlock");
         if(count>1)ok(s.getString("phase").equals("playing"),"wait for everyone");
-        for(int i=1;i<count;i++)s=use(i,-1,0,8.91,"");
+        s=escape(java.util.stream.IntStream.range(0,count).toArray());
         ok("won".equals(s.getString("phase")),"finish");
         s=act(0,"start");
-        ok(s.getInt("stage")==0 && !s.has("ghost") && !s.has("witness"),"replay");
+        ok(s.getInt("stage")==0 && s.getInt("evidence")==0 && !s.has("ghost") && !s.has("witness"),"replay");
         ok(pickup(first,0).getInt("fuses")==0,"ignore stale input");
         ok("home".equals(act(0,"close").getString("phase")),"close");
         if(count>1)ok(snapshot(1).optBoolean("expired"),"expired session");
@@ -151,9 +170,68 @@ public class MatchTest {
         host=act(0,"state","edition",edition,"hits","1","x","0","z","-5","lamp","1");
         ok(host.getLong("danger")==0 && !host.getBoolean("marked"),"respawn protection");
     }
+    void recovery() throws Exception {
+        int targets=start(3).getInt("targets");
+        String code=snapshot(0).getString("code");
+        for(int i=0;i<6;i++)if((targets&(1<<i))!=0)pickup(i,1);
+        clock+=1100;
+        JSONObject chase=danger(1,true);
+        ok(chase.getBoolean("marked") && !snapshot(2).has("sighting"),"private pursuit");
+        String event=chase.getString("sighting");
+        clock+=400;
+        JSONObject reload=act(1,"state","edition","-1");
+        ok(reload.getInt("me")==1 && reload.getLong("danger")>=400 &&
+            event.equals(reload.getString("sighting")),"reload preserves danger and pending sighting");
+        act(2,"state","edition",edition,"seen",event);
+        ok(snapshot(1).has("witness"),"another player cannot consume sighting");
+        act(1,"state","edition",edition,"seen",event);
+        ok(!snapshot(1).has("witness"),"no duplicate on reload");
+        use(0,6,1.15,-9.22,"");
+        for(int i=0;i<3;i++)use(i,7,0,-13.26,"");
+        ok(act(2,"answer","edition",edition,"answer","1").optBoolean("answered"),"reader can answer");
+        ok(!snapshot(0).has("answered") && !snapshot(1).has("answered"),"answer stays private");
+        ok(act(2,"join","code",code).optBoolean("answered"),"restore answer on rejoin");
+        String note=snapshot(1).getString("pin");
+        clock+=8100;
+        ok(snapshot(0).getJSONArray("players").getJSONObject(1).getBoolean("away"),"offline reader");
+        ok(note.equals(act(1,"join","code",code).getString("pin")),"restore private note");
+        snapshot(2);
+        JSONObject host=act(0,"remove","id","1","edition",edition);
+        ok(snapshot(1).optBoolean("expired"),"removed guest expired");
+        String a=host.getString("pin"),b=snapshot(2).getString("pin");
+        ok(a.matches("[0-9]–[0-9]–") && b.matches("–[0-9]–[0-9]"),"reassigned notes");
+        use(0,8,-1.32,9.27,""+a.charAt(0)+b.charAt(1)+a.charAt(2)+b.charAt(3));
+        ok(escape(0,2).getString("phase").equals("won"),"escape after removal");
+        act(0,"start");
+        act(2,"leave","edition",edition);
+        act(0,"remove","id","2","edition",edition);
+        act(0,"lobby","edition",edition);
+        JSONObject next=act(2,"join","code",code);
+        ok(!next.has("answered"),"reset answer on replay");
+        ok(!act(2,"answer","edition",edition,"answer","1").has("answered"),"ignore late answer");
+        ok(!act(2,"answer","edition",""+next.getInt("edition"),"answer","1").has("answered"),"must read first");
+        ok(next.getInt("me")==2 && next.getInt("run")==2 && next.getString("phase").equals("playing")
+            && next.getString("pin").equals("––––"),"return across replay without stale commands");
+    }
+    void campus()throws Exception{
+        JSONObject s=start(2);
+        int target=Integer.numberOfTrailingZeros(s.getInt("targets"));
+        act(1,"state","edition",edition,"hits","0","floor","3","x","1","z","4");
+        ok(snapshot(0).getJSONArray("players").getJSONObject(1).getInt("floor")==4,"no floor change in room");
+        act(1,"state","edition",edition,"hits","0","floor","4","x","-1","z","16");
+        act(1,"state","edition",edition,"hits","0","floor","3","x","1","z","16");
+        ok(pickup(target,1).getInt("fuses")==0,"no interaction through ceiling");
+        use(1,13,-5,5,"");
+        ok(snapshot(0).getInt("evidence")==8,"shared guest record");
+        act(1,"state","edition",edition,"hits","0","floor","3","x","1","z","16");
+        act(1,"state","edition",edition,"hits","0","floor","4","x","-1","z","16");
+        ok(pickup(target,1).getInt("fuses")!=0,"return upstairs");
+    }
     public static void main(String[] args)throws Exception{
         MatchTest test=new MatchTest();
+        test.campus();
         for(int n=1;n<=8;n++)for(int i=0;i<10;i++)test.play(n);
+        test.recovery();
         test.patrol();
         test.stealth();
         System.out.println("PASS: 80 runs with 1–8 players, patrol, pursuit, sound, evasion, stale input and clue reassignment.");

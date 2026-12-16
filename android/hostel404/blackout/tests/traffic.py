@@ -23,11 +23,14 @@ for i in range(1,8):
 start=post(0,'start')
 assert len(start['players'])==8
 barrier=Barrier(8)
+timings=[[] for _ in range(8)]
 def run(i):
     barrier.wait()
     for turn in range(40):
         x,z=i*.21-.8,9-turn*.15
+        sent=time.perf_counter()
         s=post(i,'state',edition=start['edition'],hits=0,x=x,z=z,a=turn*.02,b=0,lamp=turn%2)
+        timings[i].append((time.perf_counter()-sent)*1000)
         assert len(s['players'])==8 and s['me']==i
         assert abs(s['players'][i]['x']-x)<.001 and abs(s['players'][i]['z']-z)<.001
         assert s['players'][i]['lamp']==bool(turn%2)
@@ -41,3 +44,5 @@ post(0,'close')
 for c in sessions:c.close()
 print('PASS: 8 concurrent loopback clients, 320 movement and flashlight updates.')
 
+samples=sorted(ms for client in timings for ms in client)
+print(f'Loopback movement RTT, ms: median {samples[len(samples)//2]:.2f}, p95 {samples[int(.95*len(samples))-1]:.2f}')

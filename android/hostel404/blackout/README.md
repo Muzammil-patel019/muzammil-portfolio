@@ -1,6 +1,6 @@
-# Hostel 404 · Blackout 0.3 development build
+# Hostel 404 · Blackout 0.8 development build
 
-A first-person Android playtest for 2–8 people on one local network. Play solo to learn the floor. The host runs the game in an Android WebView and serves the same 3D client to friends' browsers. The APK contains all textures, models, typefaces, scripts, and sounds. No account, cloud server, or internet connection is required to play.
+A first-person Android playtest for 2–8 people on one local network. Play solo to explore the hostel. The host runs the game in an Android WebView and serves the same 3D client to friends' browsers. The APK contains all textures, models, typefaces, scripts, and sounds. No account, cloud server, or internet connection is required to play.
 
 See the [technical audit and playtest plan](PLAYTEST-0.3.md) for the engine decision, changes, evidence and remaining work.
 
@@ -8,7 +8,7 @@ See the [technical audit and playtest plan](PLAYTEST-0.3.md) for the engine deci
 
 1. Install the development APK on the host phone. The app is labelled **Hostel 404 · Blackout Dev** and installs alongside the published 0.2 game. Use the Dev icon to host this version. For USB debugging on a connected, authorised device, use the following command in the download folder.
 
-       adb install "Hostel404-Blackout-0.3.0-dev.apk"
+       adb install "Blackout-0.8.0-dev.apk"
 
 2. Turn on the host's hotspot and have friends join it. Alternatively, use one private Wi-Fi network that lets devices communicate. The app does not turn on the hotspot for you.
 3. Tap **Host a game**, enter a nickname, then **Create room**. Keep the app open in the foreground. Guests scan the lobby QR code in their camera and open the local HTTP link in a modern WebGL-capable browser. Guests may also type the full address shown under the QR. Everyone should rotate their phone to landscape.
@@ -17,24 +17,35 @@ See the [technical audit and playtest plan](PLAYTEST-0.3.md) for the engine deci
 
 Use a trusted network and nicknames. The room uses plain HTTP on local IPv4, usually port 8404. The server accepts private, link-local and loopback addresses. The host link printed by the desktop test harness grants control of the room and should stay private. A guest invitation contains a six-digit code. The host can remove a disconnected player from the roster. Closing the host process ends the session. There is no persistent save.
 
-## Explore D Wing
+## Explore the hostel
+
+You start on floor 4 facing Room 404. Turn around to see the stairs. Take the left flight to climb or the right flight to descend. At the far landing cross to the other side, turn around and keep walking. The stairs are open from the start.
+
+Use the map to find the amber record in each new area. Visit the watch office across the courtyard through the ground floor lobby, lecture rooms on 1, records on 2, common rooms on 3, the observatory on 5 and the roof beyond it. Friends can split up. Open the map and select **Read shared records** to review pages the team has found. The team needs all six records. Collect them in any order. The choice you make in Room 404 changes your own ending.
+
+## Controls
 
 | Action | Touch | Keyboard or mouse |
 | --- | --- | --- |
 | Walk | Drag the left stick | WASD |
 | Look up, down or around | Drag the view | Drag with the mouse or turn with the arrow keys |
-| Run | Tap the runner to toggle | Hold left Shift |
-| Flashlight | Tap the torch | F |
+| Run | Tap the runner to toggle | Hold either Shift or toggle R |
+| Flashlight | Tap the torch | L or F |
 | Interact | Face an object and tap its prompt | E |
-| Floor plan | Tap the map | M |
+| Floor plan | Tap the map | M to open or close |
+| Repeat tutorial | Menu → Replay tutorial | H |
+| Gate relay | Tap keypad | Digits, Backspace and Enter |
 
 Open the menu to adjust look speed, sound, and graphics quality. Use **Low** to reduce the resolution cap and switch off airborne dust. **Show performance stats** displays the recent frame rate and render size. In a group it also shows the last round trip to the host in milliseconds. On the host this is a loopback request. The menu does not pause other players or the warden.
 
-1. Check the map for three amber rooms. Look for the yellow fuse on each window table. The dormitory, laundry, reading hall, washroom, infirmary and mess hall each have a different layout. Three of them contain fuses in each round.
+## Power the relay and leave
+
+1. On floor 4 check the map for three amber rooms. Look for the yellow fuse on each window table. The dormitory, laundry, reading hall, washroom, infirmary and mess hall each have a different layout. Three of them contain fuses in each round.
 2. The first pickup wakes the warden. Listen for her keys. She follows lit players down the hall and investigates running footsteps, even in side rooms. Turn off the light and walk, or hide in a room. The group keeps its progress if you are sent back to the stairs. After the second pickup, compare the people you see with the map. You can shine your torch on a suspicious figure, but the warden may see the beam.
 3. Restore power at the fuse box to the right of Room 404. Walk through the door and read the register on the desk.
 4. Tell the others the digits you see and their positions. Compare pages to assemble the four-digit code. In solo mode you get all four digits. If a guest leaves, the remaining players share the missing digits.
-5. Turn back toward the stairs and enter the code on the keypad there. Everyone must reach the stair landing. Try to escape faster on a rematch.
+5. Turn back toward the stairs and enter the code on the keypad there. This powers the gate relay.
+6. Finish any remaining records. On G walk through the lobby and cross the rain court. Enter the watch office and check the desk. Walk around it and out through the opposite door. Everyone must come to the centre of the north gate under the EXIT sign. The gate slides open when the whole team is in place.
 
 ## Build
 
@@ -65,6 +76,8 @@ The first command after export runs 80 randomised rounds from solo through eight
     python tests/walk.py
 
 The traffic test uses the standard Python library to exchange 320 movement and lamp updates across eight concurrent HTTP clients. The last two tests use Python Playwright and Chromium. Install these with pip install playwright and playwright install chromium or set CHROMIUM to a compatible executable. The two-browser test checks the performance display and touch input, then positions the players at objectives to verify the private sighting, shared progress, hidden digits, escape and replay. The separate traversal test exposes the movement functions only inside a test page, checks the locked door and walks a computed route through all rooms using the game's collision system. These are desktop checks. Mobile frame rate, Android installation and a physical hotspot remain unverified.
+
+Run `python tests/solo.py` separately with Playwright and Chromium to walk the web solo game, collect all records and check keyboard controls and the courtyard escape. It serves the local web assets on loopback for the test.
 
 The published 0.2 website’s 13-second preview is a scripted in-engine camera tour with an animated teammate and game sounds. The controls are hidden and the middle of the search is skipped. The video is rendered offline and does not measure device performance.
 

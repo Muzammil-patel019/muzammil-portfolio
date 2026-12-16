@@ -156,10 +156,6 @@ header{margin-top:clamp(2px,1.4vh,20px)} header .tag{font-size:11px;letter-spaci
 #use{position:absolute;bottom:18%;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:11px;height:52px;color:#171a1a;background:#f6e8c9;box-shadow:0 4px 25px #0006;padding:0 22px;font:23px Head;letter-spacing:.03em;border-radius:2px;white-space:nowrap}
 #warning{position:absolute;left:50%;top:9%;transform:translateX(-50%);color:#f8d5a7;font:clamp(11px,2vh,15px) Mono;letter-spacing:.09em;text-transform:uppercase;pointer-events:none;white-space:nowrap;padding:7px 16px;background:linear-gradient(90deg,transparent,#0d1010dc 16% 84%,transparent);text-shadow:0 1px 3px #000}
 #warning.urgent{color:#fff1dd;background:linear-gradient(90deg,transparent,#8e2e1be6 16% 84%,transparent)}
-#lesson{pointer-events:none;position:absolute;inset:0;animation:hint 4s forwards}
-#lesson span{font:11px Mono;color:#f7edd8;letter-spacing:.11em;position:absolute;text-transform:uppercase;text-shadow:0 2px 5px #000;bottom:calc(9vh + var(--size) + 10px)}
-#lesson span:first-child{left:5.9vw;width:var(--size);text-align:center}
-#lesson span+span{right:8vw}
 @keyframes hint{0%,82%{opacity:.85}100%{opacity:0}}
 .game #toast{top:auto;bottom:5%;font:13px Text;max-width:46vw;letter-spacing:.01em;border-color:#d3b99046;background:#0f1414ba}
 .paper{margin:11px 0 5px;padding:16px;background:#d8c6a0;color:#32291f;box-shadow:0 4px 12px #0002;transform:rotate(-.55deg)}
@@ -189,3 +185,35 @@ header{margin-top:clamp(2px,1.4vh,20px)} header .tag{font-size:11px;letter-spaci
  .padwrap{display:block}#warning{top:23%;font-size:11px}#lesson span+span{bottom:41%}
 }
 
+
+.watching #content,.watching #scene,.watching #toast{visibility:hidden}
+.watching #cover{backdrop-filter:none;background:linear-gradient(#0009,transparent 23% 65%,#000e)}
+#tape{position:absolute;inset:0;color:#fff;text-shadow:0 2px 4px #000}
+#tape small{position:absolute;top:6%;left:5%;color:#ff9984}
+#tape button{position:absolute;top:4%;right:4%;background:#070f12b0;border:1px solid #ffffff66;color:#fff;padding:10px 16px;border-radius:4px}
+#tape p{position:absolute;bottom:6%;width:88%;left:6%;font:clamp(14px,3.6vh,24px)/1.4 Text,sans-serif;color:white;text-align:center;margin:0}
+#film,#archive{color:#ffac81}
+
+.reply{display:flex;gap:10px;margin-top:12px}
+.reply button{flex:1;min-height:44px;background:#172122;border:1px solid #708380;color:#e1ece2;font:15px Text,sans-serif;border-radius:4px}
+.reply #answer{background:#ebd2a4;color:#231c16}
+.end #view{filter:saturate(.34) contrast(1.1)}
+.end #scene{background:linear-gradient(90deg,#030606ed,rgba(5,10,11,.7) 37%,transparent 67%),linear-gradient(#0005,transparent 28% 80%,#000a)}
+.end .final h2{font-size:clamp(38px,min(8vw,10vh),75px)}
+.end #epilogue{animation:develop 1.8s ease both}
+@keyframes develop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.end #epilogue{animation:none}}
+#cover:has(.memory){background:linear-gradient(#000 7%,transparent 7% 50%,#000a 88%,#000 93%);backdrop-filter:none;align-items:flex-end}
+.sheet:has(.memory){text-align:center;background:transparent;border:none;box-shadow:none;margin-bottom:6vh;text-shadow:0 2px 5px black}
+.sheet p.memory{font-size:clamp(16px,3vh,24px);color:#fff}
+#lesson{pointer-events:none;position:absolute;bottom:11vh;left:50%;transform:translateX(-50%);width:min(50vw,620px);background:linear-gradient(90deg,transparent,#02080add 16% 84%,transparent);text-shadow:0 1px 4px black;color:#fff1d4;text-align:center;padding:9px 2vw;font:clamp(12px,2.5vh,17px)/1.46 Text}
+#dawn{display:none}
+#dawn.open{display:flex;position:absolute;inset:0;align-items:flex-end;justify-content:center;padding-bottom:6vh;color:white;background:linear-gradient(black 8%,transparent 8% 80%,#000 92%);font:16px Text;animation:depart 3.15s forwards}
+@keyframes depart{0%{opacity:0}25%,78%{opacity:1}100%{background:#030707;color:#030707}}
+.memory,.final #epilogue{animation:revealNote .65s ease-out}
+@keyframes revealNote{from{opacity:0;transform:translateY(10px)}}
+.game:has(.memory) #content,.game:has(#dawn.open) #content>:not(#dawn){visibility:hidden}
+.sheet:has(.memory){background:linear-gradient(transparent,#000b 24%,#000b 86%,transparent);border-radius:0}
+.journal article{padding-top:14px;border-top:1px solid #bda77942}
+.journal article .meta,#journal{color:#e8c189}
+.journal article p{line-height:1.5;font-size:15px}

@@ -11,6 +11,7 @@ with sync_playwright() as pl:
  q.route("**/game.js",intercept)
  q.goto(url);q.locator('#solo').tap()
  q.wait_for_function('()=>state&&state.phase==="playing"&&!busy')
+ assert q.evaluate(Path(__file__).with_name("campus.js").read_text())==[3,2,1,0,5,6]
  print(q.evaluate(Path(__file__).with_name('routes.js').read_text()))
  b.close()
  assert not errors,errors

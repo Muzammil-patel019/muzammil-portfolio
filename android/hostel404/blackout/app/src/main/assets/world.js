@@ -7,7 +7,7 @@ const mapRooms=[
 ];
 function buildHostel(){
  const {T,V,PI,scene,shader,Batch,canvas,rect,rand,doors,lights,fuses,glow,fans}=H;
- const metal=0x363f3c,shadow=0x182224,steel=0x8e9791,ivory=0xc6c1aa,rust=0x75452e,teal=0x305854;
+ const brass=0xbb9048,metal=0x363f3c,shadow=0x182224,steel=0x8e9791,ivory=0xc6c1aa,rust=0x75452e,teal=0x305854;
  let G=new Batch();
  function wall(x,z,w,d,color=teal,k=2){
   G.box(x,1.65,z,w,3.3,d,color,k);rect(x,z,w,d,true);
@@ -40,7 +40,14 @@ function buildHostel(){
   G.label(name.toUpperCase(),x-s*.118,1.77,c+1.49,1.05,.24,a,'#203331','#f4e7c8');
   G.box(x-s*.129,1.32,c+1.04,.072,.203,.15,ivory,4);
   G.box(x-s*.172,1.34,c+1.04,.033,.081,.042,shadow);
+  // Graded brass hinges, face plates and paired peephole rings.
   let P=new Batch();
+  for(const y of [.26,1.16,2.13])P.rod(.046,y,.741,.023,.19,brass,4);
+  for(const face of [-1,1]){
+   P.rod(.077*face,1.58,0,.046,.027,brass,4,0,PI/2);
+   P.rod(.093*face,1.58,0,.026,.012,shadow,4,0,PI/2);
+   P.box(.077*face,.21,0,.02,.26,1.38,0x59574a,4);
+  }
   P.box(0,1.19,0,.095,2.38,1.5,0x956747,3);
   for(let sign of [-1,1]){
    for(let y of [.59,1.65]){
@@ -55,8 +62,55 @@ function buildHostel(){
   }
   let panel=P.build();panel.position.set(x,0,c+1.49);doors.push({x,z:c,panel,t:1})
  }
+ // Deform a grid in metres so blankets roll over the sides of the mattresses.
+ function blanket(x,y,z,color){
+  const cloth=new T.PlaneGeometry(1,1,36,32);
+  const pos=cloth.attributes.position;
+  for(let i=0;i<pos.count;i++){
+   const u=pos.getX(i),v=-pos.getY(i),a=u*1.32;
+   const drop=Math.max(0,Math.abs(v)-.34);
+   const fold=Math.sin(32*a+5*v+z)+.4*Math.sin(53*a-8*v+y);
+   const ripple=.016*fold+.022*Math.cos(v*14+4*u+y);
+   pos.setXYZ(i,a+.018*Math.sin(v*12+y),ripple+.046*Math.exp(-430*(u+.436)**2)-drop*1.48,
+    Math.sign(v)*(Math.min(.34,Math.abs(v))*1.47+drop*(.15+.095*fold)));
+  }
+  cloth.computeVertexNormals();
+  G.form(cloth,x,y,z,1,1,1,color,14);
+ }
+ function curtains(x,z,side){
+  G.rod(x,2.99,z,.024,3.48,steel,4,PI/2);
+  for(const end of [-1,1]){
+   const drape=new T.PlaneGeometry(1,1,26,20),pos=drape.attributes.position;
+   for(let i=0;i<pos.count;i++){
+    const u=pos.getX(i),v=.5-pos.getY(i);
+    const fold=Math.sin(u*29+v*1.6+z);
+    const tie=Math.sin(v*2.7);
+    pos.setXYZ(i,-side*(.071*fold+.08*v*v),-2.49*v+.043*fold*v,
+     end*(1.22+.23*tie)+side*u*(.89-.54*tie));
+   }
+   drape.computeVertexNormals();
+   G.form(drape,x,2.956,z,1,1,1,0x6c8983,14);
+   for(let i=-3;i<=3;i++)G.rod(x,2.977,z+end*1.22+i*.128,.043,.024,brass,4,PI/2);
+  }
+ }
+ function flask(x,y,z){
+  G.rod(x,y+.122,z,.052,.235,0x285365,4);
+  G.rod(x,y+.252,z,.045,.033,steel,4);
+  G.rod(x,y+.282,z,.035,.035,shadow,4);
+  for(const h of [.034,.057,.2])G.rod(x,y+h,z,.054,.009,0xb0a57b,4);
+ }
+ function suitcase(x,z,c){
+  G.box(x,.17,z,.73,.3,.46,c,3);
+  for(const u of [-1,1]){
+   G.box(x+u*.235,.172,z,.052,.314,.475,0x302522,4);
+   G.box(x+u*.24,.177,z+.244,.063,.068,.024,brass,4);
+  }
+  G.box(x,.17,z,.745,.018,.469,metal,4);
+  G.line([[x-.092,.165,z+.235],[x-.084,.157,z+.286],[x+.084,.157,z+.286],[x+.092,.165,z+.235]],.013,shadow);
+ }
  function bed(x,z,bunk=true){
   rect(x,z,2.25,1.02);
+  if(bunk)suitcase(x-.19,z,0x693f29);
   for(let u of [-1,1])for(let v of [-1,1]){
    G.rod(x+u*1.064,bunk?1.1:.55,z+v*.478,.035,bunk?2.2:1.1,metal,4);
    G.ball(x+u*1.064,bunk?2.21:1.105,z+v*.478,.04,.04,.04,steel)
@@ -65,12 +119,10 @@ function buildHostel(){
    G.box(x,base,z,2.19,.091,1,metal,4);
    G.box(x,base+.116,z,2.1,.151,.935,0xddd4bc,11);
    G.ball(x-.76,base+.248,z,.266,.098,.366,ivory,11);
-   G.box(x+.385,base+.213,z,1.23,.065,.977,bunk?0x78382a:0x397377,11);
+   blanket(x+.33,base+.235,z,bunk?(base>1?0x975336:0x32566b):0x397377);
    for(let u of [-1,1]){
     G.box(x+u*1.064,base+.4,z,.044,.05,.98,steel,4);
     for(let q=-2;q<=2;q++)G.rod(x+u*1.064,base+.2,z+.173*q,.015,.4,steel,4);
-    G.box(x+.386,base+.12,z+.49*u,1.23,.21,.015,bunk?0x734332:0x316462,11);
-    for(let j=0;j<3;j++)G.box(x-.168+.054*j,base+.25,z,.027,.01,.969,0xd7c099,11);
    }
   }
   if(bunk){
@@ -101,7 +153,13 @@ function buildHostel(){
  function papers(x,y,z,n=5){
   for(let k=0;k<n;k++){
    let px=x+(rand()-.5)*.65,pz=z+(rand()-.5)*.45;
-   G.box(px,y+.003+k*.0012,pz,.22,.004,.3,k%2?0xd1bc91:0xdbd7bf,11,rand()*2.86);
+   const yaw=rand()*2.86,level=y+.003+k*.002;
+   G.box(px,level,pz,.22,.002,.3,k%2?0xd1bc91:0xdbd7bf,11,yaw);
+   for(let row=0;row<8;row++){
+    const v=row*.024-.103;
+    G.box(px+Math.sin(yaw)*v,level+.0014,pz+Math.cos(yaw)*v,
+     row===0?.111:.168-.018*(row%3),.0004,row===0?.012:.003,row===0?0x702d1c:0x665d48,0,yaw);
+   }
   }
  }
  function windowBars(x,c,side){
@@ -162,22 +220,27 @@ function buildHostel(){
   }
   G.label('ROLL CALL     22.00',x-s*.10,2.05,z,1.27,.24,-s*PI/2,'#382d1c','#ffdea1')
  }
+ // Emergency power conduits and a maintenance box on the landing.
+ for(const side of [-1,1]){
+  for(let i=0;i<3;i++){
+   const x=side*(1.81-i*.033);
+   G.rod(x,2.855+i*.045,0,.014,21.8,0x3c423c,4,PI/2);
+   for(let j=-5;j<=5;j++)G.rod(x,2.855+i*.045,j*2,.025,.039,steel,4,PI/2);
+  }
+  for(const z of [-7.65,1.41,8.25]){
+   G.box(1.82*side,2.89,z,.153,.25,.29,0x434f49,4);
+   G.box(1.735*side,2.89,z,.025,.218,.253,0x768278,4);
+   for(let j=-2;j<=2;j++)G.box(1.716*side,2.89+j*.032,z,.018,.012,.156,shadow);
+  }
+ }
  G.box(0,-.084,0,4.16,.168,22.2,0x929788,1);
  G.box(0,3.35,0,4.3,.1,22.3,0x9faba0,5);
  // Stair landing and entrance keypad.
- wall(0,11.06,4.1,.15);
- G.box(0,1.225,10.948,1.94,2.45,.093,0x172220,4);
- for(let a of [-1,1]){
-  G.box(a*.45,1.17,10.887,.871,2.335,.047,0x4c6159,4);
-  G.box(a*.45,1.66,10.85,.59,.646,.021,0x122326);
-  for(let j=-2;j<=2;j++)G.box(a*.45+j*.098,1.66,10.82,.019,.668,.03,metal,4);
-  G.box(a*.41,1.09,10.83,.688,.067,.086,0xa3a186,4)
- }
- G.label('STAIRS     ↓',0,2.66,10.92,1.43,.32,PI,'#185f4c','#ebffce','bold',0,1);
- G.box(-1.32,1.316,10.83,.37,.61,.21,metal,4);
- G.box(-1.32,1.481,10.714,.274,.089,.033,0xff5737,6);
- for(let a=-1;a<=1;a++)for(let j=0;j<4;j++)G.box(-1.32+a*.095,1.37-j*.09,10.708,.068,.055,.036,ivory,4);
- glow(-1.32,1.48,10.67,0xff4422,.62,.42,.38);
+ G.box(-1.64,1.14,10.93,.53,2.28,.15,0x304144,4);
+ G.box(-1.64,1.316,10.83,.37,.61,.21,metal,4);
+ G.box(-1.64,1.481,10.714,.274,.089,.033,0xff5737,6);
+ for(let a=-1;a<=1;a++)for(let j=0;j<4;j++)G.box(-1.64+a*.095,1.37-j*.09,10.708,.068,.055,.036,ivory,4);
+ glow(-1.64,1.48,10.67,0xff4422,.62,.42,.38);
  for(let s of [-1,1]){
   for(let z of [-10.07,10.07])wall(2*s,z,.2,2,teal);
   for(let z of [-3,3])wall(2*s,z,.2,4.4,teal);
@@ -199,6 +262,10 @@ function buildHostel(){
  for(let z of [-4.6,1.8,7.3])papers(rand()*2-1,.006,z,6);
  noticeboard(-1,2.79);noticeboard(1,-3.72);
  stack(1.46,4.25,2);stack(1.46,3.58,1);stack(-1.47,-4.33,1);
+ G.box(-1.82,1.54,7.92,.155,.84,.631,0x7d2a21,4);
+ G.label('D   /   04',-1.733,1.77,7.92,.54,.164,PI/2,'#822516','#ffecca');
+ for(let j=0;j<7;j++)G.box(-1.731,1.36+j*.035,7.92,.022,.016,.369,shadow);
+ G.rod(-1.814,2.22,7.92,.029,.55,metal,4);
  G.label('BLOCK   D   /   04',1.869,1.793,2.36,1.46,.35,-PI/2,'#d1c491','#1d382f');
  G.label('SILENCE   PLEASE',-1.877,1.813,-2.02,1.38,.33,PI/2,'#7d261d','#fff9d8');
  G.label('DON’T LET IT SEE YOU',1.855,1.79,-8.059,1.68,.46,-PI/2,'#592618','#ecd7ad','ink');
@@ -231,12 +298,37 @@ function buildHostel(){
   G.box(x,-.051,z,6,.102,6,i===3?0xada598:0x8d9187,i===3?8:1);
   G.box(x,3.357,z,6.1,.114,6.06,0x9daca0,5);
   windowBars(s*7.89,z,s);
+  if(i===0||i===2||i===4)curtains(s*7.59,z,s);
+  if(i!==3){
+   flask(s*6.97,.84,z-.76);
+   for(let k=0;k<3;k++){
+    const y=.868+.056*k;
+    G.box(s*7.13,y,z+.22,.326,.052,.24,[0x6e271c,0x234034,0x253047][k],11);
+    G.box(s*7.13,y,z+.22,.329,.036,.23,ivory,11);
+   }
+  }
   fluorescent(x+s*.83,z-.39,2.961,false,PI/2);
   fan(s*3.8,z+.17);
   table(s*6.83,z,1.015,1.85);
   papers(s*6.92,.846,z-.526,4);lamp(s*6.85,z+.632);
   battery(s*6.65,z,i);
   for(let j=0;j<5;j++)papers(s*(3.19+rand()*3.32),.002,z+(rand()-.5)*3.2,2);
+  if(i===0){
+   // A line above the lower bunk, with a red shirt left behind.
+   G.line([[-6.4,2.48,z+1.68],[-5.04,2.32,z+1.68],[-4.23,2.47,z+1.68]],.009,ivory);
+   for(const a of [-1,1]){
+    G.rod(-5.28+a*.183,2.328,z+1.68,.018,.109,0xb68852,3);
+   }
+   const shirt=new T.PlaneGeometry(.48,.61,24,22);
+   const pos=shirt.attributes.position;
+   for(let n=0;n<pos.count;n++){
+    const u=pos.getX(n),v=pos.getY(n);
+    pos.setXYZ(n,u*(1.05-.27*v),v-.018*Math.cos(28*u),.028*Math.sin(39*u+v*2));
+   }
+   shirt.computeVertexNormals();
+   G.form(shirt,-5.28,2.026,z+1.68,1,1,1,0x90231c,11,PI);
+   for(const a of [-1,1])G.box(-5.28+a*.273,1.89,z+1.68,.177,.18,.046,0x831e19,11,0,0,-a*.36);
+  }
   if(i===0||i===4){
    for(let a of [-1,1])bed(-5.41,z+a*2.163,i===0);
    for(let j of [-1,1])locker(-2.87,z+2.51*j,-j);
@@ -368,7 +460,16 @@ function makePerson(id,name,ghost=false){
   }
   torso.ball(0,.889,.01,.206,.112,.135,pants,11)
  }else{
-  torso.form(new T.CylinderGeometry(.19,.407,1.26,13),0,.738,.038,1,1,1,0x241f20,11);
+  const sari=new T.CylinderGeometry(.19,.407,1.26,72,16);
+  const folds=sari.attributes.position;
+  for(let i=0;i<folds.count;i++){
+   const x=folds.getX(i),y=folds.getY(i),z=folds.getZ(i);
+   const a=Math.atan2(x,z);
+   const f=1+(.62-y)*(.051*Math.sin(17*a+y)+.03*Math.sin(8*a-3*y));
+   folds.setXYZ(i,x*f,y+.016*Math.sin(6*a),z*f);
+  }
+  sari.computeVertexNormals();
+  torso.form(sari,0,.738,.038,1,1,1,0x352125,11);
   // A faded maroon sash, an embroidered hem and brass keys on the warden's wrist.
   for (const edge of [-1,1]) {
    torso.line([[-.21+edge*.06,1.48,-.099],[-.08+edge*.07,1.31,-.16],
@@ -492,20 +593,36 @@ function steelColor(){return 0x333832}
 function handLamp(){
  const {Batch,cam,PI,T}=H;
  const b=new Batch(),dark=0x171c1c,brass=0xb49352;
- b.ball(.097,-.081,.097,.087,.092,.19,0x2c3935,12,-.48,.24);
- b.ball(0,-.026,.016,.074,.07,.114,0x4d493c,12,0,-.21);
- b.rod(0,0,0,.05,.301,dark,12,PI/2);
- for(let i=0;i<4;i++){
-  b.ball(-.041,-.006,.06-.031*i,.031,.044,.022,0x39382e,12,0,0,.42);
-  b.rod(0,0,-.071-.012*i,.053,.006,0x434643,12,PI/2)
+ // Knurled oxidised torch, recessed switch and stitched glove.
+ const rubber=0x1c2526,leather=0x514233;
+ function ring(z,r,h,c){
+  b.form(new T.CylinderGeometry(r,r,h,48),0,0,z,1,1,1,c,12,0,PI/2);
  }
- b.ball(.033,.038,.02,.026,.024,.071,0x5a5544,12,0,0,.15);
- b.form(new T.CylinderGeometry(.052,.079,.072,24),0,0,-.147,1,1,1,0x292f2e,12,0,PI/2);
- b.rod(0,0,-.183,.078,.011,brass,12,PI/2);
- b.rod(0,0,-.204,.081,.034,dark,12,PI/2);
- b.rod(0,0,-.228,.081,.013,0x706b59,12,PI/2);
- b.rod(0,.052,-.033,.016,.009,0x9e4324,12);
+ b.ball(.089,-.089,.122,.084,.08,.162,0x24332f,12,-.44,.28);
+ b.ball(.027,-.034,.046,.066,.066,.107,leather,12,0,-.21);
+ ring(.006,.049,.286,rubber);
+ for(let i=0;i<4;i++){
+  const z=.089-.033*i;
+  b.ball(-.046,-.009,z,.021,.046,.018,leather,12,0,-.11,.28);
+  b.ball(-.033,.023,z,.027,.019,.017,0x594939,12,0,0,.47);
+  b.line([[-.065,-.02,z],[-.065,.006,z],[-.049,.032,z],[-.027,.039,z]],.0014,0x947b55,12);
+ }
+ b.ball(.036,.039,.039,.024,.021,.065,leather,12,-.13,.17,.2);
+ for(let i=0;i<7;i++)ring(-.047-i*.009,.051,.003,0x49504b);
+ b.form(new T.CylinderGeometry(.052,.076,.062,48),0,0,-.134,1,1,1,0x465455,12,0,PI/2);
+ for(let i=0;i<6;i++)ring(-.107-i*.009,.056+i*.004,.004,dark);
+ ring(-.18,.079,.042,dark);
+ for(let i=0;i<36;i++){
+  const a=i*PI/18;
+  b.box(.079*Math.sin(a),.079*Math.cos(a),-.18,.006,.004,.032,0x3c4744,12,0,0,-a);
+ }
+ ring(-.158,.076,.006,brass);
+ ring(-.205,.08,.008,0xb09e72);
+ ring(-.215,.082,.012,rubber);
+ b.rod(0,.048,-.033,.02,.008,brass,12);
+ b.rod(0,.053,-.033,.016,.006,0x873721,12);
  const obj=b.build(cam);
+ obj.layers.disable(1); // Camera-local hands must never enter the shadow or mirror pass.
  obj.rotation.set(.23,.38,.05,'YXZ');obj.scale.setScalar(.692);obj.visible=false;
  // Draw the hand after world transparency. Clearing depth earlier would
  // expose every glow and player name behind the walls.

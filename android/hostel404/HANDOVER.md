@@ -2,13 +2,71 @@
 
 ## Paste this into a new chat
 
-> Continue Muzammil Patel’s Hostel 404 Blackout Android game in https://github.com/Muzammil-patel019/muzammil-portfolio on branch `feature/blackout-0.3`. Read `android/hostel404/HANDOVER.md` first. Verify the branch and current source, review the game code and tests, then implement the next priority below unless I give a different task. Preserve offline multiplayer, browser guests, solo practice, the Original game and the portfolio. Build and test a separate development APK. Report actual results and outstanding device checks. Update this handover for the next chat.
+> Continue Muzammil Patel’s Hostel 404 Blackout Android game in https://github.com/Muzammil-patel019/muzammil-portfolio on branch `feature/blackout-next` . Read `android/hostel404/HANDOVER.md` first. Verify the branch and current source, review the game code and tests, then implement the next priority below unless I give a different task. Preserve offline multiplayer, browser guests, solo practice, the Original game and the portfolio. Build and test a separate development APK. Report actual results and outstanding device checks. Update this handover for the next chat.
 
-[Direct GitHub link to this document](https://github.com/Muzammil-patel019/muzammil-portfolio/blob/feature/blackout-0.3/android/hostel404/HANDOVER.md)
+[Direct GitHub link to this document](https://github.com/Muzammil-patel019/muzammil-portfolio/blob/feature/blackout-next/android/hostel404/HANDOVER.md)
 
 Give the new chat access to **Muzammil-patel019/muzammil-portfolio**. The separate `hostel-404` repository contained only a README when inspected. A private repository requires a connected account with read access. If access is unavailable, attach a ZIP of this branch. All paths below start at the portfolio repository root unless stated otherwise.
 
-## Current checkpoint
+## Recovery on feature/blackout-next
+
+Restored Android from the supplied playtests/Blackout-0.8.0-source.zip (SHA-256 d209cfbb683b369225b916fb42627d01a49de80224c7e0077a220e8b826fc1be). Its web files stay inside the archive. Leave the website unchanged. The recovered host passed 80 simulated rounds. The interrupted newer campus and voice source was absent. Keep pushing each feature with this document to the same branch. No deployment.
+
+## Historical 0.8.0-dev checkpoint
+
+Local branch `feature/blackout-next`, implementation `11390be`, Android Dev version code 80. No deployment or push. The fourth-floor relay now starts stage 4. The team must also recover six records, in any order, on G, 1, 2, 3, 5 and the roof. Read the shared file from the map. The route crosses the rain court through the new watch office. With evidence mask 111 and everyone at the north gate, stage 5 opens the gate and runs a 3.2 second exit shot. Answering the register changes the individual epilogue. The Warden still patrols 4. Private memories now appear at the other records. Skyline buildings are scenery.
+
+WASD and drag to move and look, R to toggle sprint, either Shift to hold it, L or F for light, E to interact, M for the map and H to replay the tutorial. Digits, Backspace and Enter work at the keypad. See blackout/README.md for touch controls and play order.
+
+Ran `sh tests/run.sh` with JSON_JAR for 80 simulated rounds and host checks including incomplete evidence, disconnections and rematches. Used fresh Desktop sessions via `sh tests/run.sh preview` with HOST_URL and CHROMIUM for browser.py, walk.py, traffic.py, tape.py and graphics.py. Two clients split the records, regrouped and escaped with distinct endings. Guest reload on rematch twice exceeded the 22-second wait. The test passed with the 60-second navigation budget and verified identity, pin reset, evidence reset and spawn floor. Room traversal, eight clients exchanging 320 updates, prologue replay and all four graphics presets passed. Ran `python tests/solo.py` against the web client to check controls, every record, journal, watch office traversal and ending. Also rendered the standalone HTML in Chromium.
+
+Ran `gradle --max-workers=3 :app:assembleDebug :app:bundleDebug :app:lintDebug`. Debug APK signature and 16 KB alignment, Bundletool validation and all 29 assets in each artifact passed. Lint reported zero errors and three warnings about fixed orientation, JavaScript and allowBackup. APK SHA-256 `4f289ad4d6bc6b9f8bf592dfbdd940fb1fd6865cc0effe0529ef4d263fcb0fac`.
+
+Next, playtest a full round on physical Android devices. Check the first-run tutorial, room navigation, memory card text, guest reconnects on the stairs, party arrival at the gate and frame times with rain and glass. Desktop simulations and software WebGL do not establish Android performance.
+
+## Previous 0.7.0-dev checkpoint
+
+Local branch `feature/blackout-next`, implementation `5c56aaf`, code 70. No publication. The project continues from 0.6. On spawn turn around. Facing the stairs, climb on the left or descend on the right. Cross the far landing and turn back along the other flight. Explore G through 5 and the tank terrace. Exit the ground lobby at its north end for the rain court. The main escape, keypad and Warden remain on 4. Find the six records before leaving for the shared “Both present” ending. The old choices remain when the archive is incomplete.
+
+Both clients use campus.js for the world, maps, collision and elevation. Floor 4 remains at height zero. Other levels are 3.6 units apart. LAN movement and records are checked in Match.java. Keep its coordinates in sync with campus.js. Floor 6 represents the roof. Adjacent wings appear near the stairwell. Remote players and lights are filtered by floor. All scene geometry is built at launch. Monitor mobile startup memory and performance, especially on the records floor. The buildings beyond the perimeter are scenery.
+
+Ran `sh tests/run.sh` with JSON_JAR, including shared discovery and through-floor rejection. Ran Playwright and loopback tests against fresh Desktop sessions from `sh tests/run.sh preview` with HOST_URL and CHROMIUM. walk.py traversed 4 → G → roof → 4 and all original puzzle locations. traffic.py passed 320 updates across eight clients. tape.py and graphics.py passed replay, skip, 2K material and four preset checks. `python tests/solo.py` walked all six record locations in the solo web client and reached the alternate ending. browser.py passed multiplayer escape, distinct endings, rematch and guest reload on rerun. The first run timed out waiting for the rematch guest reload while other renders ran.
+
+Ran `gradle --max-workers=3 :app:assembleDebug :app:bundleDebug :app:lintDebug`. APK signature, 16 KB alignment, Bundletool validation and all 29 packaged assets in both artifacts passed. Lint reported zero errors and three warnings about fixed orientation, JavaScript and allowBackup. APK SHA-256 `5131ee6f2f042e206a71c058bd5849ab3bcba9920604528133b268d310f92e41`.
+
+Next, test two physical devices on a hotspot. Separate the players onto different floors, collect records, reconnect on a landing, reunite at the keypad and check sustained frame time. This build has only been exercised in desktop simulations and Chromium. No phone, Android WebView or hotspot performance confirmation yet.
+
+## Previous 0.6.0-dev checkpoint
+
+Local feature/blackout-next, implementation c316c0d, Dev code 60. Full patch from 99a7e82. Echo.js animates the student behind the register. Each reader can answer the knocks or remain silent. Only their own report changes. Closing the note without answering counts as silence. The host preserves a confirmed answer across reconnects and resets it on replay. Web solo has matching endings.
+
+Debug APK and bundle, signature, alignment, Bundletool and all 28 assets passed. Lint reported zero errors and three warnings. APK SHA-256 f9cc624c7ada8d4e2eb216a43991d155850497e9a98b487a2535882238c3fedf. Java simulations, two-client distinct endings, reload, traversal, traffic and tape passed using the commands below. Initial guest navigation timed out under desktop software rendering. The rerun used DOM readiness and a 60-second navigation timeout. Web solo exercised both choices. Next check mobile framing, audio synchronization and LAN joining on physical devices. Nothing published.
+
+## Previous 0.5.0-dev checkpoint
+
+Local feature/blackout-next implementation `522e9e8`, Dev version code 50, full patch from 99a7e82. See [graphics notes](blackout/tools/README.md). Both clients use the new generated wetness and relief map, detailed fabrics, additional room props, a rebuilt torch and new facade shading. High adds dynamic mirrored geometry and Ultra adds WebGL2 flashlight shadows. Adaptive scaling can suspend them.
+
+The documented Gradle command, APK verification and alignment, Bundletool and all 27 packaged asset checks passed. Lint has zero errors and the same three warnings. APK SHA-256 `49ed0aa0028ad9445b6538afef3095add3866b2bd9af85c2e087e961cf256845`. Desktop checks passed with `sh tests/run.sh` and fresh previews for Python tests graphics, traffic, browser, walk and tape. Static web solo escape, replay and rain checks passed. Next profile Android devices for GPU frame time, heat, texture memory, Wi-Fi guest load time and WebView recovery. No Android hardware was measured. No publication.
+
+## Previous 0.4.0-dev checkpoint
+
+Local branch `feature/blackout-next`, implementation `b8c1d20`, version code 40. The full 0.4 patch applies to 99a7e82 and includes 0.3.1. No publication. Use the Android home screen or Night watch menu to watch Aarav’s tape. See [story notes](blackout/STORY.md). Terrace.js uses one instanced facade for the exterior. Only floor four is playable. Adaptive resolution adjusts the selected ceiling from 70 to 100 percent. The mimic replays short local motion samples.
+
+Gradle assembleDebug, bundleDebug and lintDebug succeeded with zero errors and three existing warnings. APK signature, alignment, Bundletool and both sets of 26 assets passed. APK SHA-256 `ddb7c98e49ca5e9b001e25b96c592f214f035ae2c3bc18e308856c16962b3ad4`.
+Desktop checks passed with `sh tests/run.sh`, fresh previews for `python tests/tape.py`, `traffic.py`, `browser.py`, `walk.py`, and static web solo smoke. Coverage includes tape skip and completion, 80 Java runs, eight clients, touch, witness reload, traversal, escape and rematch. Next check the cinematic framing, adaptive resolution, LAN and audio on Android phones. Physical tests and thermal profiles remain pending.
+
+## Previous 0.3.1-dev checkpoint
+
+Continue from local branch `feature/blackout-next`, implementation `804851a` based on `99a7e82` from `feature/blackout-0.3`. The branch has not been published. Transfer the patch or branch before switching machines. Version code 31 uses the separate Dev ID. The APK uses a fresh debug key. Preserve any previous Dev installation and data before testing.
+
+- Match issues a private sighting ID. The witness remembers it on appearance and acknowledges it in subsequent polls. Old-edition roster and session commands are ignored. The 86 ms polling delay is unchanged.
+- Android and web solo share alarm and flicker reflections on wet tiles, plus rain filtered by distance to windows and panned by view angle. No additional downloads or render passes.
+- JDK 17, Gradle 8.9 and SDK 35. The Gradle command below passed. Lint reported 0 errors and the same 3 warnings. APK v2 verification, 16 KB zipalign, Bundletool 1.18.1 validation and all 25 asset comparisons passed in both packages. APK SHA-256 `eb6119ea1ddc841b1c018cf68f54ba5417bd3341639821868dc5db722a1dac7b`.
+- Desktop `sh tests/run.sh` passed 80 rounds and targeted pursuit reload, witness acknowledgement, reader disconnect, clue reassignment, replay and stale commands. Fresh previews passed `python tests/walk.py` and `python tests/traffic.py` (320 movements, eight clients, loopback median 1.82 ms, p95 11.20 ms). Chromium static solo smoke checked rain filter/pan changes, graphics settings, escape and replay.
+- On a fresh Desktop preview, `python tests/browser.py` passed touch controls, guest sighting recovery, private clues, escape and guest reload after replay. An earlier run timed out waiting for full page load on the second reload. The test now waits for DOM readiness and checks match state.
+- Next, test the Dev APK on Android 17. Prioritize network access and QR joins, guest refresh before acknowledgement, resume, audio focus, and a 20-minute graphics and thermal profile. Loopback measurements do not predict Wi-Fi performance. No physical Android results yet. Leave production and public downloads unchanged.
+
+## Previous 0.3 checkpoint
 
 - Blackout is the priority. The source baseline was `d60bd6f` on main. Development commit `8d0b42e` introduced 0.3.0-dev, version code 30. Check for later commits before editing. The development app ID is `com.nightshift.hostel404.blackout.dev`. The release ID is `com.nightshift.hostel404.blackout`.
 - Original 0.1 is a separate portrait puzzle game with a 4 minute 4 second countdown, private clues, an Echo solo partner and a cooperative door hold. Its application ID is `com.nightshift.hostel404`.
@@ -17,7 +75,7 @@ Give the new chat access to **Muzammil-patel019/muzammil-portfolio**. The separa
 
 ## Get the correct code
 
-For a fresh checkout, run the following in a writable directory.
+For the 0.3 baseline, run the following in a writable directory. To restore 0.8 from the full patch, use `git switch -c feature/blackout-next 99a7e82` then `git am /path/to/Blackout-0.8.0.patch` from the repository root. Skip these steps on the existing development branch.
 
 ```sh
 git clone --branch feature/blackout-0.3 https://github.com/Muzammil-patel019/muzammil-portfolio.git
@@ -100,7 +158,7 @@ At the 0.3 checkpoint the Gradle build, APK signature and alignment, bundle stru
 
 ### Next priorities in order
 
-1. **Connection recovery and device testing.** Start by adding regression coverage for guest reload during pursuit, disconnection after reading the register, clue reassignment and rejoining across replay. A witness refresh can currently replay a sighting. Verify that stale input cannot corrupt the next round. Requests currently wait 86 ms after each response. Measure delays before changing the protocol. Client movement and sprint intent assume a trusted group.
+1. **Connection recovery and device testing.** Start by adding regression coverage for guest reload during pursuit, disconnection after reading the register, clue reassignment and rejoining across replay. The 0.3.1 checkpoint covers these regressions on desktop. Verify on phones next. Verify that stale input cannot corrupt the next round. Requests currently wait 86 ms after each response. Measure delays before changing the protocol. Client movement and sprint intent assume a trusted group.
 2. **Android acceptance.** Test installation, app resume, local network access on Android 17, QR joining, hotspot and shared Wi-Fi, audio focus and up to eight phones. Profile 20-minute sessions on the iQOO 15 and a mid-range device. Record FPS, frame times, thermal behavior, memory and battery use. Targets are 60 FPS on capable flagships and 30 FPS on supported mid-range phones. All physical-device results are still pending.
 3. **Replayability.** Test alternate clue locations and a two-room cooperative objective with a solo fallback. Evaluate hiding, richer AI, customizable controls, stamina, proximity audio and further story events from playtest feedback. Defer extra floors and engine migration until the core loop is proven.
 4. **Release preparation.** Review current Android requirements, lint findings, permissions, asset licences and release signing. Verify signed downloads and SHA-256 checksums. Prepare gameplay footage, screenshots, changelog, setup instructions and known issues. Publish builds or deploy the production site only with the owner's approval.

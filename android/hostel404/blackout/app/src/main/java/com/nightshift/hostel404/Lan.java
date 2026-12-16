@@ -22,7 +22,7 @@ public final class Lan implements Closeable {
     public Lan(Assets assets) throws IOException { this(assets,false); }
     Lan(Assets assets, boolean localhostOnly) throws IOException {
         preview=localhostOnly;
-        for(String s: new String[]{"index.html","app.js","style.css","qr.js","three.min.js","engine.js","world.js","haunting.js","game.js","fl.webp","blue_plaster_weathered.webp","damaged_plaster.webp","dirty_tiles.webp","peeling_painted_wall.webp","wood_table_worn.webp","BebasNeue_400Regular.ttf",
+        for(String s: new String[]{"index.html","app.js","style.css","qr.js","three.min.js","engine.js","terrace.js","echo.js","world.js","campus.js","haunting.js","game.js","monsoon.webp","fl.webp","blue_plaster_weathered.webp","damaged_plaster.webp","dirty_tiles.webp","peeling_painted_wall.webp","wood_table_worn.webp","BebasNeue_400Regular.ttf",
                 "Inter_400Regular.ttf","DMMono_400Regular.ttf","Caveat_400Regular.ttf"}) {
             try(InputStream in=assets.open(s); ByteArrayOutputStream out=new ByteArrayOutputStream()){
                 byte[] buf=new byte[16384]; int n;
