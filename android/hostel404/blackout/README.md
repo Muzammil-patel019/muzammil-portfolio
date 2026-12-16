@@ -1,4 +1,4 @@
-# Hostel 404 · Blackout 0.9 development build
+# Hostel 404 · Blackout 0.10 development build
 
 A first-person Android playtest for 2–8 people on one local network. Play solo to explore the hostel. The host runs the game in an Android WebView and serves the same 3D client to friends' browsers. The APK contains all textures, models, typefaces, scripts, and sounds. No account, cloud server, or internet connection is required to play.
 
@@ -8,7 +8,7 @@ See the [technical audit and playtest plan](PLAYTEST-0.3.md) for the engine deci
 
 1. Install the development APK on the host phone. The app is labelled **Hostel 404 · Blackout Dev** and installs alongside the published 0.2 game. Use the Dev icon to host this version. For USB debugging on a connected, authorised device, use the following command in the download folder.
 
-       adb install "Blackout-0.9.0-dev.apk"
+       adb install "Blackout-0.10.0-dev.apk"
 
 2. Turn on the host's hotspot and have friends join it. Alternatively, use one private Wi-Fi network that lets devices communicate. The app does not turn on the hotspot for you.
 3. Tap **Host a game**, enter a nickname, then **Create room**. Keep the app open in the foreground. Guests scan the lobby QR code in their camera and open the local HTTP link in a modern WebGL-capable browser. Guests may also type the full address shown under the QR. Everyone should rotate their phone to landscape.
@@ -17,11 +17,19 @@ See the [technical audit and playtest plan](PLAYTEST-0.3.md) for the engine deci
 
 Use a trusted network and nicknames. The room uses plain HTTP on local IPv4, usually port 8404. The server accepts private, link-local and loopback addresses. The host link printed by the desktop test harness grants control of the room and should stay private. A guest invitation contains a six-digit code. The host can remove a disconnected player from the roster. Closing the host process ends the session. There is no persistent save.
 
+## Team radio · experimental
+
+In a multiplayer round, open **Menu → Team radio**. Choose **Listen with mic off** or **Turn on microphone**. The microphone stays live until muted. Tap **Mute mic** in the upper right to keep listening. Choose **Radio off** to stop both. Headphones reduce echo. Turning off game sound, backgrounding the game, losing contact or ending the round closes the radio.
+
+Use a trusted private network. Everyone listening in the room can hear you. The Android host relays short, unencrypted audio frames in game updates. The game stores no audio files. Slow clients can experience gaps or delays.
+
+Android hosting uses the local WebView. Grant audio permission when prompted. If the system dialog pauses the game, reopen Team radio and turn the microphone on again. Guests on a normal HTTP hotspot link can generally listen only because browsers require a secure context for microphone access. Guests can still share digits from the map or speak in person. There is no Android in-app guest mode yet.
+
 ## Share the register
 
 With **Start apart** on, inspect any story record in person. After the breaker is on, the carbon copy on its back reveals your private digits on the map. Several players can inspect the same record. You can solve the relay without entering Room 404. Reading the register still lets you knock back.
 
-Tell a teammate the positions and digits out loud, or tap **Share** on the register or map. The keypad shows your page and the shared digits separately. Enter all four digits yourself. Sharing is optional and separate from knocking back. Shared digits survive a player leaving until the round resets. This build has no microphone feature.
+Tell a teammate the positions and digits out loud, or tap **Share** on the register or map. The keypad shows your page and the shared digits separately. Enter all four digits yourself. Sharing is optional and separate from knocking back. Shared digits survive a player leaving until the round resets. The radio is optional.
 
 ## Explore the hostel
 

@@ -27,15 +27,47 @@ final class Match {
     static final class Player {
         final int id;
         final String name,token;
+        // Short-lived LAN audio only. Deliver once to each listening peer.
+        final List<Frame> inbox=new ArrayList<>();
+        boolean listening;
         long seen,stunUntil,dangerSince,shield,attempt;
         boolean lamp=true,read=false,copy,running,answered;
         double x,z,a,b;
         int discovered,hits,floor=4;
         Player(int id,String name,String token){this.id=id;this.name=name;this.token=token;}
         void reset(int i){
+            inbox.clear();listening=false;
             x=i%2==0?-.58:.58;
             z=new double[]{9.34,6.55,5.29,4.10,7.64,8.17,10.15,9.78}[i];a=b=0;
             discovered=0;floor=4;lamp=true;copy=read=running=answered=false;hits=0;attempt=stunUntil=dangerSince=shield=0;
+        }
+    }
+    static final class Frame {
+        final int sender;
+        final String samples;
+        final long time;
+        Frame(int id,String data,long t){sender=id;samples=data;time=t;}
+    }
+    private void radio(Player me,Map<String,String> args,long t,JSONObject state)throws Exception{
+        boolean active=!solo && phase.equals("playing") && stage<5;
+        for(Player peer:people){
+            peer.inbox.removeIf(f->!active || t-f.time>350);
+        }
+        if(!active || number(args.get("edition"))!=edition)return;
+        me.listening="1".equals(args.get("listen"));
+        if(!me.listening){me.inbox.clear();return;}
+        JSONArray incoming=new JSONArray();
+        for(Frame f:me.inbox)incoming.put(new JSONArray().put(f.sender).put(f.samples));
+        me.inbox.clear();
+        if(incoming.length()>0)state.put("radio",incoming);
+        String samples=args.get("voice");
+        if(samples==null || samples.length()>2140 || samples.length()%4!=0 ||
+           !samples.matches("[A-Za-z0-9_-]+={0,2}"))return;
+        Frame frame=new Frame(me.id,samples,t);
+        for(Player peer:people){
+            if(peer==me || !peer.listening || t-peer.seen>1000)continue;
+            if(peer.inbox.size()>=16)peer.inbox.remove(0);
+            peer.inbox.add(frame);
         }
     }
     private String key() {
@@ -181,6 +213,7 @@ final class Match {
     }
     private void remove(Player p,long t){
         people.remove(p);
+        for(Player other:people)other.inbox.removeIf(frame->frame.sender==p.id);
         if(phase.equals("playing"))say(p.name+" left. Code fragments reassigned.",t);
     }
     private String fragment(Player p){
@@ -270,6 +303,7 @@ final class Match {
             .put("evidence",evidence).put("targets",targets).put("fuses",fuses).put("pin",fragment(me)).put("teamPage",teamPage()).put("encounters",encounters)
             .put("elapsed",start==0?0:(finished!=0?finished:t)-start).put("notice",t<noticeUntil?notice:"")
             .put("danger",me.dangerSince==0?0:Math.max(1,t-me.dangerSince)).put("stun",Math.max(0,me.stunUntil-t));
+        radio(me,args,t,state);
         if(me.answered)state.put("answered",true);
         if(me.id==witness && phase.equals("playing"))state.put("witness",true).put("sighting",sighting);
         if(me.floor==4 && warden!=null && warden.awake(t)){

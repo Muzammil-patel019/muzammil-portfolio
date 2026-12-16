@@ -12,6 +12,24 @@ import java.util.concurrent.ExecutorService;
 public final class MainActivity extends Activity {
     private final ExecutorService starter=Executors.newSingleThreadExecutor();
     private Lan server;
+    private PermissionRequest pendingAudio;
+    private static final int MIC=404;
+    private static final String RECORD=android.Manifest.permission.RECORD_AUDIO;
+    private static final String AUDIO=PermissionRequest.RESOURCE_AUDIO_CAPTURE;
+    private boolean localAudio(PermissionRequest req){
+        return !closed && server!=null && "http".equals(req.getOrigin().getScheme())
+            && req.getOrigin().getAuthority().equals(android.net.Uri.parse(server.hostUrl()).getAuthority())
+            && req.getResources().length==1 && AUDIO.equals(req.getResources()[0]);
+    }
+    @Override public void onRequestPermissionsResult(int code,String[] names,int[] results){
+        super.onRequestPermissionsResult(code,names,results);
+        if(code!=MIC || pendingAudio==null)return;
+        PermissionRequest req=pendingAudio;
+        pendingAudio=null;
+        if(localAudio(req) && checkSelfPermission(RECORD)==android.content.pm.PackageManager.PERMISSION_GRANTED)
+            req.grant(new String[]{AUDIO});
+        else req.deny();
+    }
     private WebView web;
     private volatile boolean closed;
     @SuppressWarnings("deprecation")
@@ -45,6 +63,19 @@ public final class MainActivity extends Activity {
                     w.setAllowFileAccess(false);
                     w.setCacheMode(WebSettings.LOAD_NO_CACHE);
                     w.setTextZoom(100);
+                    web.setWebChromeClient(new WebChromeClient(){
+                        @Override public void onPermissionRequest(PermissionRequest req){
+                            if(!localAudio(req)||pendingAudio!=null){req.deny();return;}
+                            if(checkSelfPermission(RECORD)==android.content.pm.PackageManager.PERMISSION_GRANTED){
+                                req.grant(new String[]{AUDIO});return;
+                            }
+                            pendingAudio=req;
+                            requestPermissions(new String[]{RECORD},MIC);
+                        }
+                        @Override public void onPermissionRequestCanceled(PermissionRequest req){
+                            if(req==pendingAudio)pendingAudio=null;
+                        }
+                    });
                     web.setWebViewClient(new WebViewClient(){
                         @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest req){return true;}
                     });

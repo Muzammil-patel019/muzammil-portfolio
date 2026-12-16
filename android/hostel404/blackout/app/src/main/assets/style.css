@@ -217,3 +217,6 @@ header{margin-top:clamp(2px,1.4vh,20px)} header .tag{font-size:11px;letter-spaci
 .journal article{padding-top:14px;border-top:1px solid #bda77942}
 .journal article .meta,#journal{color:#e8c189}
 .journal article p{line-height:1.5;font-size:15px}
+
+#radioStatus{min-height:40px;padding:0 10px;border:1px solid #acd6bd;border-radius:12px;background:#0d201f;color:#c5f5dc;font:13px Mono}
+#radioStatus.live{background:#6b181a;color:#fff;border-color:#ff9898}

@@ -30,7 +30,7 @@ def record(page, floor):
     click(page,'putAway')
 
 
-def play(browser):
+def play(browser, radio_test=None):
     host, guest = join_pair(browser)
     click(host,'start')
     for page in (host, guest):
@@ -57,18 +57,25 @@ def play(browser):
     guest.reload(wait_until='domcontentloaded',timeout=60000)
     guest.wait_for_function("()=>state?.phase==='playing' && state.me===1",timeout=60000)
     assert guest.evaluate('state.pin') == note
-    click(guest,'mapOpen')
+    if radio_test:
+        radio_test(host, guest)
+    else:
+        click(guest,'mapOpen')
     use(host,-1.32,9.3,math.pi)
     host.locator('#entry').wait_for()
-    click(guest,'sharePage')
-    wait(host,f"state.teamPage==='{note}'")
-    pin = host.evaluate("[...state.pin].map((n,i)=>n==='–'?state.teamPage[i]:n).join('')")
+    if radio_test:
+        assert host.evaluate('state.teamPage') == '––––'
+        click(guest,'mapOpen')
+    else:
+        click(guest,'sharePage')
+        wait(host,f"state.teamPage==='{note}'")
+    pin = host.evaluate("page=>[...state.pin].map((n,i)=>n==='–'?page[i]:n).join('')",note)
     assert pin.isdigit() and host.evaluate('state.players.every(p=>!p.read)')
     for digit in pin+'↵':
         host.locator(f'[data-num="{digit}"]').evaluate('(el)=>el.click()')
     wait(guest,"state.stage===4 && document.querySelector('#mapPages').hidden")
     guest.evaluate('hide()')
-    print("Guest rejoined and shared, relay unlocked without the register")
+    print("Guest rejoined, relay unlocked without the register")
     record(host,6)
     for n in [2,1,0]:
         record(guest,n)

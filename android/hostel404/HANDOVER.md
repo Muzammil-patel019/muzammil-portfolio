@@ -8,7 +8,17 @@
 
 Give the new chat access to **Muzammil-patel019/muzammil-portfolio**. The separate `hostel-404` repository contained only a README when inspected. A private repository requires a connected account with read access. If access is unavailable, attach a ZIP of this branch. All paths below start at the portfolio repository root unless stated otherwise.
 
-## Current Android development · 0.9.1-dev · code 91
+## Current Android development · 0.10.0-dev · code 100
+
+**Experimental team radio.** In multiplayer use Menu → Team radio. Audio reception and mic start off. Listen without transmitting, or turn on the mic after reading the unencrypted LAN warning. Tap Mute mic on the HUD to stop capture while continuing to listen. Radio off stops both. Sound off, background, network error and round changes close the radio. No audio files are saved. Keep using private networks. The Android WebView only grants audio to its local game origin after Android permission. HTTP browser guests on Wi-Fi usually cannot transmit, but can listen and share digits. No in-app guest join or direct audio channel yet.
+
+The implementation in `radio.js` sends 8 kHz mono audio with normal game updates. Match relays frames to opted-in peers, dropping frames older than 350 ms at polling time. The game uses ScriptProcessorNode for now. Check gaps on slower phones, investigate AudioWorklet support and keep gameplay independent of audio.
+
+**Verification.** Host tests passed including stale, off, expiry and reset checks. With fresh previews run `SKIP_DRAW=1 python3 tests/radio.py` and `RADIO_TRAFFIC=1 python3 tests/traffic.py`. Two loopback Chromium clients exchanged synthetic audio, muted one mic while still receiving and stopped the other through quiet(). The same run entered the code from the private state without Share, escaped and rematched. This did not test spoken-digit intelligibility. Eight loopback clients each received frames from seven peers while exchanging 320 movement updates. Debug APK signature, 16 KB alignment, bundle validation and 30 assets passed. Lint reported zero errors and three existing warnings. Signing certificate matches the archived 0.9.0 Dev APK.
+
+**Next** · Test Android permission accept, deny and retry with a phone, headset, hotspot and a listening browser. Check mute, pause, rejoin, gameplay FPS and spoken PIN without Send. If no phones are available, prioritize an in-app guest path that keeps capture restricted to local code, then the campus expansion described below.
+
+## Map checkpoint 64a89b3 · 0.9.1-dev · code 91
 
 The map now refreshes objectives, private copies and sharing controls while open. This fixes the missing Share button when another player powers the relay. Away players no longer count as present on the gate HUD. A newly discovered floor replaces the blank map immediately.
 
@@ -51,10 +61,10 @@ sh tests/run.sh preview
 
 Start a fresh preview per browser test. In another shell set HOST_URL to the private loopback URL printed by the server, CHROMIUM to the browser executable and install Python Playwright. Run `SCATTER=1 python3 tests/browser.py`, then repeat with QUICK_SHARE=1. The browser test verifies separate starts and map discovery before returning to the lobby for the classic full round. The Java carbonCopies test covers the cross-floor solve. For controls and setup see [Blackout README](blackout/README.md).
 
-Current results include 80 host rounds plus the cross-floor manual solve, no Send required. Two Chromium clients with SKIP_DRAW=1 passed personal discovery, both manual and quick-share classic solves, two endings and guest reload on rematch after correcting an extra-round assumption in the test. Debug build, APK signature and 16 KB alignment, bundle validation and all 29 asset comparisons passed. Lint reports 0 errors and 3 warnings for orientation, JavaScript and backup settings.
+The 0.9.0 results include 80 host rounds plus the cross-floor manual solve, no Send required. Two Chromium clients with SKIP_DRAW=1 passed personal discovery, both manual and quick-share classic solves, two endings and guest reload on rematch after correcting an extra-round assumption in the test. Debug build, APK signature and 16 KB alignment, bundle validation and all 29 asset comparisons passed. Lint reports 0 errors and 3 warnings for orientation, JavaScript and backup settings.
 
 1. Next check actual Android devices on trusted Wi-Fi and hotspot, QR join, small-screen controls, resume and sustained FPS on iQOO 15 if available. No phone tests yet. Preserve Dev data if signing keys differ.
-2. Restore opt-in voice from scratch if the interrupted source remains missing. Default mic off, mute while listening, no recording, disclose any unencrypted LAN transport. Keep mic-free browser play. Test spoken code entry without sharing and verify Android permissions. Ordinary HTTP browsers may lack mic access.
+2. Extend the experimental radio to Android guests. Default mic off, mute while listening, no recording, disclose any unencrypted LAN transport. Keep mic-free browser play. Test spoken code entry without sharing and verify Android permissions. Ordinary HTTP browsers may lack mic access.
 3. Expand beyond D Wing into a walkable clinic, radio studio and generator hall. Other buildings remain scenery. Plan alternate exits, changing puzzles, third-person view, private scares, rescue, persistent discoveries and variable campus events. The nine-record iteration is unverified and absent here.
 
 <details>

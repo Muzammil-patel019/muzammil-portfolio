@@ -22,7 +22,7 @@ public final class Lan implements Closeable {
     public Lan(Assets assets) throws IOException { this(assets,false); }
     Lan(Assets assets, boolean localhostOnly) throws IOException {
         preview=localhostOnly;
-        for(String s: new String[]{"index.html","app.js","style.css","qr.js","three.min.js","engine.js","terrace.js","echo.js","world.js","campus.js","haunting.js","game.js","monsoon.webp","fl.webp","blue_plaster_weathered.webp","damaged_plaster.webp","dirty_tiles.webp","peeling_painted_wall.webp","wood_table_worn.webp","BebasNeue_400Regular.ttf",
+        for(String s: new String[]{"index.html","radio.js","app.js","style.css","qr.js","three.min.js","engine.js","terrace.js","echo.js","world.js","campus.js","haunting.js","game.js","monsoon.webp","fl.webp","blue_plaster_weathered.webp","damaged_plaster.webp","dirty_tiles.webp","peeling_painted_wall.webp","wood_table_worn.webp","BebasNeue_400Regular.ttf",
                 "Inter_400Regular.ttf","DMMono_400Regular.ttf","Caveat_400Regular.ttf"}) {
             try(InputStream in=assets.open(s); ByteArrayOutputStream out=new ByteArrayOutputStream()){
                 byte[] buf=new byte[16384]; int n;
@@ -108,7 +108,7 @@ public final class Lan implements Closeable {
             data=files.get(path);
             type=path.endsWith(".html")?"text/html; charset=utf-8":path.endsWith(".js")?"application/javascript; charset=utf-8":
                 path.endsWith(".css")?"text/css":path.endsWith(".webp")?"image/webp":"font/ttf";
-        }else if(req[0].equals("POST") && path.equals("/play")&&flag.equals("404")&&len>0&&len<=2048){
+        }else if(req[0].equals("POST") && path.equals("/play")&&flag.equals("404")&&len>0&&len<=4096){
             byte[] raw=new byte[len];
             for(int at=0;at<len;){int n=in.read(raw,at,len-at);if(n<0)return;at+=n;}
             Map<String,String> args=new HashMap<String,String>();

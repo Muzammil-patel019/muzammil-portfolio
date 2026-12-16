@@ -84,7 +84,7 @@ function resetRain(){
  rainFilter.frequency.setTargetAtTime(1450,ctx.currentTime,.15);
  if(rainPan)rainPan.pan.setTargetAtTime(0,ctx.currentTime,.15);
 }
-function quiet(){Game.reset();if(ctx&&ctx.state==='running')ctx.suspend()}
+function quiet(){Radio.off();Game.reset();if(ctx&&ctx.state==='running')ctx.suspend()}
 window.quiet=quiet;
 document.addEventListener('visibilitychange',()=>document.hidden?quiet():awaken());
 document.addEventListener('pointerdown',awaken,{passive:true});
@@ -157,7 +157,7 @@ function recordSighting(id){
  saved('lastSighting',id);
 }
 let answerEdition=-1;
-function forget(){answerEdition=-1;Game.leave();token='';saved(localKey,'');join()}
+function forget(){Radio.off();answerEdition=-1;Game.leave();token='';saved(localKey,'');join()}
 function send(op='state',extra={}){
  if(['start','solo','host','join'].includes(op)&&!Game.ready()){toast('3D is unavailable. Check WebGL on this device.');return}
  if(['start','solo','join'].includes(op)){try{document.documentElement.requestFullscreen?.().then(()=>screen.orientation?.lock?.('landscape')).catch(()=>{});}catch(e){}}
@@ -175,6 +175,7 @@ async function request(cmd){
  let data;
  try {
   const body=new URLSearchParams({...Game.sync(),...cmd,token});
+  Radio.attach(body);
   if(answerEdition>=0 && cmd.edition===answerEdition)body.set('answer','1');
   if(state?.sighting && state.sighting===seenSighting)body.set("seen",seenSighting);
   const r=await fetch('/play',{method:'POST',headers:{'X-Hostel':'404'},body,cache:'no-store',signal:abort.signal});
@@ -185,7 +186,7 @@ async function request(cmd){
   }
   failures=0;$('link').hidden=true;
  } catch(e){
-  failures++;
+  Radio.off();failures++;
   $('link').hidden=false;
   $('link').textContent=hostKey?'Trying to reconnect to this phone…':'Lost contact. Stay on the host’s Wi-Fi and keep the host app open.';
  } finally{clearTimeout(tm);busy=false}
@@ -195,7 +196,10 @@ async function request(cmd){
   else{
    if(data.token&&!hostKey){token=data.token;saved(localKey,token)}
    data.roundTrip=Math.round(performance.now()-sent);
-   const old=state;state=data;update(old);
+   const old=state;state=data;
+   if(old?.edition!==state.edition || state.phase!=='playing'||state.stage>=5)Radio.off();
+   Radio.receive(data.radio);delete data.radio;
+   update(old);
   }
  }
  if(pending){const p=pending;pending=null;request(p);return}
@@ -304,6 +308,7 @@ function taskHint(){
 function menu(){
  show('Night watch',`<div class="meta red">${objective()}</div><p>${taskHint()}</p>
  <div class="row" id="panelControls"><button id="help" class="slim">${icon('help')}Guide</button>${soundButton()}${circle('fit','full','Full screen')}</div>
+ ${state.solo?'':'<button class="slim" id="radioMenu">Team radio</button>'}
  <button class="slim" id="training">Replay tutorial · H</button><button id="archive" class="slim">▶ Aarav’s tape · 22s · Night continues</button><div class="prefs"><label>Graphics<select id="quality"><option value=".72">Low</option><option value="1">Medium</option><option value="1.32">High</option><option value="1.6">Ultra</option></select></label>
  <label>Look speed<select id="sens"><option value=".64">Slow</option><option value="1">Normal</option><option value="1.56">Fast</option></select></label></div>
  <label class="metrics"><input id="metrics" type="checkbox">Show performance stats</label>
@@ -318,6 +323,7 @@ function menu(){
  $('quality').onchange=e=>{saved('quality',e.target.value);Game.quality(+e.target.value)};
  $('sens').onchange=e=>{saved('sens',e.target.value);Game.speed(+e.target.value)};
  bindSound();on('fit',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch(e){toast('Use landscape mode on this device.')}});
+ on('radioMenu',Radio.menu);Radio.draw();
  on('training',()=>{hide();Game.tutorial()});on('archive',Terrace.play);on('resume',hide);on('help',help);on('quit',()=>state.solo?send('close'):confirmLeave());listPlayers();
 }
 function listPlayers(){
@@ -409,7 +415,7 @@ function play(){
  scene('game');
  $('content').innerHTML=`<div id="look"></div><div id="bleed"></div>
  <div class="objective"><span class="meta" id="location">D Wing</span><div id="task"></div><span id="detail"></span></div>
- <div class="hud"><span id="crew"></span>${circle('mapOpen','map','Floor map')}${circle('menu','menu','Menu')}</div>
+ <div class="hud"><button hidden id="radioStatus"></button><span id="crew"></span>${circle('mapOpen','map','Floor map')}${circle('menu','menu','Menu')}</div>
  <span id="meter" ${saved('metrics')==='on'?'':'hidden'}></span>
  <div id="focus"></div><div id="pad"><div id="knob"></div></div>
  ${circle('run','run','Toggle sprint')}${circle('torch','torch','Toggle flashlight')}
@@ -417,7 +423,7 @@ function play(){
  <div id="warning" hidden>Walk with your light off</div>
  <div id="lesson" aria-live="polite"></div><div id="dawn">Six witnesses. One voice left.</div>
  <div id="caught" hidden>She found you.</div>`;
- on('menu',menu);Game.enter();
+ on('menu',menu);on('radioStatus',Radio.toggle);Radio.draw();Game.enter();
 }
 function syncGame(old){
  const me=state.players.find(p=>p.id===state.me),before=old?.players?.find(p=>p.id===state.me);

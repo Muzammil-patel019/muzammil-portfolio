@@ -278,9 +278,31 @@ public class MatchTest {
         act(0,"lobby");
         ok(act(0,"start","scatter","1").getInt("discovered")==0,"reset discovery");
     }
+    void radio()throws Exception{
+        start(3);
+        String[] listen={"edition",edition,"listen","1"};
+        String[] speak={"edition",edition,"listen","1","voice","AQID"};
+        act(0,"state",listen);
+        ok(!act(1,"state",speak).has("radio"),"no loopback");
+        ok(!act(2,"state",listen).has("radio"),"no backlog before opt-in");
+        ok(act(0,"state",listen).getJSONArray("radio").getJSONArray(0).getInt(0)==1,"sender from session");
+        ok(!act(0,"state",listen).has("radio"),"deliver once");
+        act(1,"state","edition","-1","listen","1","voice","AQID");
+        ok(!act(0,"state",listen).has("radio"),"old round rejected");
+        act(1,"state",speak);
+        clock+=351;
+        ok(!act(0,"state",listen).has("radio"),"drop expired frames");
+        act(1,"state",speak);
+        act(0,"state","edition",edition);
+        ok(!act(0,"state",listen).has("radio"),"off clears inbox");
+        act(1,"state",speak);
+        act(0,"lobby");
+        edition=""+act(0,"start").getInt("edition");
+        ok(!act(0,"state","edition",edition,"listen","1").has("radio"),"no audio across rematch");
+    }
     public static void main(String[] args)throws Exception{
         MatchTest test=new MatchTest();
-        test.campus();test.scattered();test.carbonCopies();
+        test.radio();test.campus();test.scattered();test.carbonCopies();
         for(int n=1;n<=8;n++)for(int i=0;i<10;i++)test.play(n);
         test.recovery();
         test.patrol();
