@@ -94,6 +94,15 @@ public class MatchTest {
             for(int k=0;k<4;k++)if(note.charAt(k)!='–')pin.setCharAt(k,note.charAt(k));
         }
         ok(pin.toString().matches("[0-9]{4}"),"complete PIN");
+        ok(snapshot(0).getString("teamPage").equals("––––"),"private by default");
+        if(tokens.size()==2){
+            String page=snapshot(1).getString("pin");
+            act(1,"share","edition","-1","page",page);
+            act(1,"share","edition",edition,"page",pin.toString());
+            ok(snapshot(0).getString("teamPage").equals("––––"),"reject stale and forged shares");
+            act(1,"share","edition",edition,"page",page);
+            ok(snapshot(0).getString("teamPage").equals(page),"only shared positions");
+        }
         ok(use(0,8,-1.32,9.27,"0000").getInt("stage")==3,"reject incorrect code");
         clock+=1010;
         s=use(0,8,-1.32,9.27,pin.toString());
@@ -102,7 +111,7 @@ public class MatchTest {
         s=escape(java.util.stream.IntStream.range(0,count).toArray());
         ok("won".equals(s.getString("phase")),"finish");
         s=act(0,"start");
-        ok(s.getInt("stage")==0 && s.getInt("evidence")==0 && !s.has("ghost") && !s.has("witness"),"replay");
+        ok(s.getString("teamPage").equals("––––") && s.getInt("stage")==0 && s.getInt("evidence")==0 && !s.has("ghost") && !s.has("witness"),"replay");
         ok(pickup(first,0).getInt("fuses")==0,"ignore stale input");
         ok("home".equals(act(0,"close").getString("phase")),"close");
         if(count>1)ok(snapshot(1).optBoolean("expired"),"expired session");

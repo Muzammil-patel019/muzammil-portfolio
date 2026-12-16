@@ -19,6 +19,7 @@ final class Match {
     private String sighting;
     private int witness = -1;
     private long gateTime;
+    private int sharedDigits;
     private int evidence,edition,run,nextId,targets,fuses,stage,encounters;
     private boolean solo;
     private final List<Player> people=new ArrayList<>();
@@ -54,7 +55,7 @@ final class Match {
         return null;
     }
     private void lobby(){
-        phase="lobby";edition++;gateTime=0;evidence=stage=fuses=targets=encounters=0;notice="";start=finished=0;warden=null;witness=-1;
+        phase="lobby";edition++;gateTime=0;sharedDigits=0;evidence=stage=fuses=targets=encounters=0;notice="";start=finished=0;warden=null;witness=-1;
         for(int i=0;i<people.size();i++)people.get(i).reset(i);
     }
     private void begin(long t){
@@ -165,6 +166,11 @@ final class Match {
             s.append(p.read&&((k%people.size()==i)||(people.size()>4&&i%4==k))?pin.charAt(k):'–');
         return s.toString();
     }
+    private String teamPage(){
+        StringBuilder page=new StringBuilder("––––");
+        for(int k=0;k<4;k++)if((sharedDigits & (1<<k))!=0)page.setCharAt(k,pin.charAt(k));
+        return page.toString();
+    }
     private JSONObject err(String msg) throws Exception {
         return new JSONObject().put("error",msg);
     }
@@ -221,6 +227,13 @@ final class Match {
         if(phase.equals("playing")&&number(args.get("edition"))==edition){
             if(me.id==witness && sighting.equals(args.get("seen")))witness=-1;
             if(me.read && "1".equals(args.get("answer")))me.answered=true;
+            // A departure can reassign pages between rendering and pressing Share.
+            if(stage==3 && me.read && op.equals("share")){
+                String page=fragment(me);
+                if(page.equals(args.get("page"))){
+                    for(int k=0;k<4;k++)if(page.charAt(k)!='–')sharedDigits|=1<<k;
+                }
+            }
             if(stage<5)move(me,args,t);
             if(warden!=null)warden.advance(t,people);
             haunt(me,t);
@@ -229,7 +242,7 @@ final class Match {
         }
         JSONObject state=new JSONObject().put("phase",phase).put("host",host).put("solo",solo)
             .put("me",me.id).put("run",run).put("edition",edition).put("stage",stage)
-            .put("evidence",evidence).put("targets",targets).put("fuses",fuses).put("pin",fragment(me)).put("encounters",encounters)
+            .put("evidence",evidence).put("targets",targets).put("fuses",fuses).put("pin",fragment(me)).put("teamPage",teamPage()).put("encounters",encounters)
             .put("elapsed",start==0?0:(finished!=0?finished:t)-start).put("notice",t<noticeUntil?notice:"")
             .put("danger",me.dangerSince==0?0:Math.max(1,t-me.dangerSince)).put("stun",Math.max(0,me.stunUntil-t));
         if(me.answered)state.put("answered",true);

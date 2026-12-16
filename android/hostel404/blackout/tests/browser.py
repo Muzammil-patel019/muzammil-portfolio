@@ -106,6 +106,13 @@ def exercise(b):
  print('Distinct and complete register fragments')
  use(h,-1.32,9.3,math.pi)
  h.locator('#entry').wait_for()
+ assert h.evaluate('state.teamPage')=='––––'
+ if os.getenv('QUICK_SHARE'):
+  g.evaluate('openMap()')
+  click(g,'sharePage')
+  wait(h,"state.teamPage==='"+notes[1]+"' && document.querySelector('#teamPage').textContent.includes(state.teamPage)")
+  pin=h.evaluate("[...state.pin].map((v,i)=>v==='–'?state.teamPage[i]:v).join('')")
+  g.evaluate('hide()')
  h.evaluate('pin=>{for(let k of pin+"↵")document.querySelector("[data-num=\\""+k+"\\"]").click()}',pin)
  wait(g,'state.stage===4')
  assert h.evaluate("state.phase==='playing'")

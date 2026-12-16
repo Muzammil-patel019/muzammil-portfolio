@@ -331,19 +331,32 @@ function journal(){
  show('Aarav’s file · '+bits(state.evidence)+'/6','<div class="journal">'+(pages||'<p>Records you and your friends find will appear here. Check the amber marks on the map.</p>')+'</div><button class="btn" id="backMap">Back to map</button>');
  on('backMap',openMap);
 }
+function shareControl(){
+ if(state.solo||state.stage!==3||state.pin==='––––')return '';
+ return '<button class="slim" id="sharePage">Share my digits with everyone</button>';
+}
+function syncPages(){
+ if($('teamPage'))$('teamPage').textContent='Shared · '+state.teamPage;
+ if($('ownPage'))$('ownPage').textContent=state.pin;
+ const button=$('sharePage');
+ if(!button)return;
+ button.disabled=state.stage!==3||[...state.pin].every((n,i)=>n==='–'||n===state.teamPage[i]);
+ button.textContent=state.stage!==3?'Relay online':button.disabled?'Digits shared':'Share '+state.pin+' with everyone';
+ button.onclick=()=>send('share',{page:state.pin});
+}
 function openMap(){
  show('Campus · '+(Game.player.floor===6?'Roof':'Floor '+Game.player.floor),`<div class="mapBox"><canvas id="mapCanvas" width="624" height="494"></canvas><div><div class="meta red">${objective()}</div><p>${taskHint()}</p>
  <p class="small" id="directory">${Campus.guide(Game.player,state)}</p><button class="slim" id="journal">Read shared records</button>
- <div id="register"></div></div></div>`);
- on("journal",journal);listPlayers();Game.drawMap()
+ <div class="meta" id="teamPage"></div>${shareControl()}<div id="register"></div></div></div>`);
+ syncPages();on("journal",journal);listPlayers();Game.drawMap()
 }
 function register(){
  show('Night register',`<div class="paper"><div class="meta">Block D &nbsp; / &nbsp; 04 AUG 2004 &nbsp; / &nbsp; WARDEN</div>
- <p>Aarav · 404. “Ma used to knock three times. I always knocked back. Tonight she’s calling from outside the window.”</p><div class="fragment">${state.pin}</div><div class="meta">Gate relay &nbsp; / &nbsp; digit positions 1–4</div></div>
+ <p>Aarav · 404. “Ma used to knock three times. I always knocked back. Tonight she’s calling from outside the window.”</p><div class="fragment" id="ownPage">${state.pin}</div><div class="meta">Gate relay &nbsp; / &nbsp; digit positions 1–4</div></div>
  <p>${state.pin.includes('–')?'Say the visible digits and their positions. Ask your friends to read their own page.':'Remember these digits for the keypad at the stairs.'}</p>
- <div class="reply"><button id="noteBack">Stay silent</button>
+ ${shareControl()}<div class="reply"><button id="noteBack">Stay silent</button>
  ${state.answered?'':'<button id="answer">Knock back</button>'}</div>`);
- on('noteBack',hide);
+ syncPages();on('noteBack',hide);
  on('answer',()=>{
   hide();knock(3);
   answerEdition=state.edition;
@@ -351,8 +364,8 @@ function register(){
  });
 }
 function keypad(){
- show('Gate relay',`<div class="padwrap"><section><div class="meta">Your page &nbsp; ${state.pin}</div><div id="entry">_ _ _ _</div><p>Enter all four digits in order. Talk to the others to fill any blanks.</p></section><div class="digits">${['1','2','3','4','5','6','7','8','9','⌫','0','↵'].map(n=>`<button data-num="${n}">${n}</button>`).join('')}</div></div>`);
- let attempt='';
+ show('Gate relay',`<div class="padwrap"><section><div class="meta">Your page &nbsp; <span id="ownPage">${state.pin}</span></div><div class="meta" id="teamPage"></div><div id="entry">_ _ _ _</div><p>Enter all four digits in order. Talk to the others to fill any blanks.</p></section><div class="digits">${['1','2','3','4','5','6','7','8','9','⌫','0','↵'].map(n=>`<button data-num="${n}">${n}</button>`).join('')}</div></div>`);
+ syncPages();let attempt='';
  for(const btn of document.querySelectorAll('[data-num]'))btn.onclick=()=>{
   const n=btn.dataset.num;
   tone(355+Number.parseInt(n||'0')*12||280,250,.106,.148);
@@ -381,6 +394,7 @@ function play(){
 function syncGame(old){
  const me=state.players.find(p=>p.id===state.me),before=old?.players?.find(p=>p.id===state.me);
  if(old)Game.tick(old);
+ syncPages();
  if(old && old.fuses===0 && state.fuses){
   knock(3);
   tone(320,92,.65,.09,1.34,'triangle',.7);

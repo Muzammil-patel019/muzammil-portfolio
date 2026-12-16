@@ -8,6 +8,12 @@
 
 Give the new chat access to **Muzammil-patel019/muzammil-portfolio**. The separate `hostel-404` repository contained only a README when inspected. A private repository requires a connected account with read access. If access is unavailable, attach a ZIP of this branch. All paths below start at the portfolio repository root unless stated otherwise.
 
+## Current Android development · 0.9.0-dev · code 90
+
+Recovered baseline at eca6cc4. Register digits stay private by default. Read a page and either speak in person or send its visible slots from the page or map. The keypad updates live. Guests cannot submit other digits or stale pages. Sharing is independent of the ending choice. Rematch clears all shares. No audio transport or microphone permission in this build.
+
+Host suite passed 80 rounds including sharing, invalid requests and reset. Run tests/browser.py with QUICK_SHARE=1 for the map sharing route or without it for manual code entry. Neither route tests microphone audio.
+
 ## Recovery on feature/blackout-next
 
 Restored Android from the supplied playtests/Blackout-0.8.0-source.zip (SHA-256 d209cfbb683b369225b916fb42627d01a49de80224c7e0077a220e8b826fc1be). Its web files stay inside the archive. Leave the website unchanged. The recovered host passed 80 simulated rounds. The interrupted newer campus and voice source was absent. Keep pushing each feature with this document to the same branch. No deployment.
