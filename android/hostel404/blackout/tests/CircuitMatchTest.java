@@ -65,9 +65,27 @@ public final class CircuitMatchTest {
         time+=12005;call(0,"state");
         check(grid().getInt("phase")==6,"outage");
         use(0,35,-3.38,.11,0);check(response.getInt("stage")==2,"emergency route");
-        String first=use(0,7,0,-13.2,0).getString("pin");
-        String second=solo||leave?first:use(1,7,0,-13.2,0).getString("pin");
-        String pin="";for(int i=0;i<4;i++)pin+=first.charAt(i)=='–'?second.charAt(i):first.charAt(i);
+        int active=solo||leave?1:2;
+        for(int i=0;i<active;i++){
+            use(i,7,0,-13.2,0);
+            check(response.getString("pin").equals("––––"),"direct digit leak");
+            check(response.getString("teamPage").equals("––––"),"team digit leak");
+        }
+        for(int i=0;i<2;i++){
+            int me=i%active;
+            JSONObject file=call(me,"state").getJSONObject("book");
+            int spot=file.getInt("spot"),bookRev=file.getInt("rev");
+            call(me,"use","item",""+(40+spot),"bookRev",""+bookRev,"x","0","z","0");
+            check(response.getJSONObject("book").getInt("rev")==bookRev,"remote key");
+            call(me,"use","item",""+(40+spot),"bookRev",""+bookRev,"x",""+PowerChain.X[spot],"z",""+PowerChain.Z[spot]);
+            check(response.getJSONObject("book").getInt("rev")==bookRev+1,"no rubbing");
+        }
+        if(active==2){
+            call(0,"shareCopy");call(1,"shareCopy");
+        }
+        JSONObject book=call(0,"state").getJSONObject("book");
+        check(book.getBoolean("complete")&&book.getBoolean("allRead"),"missing copies");
+        String pin=LedgerTest.solve(book);
         call(0,"use","item","8","x","-1.12","z","9.4","pin",pin);
         check(response.getInt("stage")==4,"unlock");
         if(!solo&&!leave)call(1,"state","x","0","z","10");

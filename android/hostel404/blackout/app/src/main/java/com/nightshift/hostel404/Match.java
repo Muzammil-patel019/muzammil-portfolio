@@ -30,6 +30,7 @@ final class Match {
     private int evidence,edition,run,nextId,targets,fuses,stage,encounters;
     private boolean solo,hard;
     private PowerChain power;
+    private Ledger ledger;
     private final boolean classic;
     Match(){this(false);}
     // Only the archived regression suite instantiates the old campaign. No LAN switch.
@@ -108,7 +109,7 @@ final class Match {
     }
     private void lobby(){
         caller=null;freed=broadcast=false;frequency=0;
-        power=null;scattered=false;phase="lobby";edition++;gateTime=0;sharedDigits=0;evidence=stage=fuses=targets=encounters=0;notice="";start=finished=0;warden=null;witness=-1;
+        power=null;ledger=null;scattered=false;phase="lobby";edition++;gateTime=0;sharedDigits=0;evidence=stage=fuses=targets=encounters=0;notice="";start=finished=0;warden=null;witness=-1;
         for(int i=0;i<people.size();i++)people.get(i).reset(i);
     }
     private void begin(long t){
@@ -117,6 +118,7 @@ final class Match {
         pin=String.valueOf(1000+random.nextInt(9000));
         if(!classic){
             power=new PowerChain(random,hard);
+            ledger=new Ledger(random,pin,people.size());
             return;
         }
         // One fuse in each pair of rooms. The side varies on every run.
@@ -212,9 +214,24 @@ final class Match {
         if(power.phase==PowerChain.BACKUP)stage=2;
         else if(power.phase>=PowerChain.NOTE)stage=1;
     }
+    private boolean allRead(){
+        for(Player student:people)if(!student.read)return false;
+        return true;
+    }
+    private void openCopy(Player p,int spot,int revision,long t){
+        if(stage!=3||!p.read||p.floor!=4||Math.abs(p.x)<=2.1)return;
+        if(Math.abs(p.z-(6-6*(spot/4)))>=2.97)return;
+        if(dist(p,PowerChain.X[spot],PowerChain.Z[spot])>=1.68)return;
+        if(!ledger.open(people.indexOf(p),people.size(),spot,revision))return;
+        say(ledger.complete()?"All rubbings found. Compare both records.":"A rubbing slipped out. Check the case file.",t);
+    }
     private void act(Player p,Map<String,String> args,long t){
         if(t<p.stunUntil)return;
         int picked=number(args.get("item"));
+        if(ledger!=null&&picked>=40&&picked<52){
+            openCopy(p,picked-40,number(args.get("bookRev")),t);
+            return;
+        }
         if(power!=null&&stage<2){
             if(picked>=20&&picked<=35)circuitAction(p,picked,args,t);
             return;
@@ -248,6 +265,10 @@ final class Match {
             p.read=true;
             if(stage==2){stage=3;say("The register has an extra name.",t);}
         }else if(picked==8&&atPanel(p)&&stage==3&&dist(p,-1.64,10.78)<2.4&&t>=p.attempt){
+            if(ledger!=null&&(!ledger.complete()||!allRead())){
+                say("Every student needs to check 404. Recover both copies first.",t);
+                return;
+            }
             p.attempt=t+1000;
             if(pin.equals(args.get("pin"))){stage=4;say(power==null?"Gate relay online. Find all six records.":"Relay online. Gather at the stair landing.",t);}
             else say("Wrong code. Compare the register entries.",t);
@@ -293,9 +314,10 @@ final class Match {
         if(power!=null)power.release(p.id);
         people.remove(p);
         for(Player other:people)other.inbox.removeIf(frame->frame.sender==p.id);
-        if(phase.equals("playing"))say(p.name+" left. Code fragments reassigned.",t);
+        if(phase.equals("playing"))say(p.name+(ledger==null?" left. Code fragments reassigned.":" left. Keys and files reassigned."),t);
     }
     private String fragment(Player p){
+        if(ledger!=null)return "––––";
         StringBuilder s=new StringBuilder(); int i=people.indexOf(p);
         for(int k=0;k<4;k++)
             s.append((p.read || (p.copy && stage>=3))&&((k%people.size()==i)||(people.size()>4&&i%4==k))?pin.charAt(k):'–');
@@ -373,7 +395,10 @@ final class Match {
             if(me.id==witness && sighting.equals(args.get("seen")))witness=-1;
             if(me.read && "1".equals(args.get("answer")))me.answered=true;
             // A departure can reassign pages between rendering and pressing Share.
-            if(stage==3 && (me.read || me.copy) && op.equals("share")){
+            if(stage==3&&ledger!=null&&me.read&&op.equals("shareCopy")){
+                ledger.share(people.indexOf(me),people.size());
+            }
+            if(stage==3 && ledger==null && (me.read || me.copy) && op.equals("share")){
                 String page=fragment(me);
                 if(page.equals(args.get("page"))){
                     for(int k=0;k<4;k++)if(page.charAt(k)!='–')sharedDigits|=1<<k;
@@ -407,6 +432,10 @@ final class Match {
             .put("danger",me.dangerSince==0?0:Math.max(1,t-me.dangerSince)).put("stun",Math.max(0,me.stunUntil-t));
         checkPipe(t);
         if(power!=null)state.put("grid",power.view(t,people.size()==1));
+        if(ledger!=null&&stage>=3){
+            JSONObject file=ledger.view(people.indexOf(me),people.size(),me.read);
+            state.put("book",file.put("allRead",allRead()));
+        }
         if((evidence&8)!=0)state.put("band",frequency/10);
         if((evidence&64)!=0)state.put("decimal",frequency%10);
         if(broadcast)state.put("broadcast",true);
