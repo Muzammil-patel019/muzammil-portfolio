@@ -28,14 +28,14 @@ final class Match {
         final int id;
         final String name,token;
         long seen,stunUntil,dangerSince,shield,attempt;
-        boolean lamp=true,read=false,running,answered;
+        boolean lamp=true,read=false,copy,running,answered;
         double x,z,a,b;
         int discovered,hits,floor=4;
         Player(int id,String name,String token){this.id=id;this.name=name;this.token=token;}
         void reset(int i){
             x=i%2==0?-.58:.58;
             z=new double[]{9.34,6.55,5.29,4.10,7.64,8.17,10.15,9.78}[i];a=b=0;
-            discovered=0;floor=4;lamp=true;read=running=answered=false;hits=0;attempt=stunUntil=dangerSince=shield=0;
+            discovered=0;floor=4;lamp=true;copy=read=running=answered=false;hits=0;attempt=stunUntil=dangerSince=shield=0;
         }
     }
     private String key() {
@@ -142,6 +142,10 @@ final class Match {
                 int flag=1<<p.floor;
                 if((evidence&flag)==0)say(p.name+" recovered a record. "+(Integer.bitCount(evidence)+1)+" / 6",t);
                 evidence|=flag;
+                if(scattered){
+                    p.copy=true;
+                    if(stage==2)stage=3;
+                }
             }
             return;
         }
@@ -155,7 +159,9 @@ final class Match {
                 if(fuses==targets)stage=1;
             }
         }else if(picked==6&&stage==1&&dist(p,1.53,-10.75)<2.4){
-            stage=2;say("Power restored. Room 404 is open.",t);
+            stage=2;
+            for(Player reader:people)if(reader.copy)stage=3;
+            say(stage==3?"Power restored. Check your map for carbon copies.":"Power restored. Room 404 is open.",t);
         }else if(picked==7&&stage>=2&&dist(p,0,-14.68)<2.45){
             p.read=true;
             if(stage==2){stage=3;say("The register has an extra name.",t);}
@@ -180,7 +186,7 @@ final class Match {
     private String fragment(Player p){
         StringBuilder s=new StringBuilder(); int i=people.indexOf(p);
         for(int k=0;k<4;k++)
-            s.append(p.read&&((k%people.size()==i)||(people.size()>4&&i%4==k))?pin.charAt(k):'–');
+            s.append((p.read || (p.copy && stage>=3))&&((k%people.size()==i)||(people.size()>4&&i%4==k))?pin.charAt(k):'–');
         return s.toString();
     }
     private String teamPage(){
@@ -246,7 +252,7 @@ final class Match {
             if(me.id==witness && sighting.equals(args.get("seen")))witness=-1;
             if(me.read && "1".equals(args.get("answer")))me.answered=true;
             // A departure can reassign pages between rendering and pressing Share.
-            if(stage==3 && me.read && op.equals("share")){
+            if(stage==3 && (me.read || me.copy) && op.equals("share")){
                 String page=fragment(me);
                 if(page.equals(args.get("page"))){
                     for(int k=0;k<4;k++)if(page.charAt(k)!='–')sharedDigits|=1<<k;

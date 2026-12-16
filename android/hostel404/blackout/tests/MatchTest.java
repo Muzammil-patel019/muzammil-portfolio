@@ -236,6 +236,29 @@ public class MatchTest {
         act(1,"state","edition",edition,"hits","0","floor","4","x","-1","z","16");
         ok(pickup(target,1).getInt("fuses")!=0,"return upstairs");
     }
+    void carbonCopies()throws Exception{
+        start(2);
+        act(0,"lobby");
+        JSONObject s=act(0,"start","scatter","1");
+        edition=""+s.getInt("edition");
+        for(int i=0;i<2;i++){
+            int n=s.getJSONArray("players").getJSONObject(i).getInt("floor");
+            while(n!=3){
+                int d=Integer.signum(3-n);
+                n+=d;
+                travel(i,n,-d,16);
+            }
+            ok(use(i,13,-6,5,"").getString("pin").equals("––––"),"no copy before power");
+        }
+        travel(0,4,-1,16);
+        for(int i=0;i<6;i++)if((s.getInt("targets")&(1<<i))!=0)pickup(i,0);
+        s=use(0,6,1.15,-9.22,"");
+        ok(s.getInt("stage")==3,"copies activate with breaker");
+        String a=s.getString("pin"),b=snapshot(1).getString("pin");
+        ok(s.getString("teamPage").equals("––––"),"private copies");
+        String code=""+a.charAt(0)+b.charAt(1)+a.charAt(2)+b.charAt(3);
+        ok(use(0,8,-1.32,9.27,code).getInt("stage")==4,"manual solve across floors without office");
+    }
     void scattered()throws Exception{
         start(8);
         act(0,"lobby");
@@ -257,7 +280,7 @@ public class MatchTest {
     }
     public static void main(String[] args)throws Exception{
         MatchTest test=new MatchTest();
-        test.campus();test.scattered();
+        test.campus();test.scattered();test.carbonCopies();
         for(int n=1;n<=8;n++)for(int i=0;i<10;i++)test.play(n);
         test.recovery();
         test.patrol();

@@ -158,12 +158,13 @@ def exercise(b):
  assert g.locator('.final h2').text_content()=='One followed'
  assert h.locator('.final h2').text_content()=='No reply'
  print('Team escaped with distinct endings')
+ expected_run=h.evaluate('state.run')+1
  click(h,'again')
  for q in (h,g):wait(q,"state.phase==='playing' && state.stage===0 && state.fuses===0 && !state.witness && !state.ghost")
  g.reload(wait_until='domcontentloaded',timeout=60000)
  # Allow the same cold WebGL startup budget as initial guest navigation.
  g.wait_for_function("()=>state?.phase==='playing'",timeout=60000,polling=120)
- assert g.evaluate("()=>state.run===2 && state.me===1 && state.pin==='––––' && !state.witness && state.evidence===0 && Game.player.floor===4")
+ assert g.evaluate("()=>state.run==="+str(expected_run)+" && state.teamPage==='––––' && state.me===1 && state.pin==='––––' && !state.witness && state.evidence===0 && Game.player.floor===4")
  print('Rematch reset and guest reload OK')
 if __name__=='__main__':
  with sync_playwright() as p:

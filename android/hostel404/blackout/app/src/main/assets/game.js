@@ -96,7 +96,7 @@ const Game=(()=>{
    if(!(state.evidence&(1<<player.floor)))Echo.recall(player.floor);
    lesson=null;by('lesson').hidden=true;
    send('use',{item:obj});Game.reset();
-   show(title,'<p class="memory">'+line+'</p><button class="btn primary" id="putAway">Put away</button>');
+   show(title,'<p class="memory">'+line+'</p>'+(state.scatter && state.stage<4?'<p>A carbon copy is stuck to the back. Check your map once the power returns.</p>':'')+'<button class="btn primary" id="putAway">Put away</button>');
    by('putAway').onclick=hide;
    tone(317,112,.8,.13);return;
   }

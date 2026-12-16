@@ -2,7 +2,7 @@
 
 ## Paste this into a new chat
 
-> Continue Muzammil Patel’s Hostel 404 Blackout Android game in https://github.com/Muzammil-patel019/muzammil-portfolio on branch `feature/blackout-next` . Read `android/hostel404/HANDOVER.md` first. Verify the branch and current source, review the game code and tests, then implement the next priority below unless I give a different task. Preserve offline multiplayer, browser guests, solo practice, the Original game and the portfolio. Build and test a separate development APK. Report actual results and outstanding device checks. Update this handover for the next chat.
+> Continue Muzammil Patel’s Hostel 404 Blackout Android game in https://github.com/Muzammil-patel019/muzammil-portfolio on branch `feature/blackout-next`. Read `android/hostel404/HANDOVER.md` first. Verify the branch and current source, review the game code and tests, then implement the next priority below unless I give a different task. Preserve offline multiplayer, browser guests, solo practice, the Original game and the portfolio. Build and test a separate development APK. Report actual results and outstanding device checks. After each feature, update this file, commit and push the checkpoint to feature/blackout-next and verify the remote hash. Before context runs low, record incomplete tests and the next action. Keep the production site unchanged.
 
 [Direct GitHub link to this document](https://github.com/Muzammil-patel019/muzammil-portfolio/blob/feature/blackout-next/android/hostel404/HANDOVER.md)
 
@@ -10,7 +10,9 @@ Give the new chat access to **Muzammil-patel019/muzammil-portfolio**. The separa
 
 ## Current Android development · 0.9.0-dev · code 90
 
-Default multiplayer now shuffles starting floors. Seven levels provide eight positions. Exploring the middle of the hall, a side room or the stairs reveals a personal floor map and directory entry. Others’ floor labels are hidden until you discover that floor. These are UI rules, actual positions still travel over trusted LAN. Uncheck Start apart in the lobby for classic play. Solo stays classic. Play again retains the mode and reshuffles. Host tests cover eight spawns, revealing a floor and reset. SCATTER=1 adds the browser discovery test. SKIP_DRAW=1 skips WebGL draw calls for faster networking checks.
+**New puzzle path** · In Start apart mode, inspect any of the six physical records before or after the breaker. Power reveals a private carbon copy to that reader. The shared journal cannot unlock it. Read digits on the map and speak or share them. A teammate can enter the PIN on 4 without anyone opening the register. Only reading the actual register lets you knock back. The six records, breaker, relay and courtyard exit remain mandatory.
+
+**Checkpoint b171c49** · Default multiplayer now shuffles starting floors. Seven levels provide eight positions. Exploring the middle of the hall, a side room or the stairs reveals a personal floor map and directory entry. Others’ floor labels are hidden until you discover that floor. These are UI rules, actual positions still travel over trusted LAN. Uncheck Start apart in the lobby for classic play. Solo stays classic. Play again retains the mode and reshuffles. Host tests cover eight spawns, revealing a floor and reset. SCATTER=1 adds the browser discovery test. SKIP_DRAW=1 skips WebGL draw calls for faster networking checks.
 
 Design references include [Godot multiplayer spawn slots](https://github.com/godotengine/godot-demo-projects/blob/master/networking/multiplayer_bomber/gamestate.gd) and [Luanti per-player HUD](https://github.com/luanti-org/luanti/blob/master/doc/lua_api.md). No outside assets added.
 
@@ -21,6 +23,27 @@ Host suite passed 80 rounds including sharing, invalid requests and reset. Run t
 ## Recovery on feature/blackout-next
 
 Restored Android from the supplied playtests/Blackout-0.8.0-source.zip (SHA-256 d209cfbb683b369225b916fb42627d01a49de80224c7e0077a220e8b826fc1be). Its web files stay inside the archive. Leave the website unchanged. The recovered host passed 80 simulated rounds. The interrupted newer campus and voice source was absent. Keep pushing each feature with this document to the same branch. No deployment.
+
+## Verification and next work
+
+From android/hostel404/blackout use JDK 17, Gradle 8.9, Android SDK 35 and set JSON_JAR to org.json json-20240303.jar.
+
+~~~sh
+sh tests/run.sh
+gradle --max-workers=3 :app:assembleDebug :app:bundleDebug :app:lintDebug
+sh tests/run.sh preview
+~~~
+
+Start a fresh preview per browser test. In another shell set HOST_URL to the private loopback URL printed by the server, CHROMIUM to the browser executable and install Python Playwright. Run `SCATTER=1 python3 tests/browser.py`, then repeat with QUICK_SHARE=1. The browser test verifies separate starts and map discovery before returning to the lobby for the classic full round. The Java carbonCopies test covers the cross-floor solve. For controls and setup see [Blackout README](blackout/README.md).
+
+Current results include 80 host rounds plus the cross-floor manual solve, no Send required. Two Chromium clients with SKIP_DRAW=1 passed personal discovery, the classic manual solve, two endings and guest reload on rematch after correcting an extra-round assumption in the test. Debug build, APK signature and 16 KB alignment, bundle validation and all 29 asset comparisons passed. Lint reports 0 errors and 3 warnings for orientation, JavaScript and backup settings.
+
+1. Next test a full scattered round in two rendered clients, including reading records on different floors, sharing, disconnect recovery and rematch. Check actual Android devices on trusted Wi-Fi and hotspot, QR join, small-screen controls, resume and sustained FPS on iQOO 15 if available. No phone tests yet. Preserve Dev data if signing keys differ.
+2. Restore opt-in voice from scratch if the interrupted source remains missing. Default mic off, mute while listening, no recording, disclose any unencrypted LAN transport. Keep mic-free browser play. Test spoken code entry without sharing and verify Android permissions. Ordinary HTTP browsers may lack mic access.
+3. Expand beyond D Wing into a walkable clinic, radio studio and generator hall. Other buildings remain scenery. Plan alternate exits, changing puzzles, third-person view, private scares, rescue, persistent discoveries and variable campus events. The nine-record iteration is unverified and absent here.
+
+<details>
+<summary>Historical reports and older setup notes through 0.8. Use the current instructions above.</summary>
 
 ## Historical 0.8.0-dev checkpoint
 
@@ -82,19 +105,6 @@ Continue from local branch `feature/blackout-next`, implementation `804851a` bas
 - Original 0.1 is a separate portrait puzzle game with a 4 minute 4 second countdown, private clues, an Echo solo partner and a cooperative door hold. Its application ID is `com.nightshift.hostel404`.
 - The [MP Games website](https://www.muzammilpatel.com/game) uses Next.js on Vercel. The tracked downloads contain Original 0.1 and Blackout 0.2. The 0.3 APK, AAB, single-file solo export and gameplay captures from the development session were local deliverables. Build fresh artifacts from source in a new environment. The tracked trailer depicts 0.2.
 - Primary handset for acceptance testing is an iQOO 15 running Android 17. Minimum API 26, compile and target API 35 at this checkpoint. Use landscape for Blackout.
-
-## Get the correct code
-
-For the 0.3 baseline, run the following in a writable directory. To restore 0.8 from the full patch, use `git switch -c feature/blackout-next 99a7e82` then `git am /path/to/Blackout-0.8.0.patch` from the repository root. Skip these steps on the existing development branch.
-
-```sh
-git clone --branch feature/blackout-0.3 https://github.com/Muzammil-patel019/muzammil-portfolio.git
-cd muzammil-portfolio
-git status -sb
-git log -3 --oneline
-```
-
-In an existing checkout, inspect `git status -sb` first and preserve local work. Fetch with `git fetch origin feature/blackout-0.3`. On a clean checkout you can start a new development branch with `git switch -c feature/blackout-next FETCH_HEAD`. If the branch has since merged, check the current main history for the latest implementation. Confirm that `Warden.java` and `haunting.js` exist before assuming 0.3 is present. Read applicable AGENTS.md files, especially `web/AGENTS.md` for website work.
 
 ## Architecture and source map
 
@@ -166,12 +176,7 @@ Stop the preview and restart `sh tests/run.sh preview` for each subsequent test.
 
 At the 0.3 checkpoint the Gradle build, APK signature and alignment, bundle structure, and 25 packaged asset comparisons passed. Lint reported zero errors and three warnings covering landscape orientation, WebView JavaScript and backup configuration. Blackout passed 80 randomized rounds across solo through eight players, pursuit and stale-input checks, 320 updates from eight loopback clients, two-browser touch movement, private sightings, clue sharing, escape and replay. Traversal verified all fuse tables, the locked office, breaker, register and keypad. Desktop Chromium completed web solo and replay. Original passed 140 Java simulations. Scripted captures used desktop rendering. Repeat relevant checks after changes.
 
-### Next priorities in order
-
-1. **Connection recovery and device testing.** Start by adding regression coverage for guest reload during pursuit, disconnection after reading the register, clue reassignment and rejoining across replay. The 0.3.1 checkpoint covers these regressions on desktop. Verify on phones next. Verify that stale input cannot corrupt the next round. Requests currently wait 86 ms after each response. Measure delays before changing the protocol. Client movement and sprint intent assume a trusted group.
-2. **Android acceptance.** Test installation, app resume, local network access on Android 17, QR joining, hotspot and shared Wi-Fi, audio focus and up to eight phones. Profile 20-minute sessions on the iQOO 15 and a mid-range device. Record FPS, frame times, thermal behavior, memory and battery use. Targets are 60 FPS on capable flagships and 30 FPS on supported mid-range phones. All physical-device results are still pending.
-3. **Replayability.** Test alternate clue locations and a two-room cooperative objective with a solo fallback. Evaluate hiding, richer AI, customizable controls, stamina, proximity audio and further story events from playtest feedback. Defer extra floors and engine migration until the core loop is proven.
-4. **Release preparation.** Review current Android requirements, lint findings, permissions, asset licences and release signing. Verify signed downloads and SHA-256 checksums. Prepare gameplay footage, screenshots, changelog, setup instructions and known issues. Publish builds or deploy the production site only with the owner's approval.
+</details>
 
 ## Rules for future changes
 

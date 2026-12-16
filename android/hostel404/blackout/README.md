@@ -19,6 +19,8 @@ Use a trusted network and nicknames. The room uses plain HTTP on local IPv4, usu
 
 ## Share the register
 
+With **Start apart** on, inspect any story record in person. After the breaker is on, the carbon copy on its back reveals your private digits on the map. Several players can inspect the same record. You can solve the relay without entering Room 404. Reading the register still lets you knock back.
+
 Tell a teammate the positions and digits out loud, or tap **Share** on the register or map. The keypad shows your page and the shared digits separately. Enter all four digits yourself. Sharing is optional and separate from knocking back. Shared digits survive a player leaving until the round resets. This build has no microphone feature.
 
 ## Explore the hostel

@@ -282,8 +282,8 @@ function objective(){
  return [
   `Find the fuses   ·   ${bits(state.fuses)}/3`,
   'Restore power beside 404',
-  'Read the register in 404',
-  state.pin==='––––'?'Read your page in 404':'Power the gate on 04',
+  state.scatter?'Inspect a record or the register':'Read the register in 404',
+  state.pin==='––––'?(state.scatter?'Inspect any record':'Read your page in 404'):'Power the gate on 04',
   state.evidence!==111?'Recover records · '+bits(state.evidence)+'/6':'Courtyard gate · '+n+'/'+state.players.length,
   'The last roll call'
  ][state.stage]
@@ -295,8 +295,8 @@ function taskHint(){
  return [
   'On floor 4, search the window tables in '+remaining+'.',
   'Find the fuse box to the right of the red door. Face it and restore power.',
-  'Room 404 is open. Walk in and read the book on the desk.',
-  'Read your page in 404. Say the digits in their positions. The keypad is at the opposite end of the corridor.',
+  state.scatter?'Look for the carbon copy tucked into any record. The register in 404 works too.':'Room 404 is open. Walk in and read the book on the desk.',
+  state.scatter?'Inspect any record for a private copy. Share the digits or say them aloud. Enter the code by the stairs on 4.':'Read your page in 404. Say the digits in their positions. The keypad is at the opposite end of the corridor.',
   state.evidence!==111?'Find the missing records. Follow the amber squares on each floor map.':'Walk out through the ground lobby. Pass the watch office and gather under the EXIT sign.',
   'The gate is opening.'
  ][state.stage]
@@ -358,7 +358,7 @@ function openMap(){
  }
  show('Campus · '+(Game.player.floor===6?'Roof':'Floor '+Game.player.floor),`<div class="mapBox"><canvas id="mapCanvas" width="624" height="494"></canvas><div><div class="meta red">${objective()}</div><p>${taskHint()}</p>
  <p class="small" id="directory">${Campus.guide(Game.player,state)}</p><button class="slim" id="journal">Read shared records</button>
- <div class="meta" id="teamPage"></div>${shareControl()}<div id="register"></div></div></div>`);
+ ${state.scatter && state.stage===3?'<div class="meta">Private copy · <span id="ownPage"></span></div>':''}<div class="meta" id="teamPage"></div>${shareControl()}<div id="register"></div></div></div>`);
  syncPages();on("journal",journal);listPlayers();Game.drawMap()
 }
 function register(){
@@ -418,7 +418,10 @@ function syncGame(old){
  if(uncharted(floor))detail='Explore to uncover your map';
  else if(state.stage===5)detail='Keep walking. Don’t look back.';
  else if(floor===4&&state.stage<4){
-  detail=state.stage===0?mapRooms.filter((r,i)=>(state.targets&~state.fuses)&1<<i).map(m=>m.n).join(' / '):state.stage===3&&me.read?state.pin.split('').join('  '):'Records · '+bits(state.evidence)+'/6';
+  detail=state.stage===0?mapRooms.filter((r,i)=>(state.targets&~state.fuses)&1<<i).map(m=>m.n).join(' / '):state.stage===3&&state.pin!=='––––'?state.pin.split('').join('  '):'Records · '+bits(state.evidence)+'/6';
+ }else if(state.scatter && state.stage===3 && state.pin!=='––––'){
+  task='Private copy · '+state.pin;
+  detail='Say the digits or share on map';
  }else if(here){
   task='Find '+Campus.clues[floor][2]+' · '+bits(state.evidence)+'/6';
   detail=floor===0?'Watch office · courtyard':'Map · amber square';
