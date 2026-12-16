@@ -5,7 +5,27 @@ const Game=(()=>{
  const player={floor:4,x:0,z:9,a:0,b:0,lamp:true,running:false,hits:0};
  let renderer,hand,warden,active=false,failed=false,old=0,clockT=0,phase=0,run=-1,step=0,foot=0,lastKnock=0,heartbeat=0;
  let analog={x:0,z:0},keys={},turn=null,walk=null,sprint=false,obj=-1,warning=0;
- let holding=false;
+ let holding=false,bagChoice=-1;
+ const satchels=[];
+ function syncSatchels(){
+  const bags=state.bags||[];
+  for(let i=0;i<bags.length;i++){
+   if(!satchels[i]){
+    const b=new H.Batch();
+    b.box(0,.114,0,.41,.21,.28,0x78503b,11);
+    b.box(0,.20,.01,.42,.048,.29,0x93593a,11);
+    for(const x of [-.12,.12]){
+     b.box(x,.122,0,.044,.225,.303,0x312722,11);
+     b.box(x,.132,.16,.056,.038,.009,0xba9459,10);
+     b.box(x,.251,0,.038,.09,.033,0x472e1e,11);
+    }
+    b.box(0,.295,0,.27,.031,.034,0x553021,11);
+    satchels.push(b.build());
+   }
+   const mesh=satchels[i];mesh.visible=true;mesh.position.set(bags[i].x,.012,bags[i].z);mesh.rotation.y=.37;
+  }
+  for(let i=bags.length;i<satchels.length;i++)satchels[i].visible=false;
+ }
  let group=new Map(),ghostPos=null,power=0,lastScreen=0,quality=1,dragSpeed=1;
  const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
  const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -67,14 +87,14 @@ const Game=(()=>{
   if(panel.textContent!==hint){panel.textContent=hint;lesson.since=ms}
   panel.hidden=obj!==-1||!by('cover').hidden||state.stage===5||!!state.danger||t>50||ms-lesson.since>6500;
  }
- function enabled(){return active&&state.stage!==5&&!document.hidden&&by('cover').hidden&&!state.stun}
+ function enabled(){return active&&!state.trapped&&state.stage!==5&&!document.hidden&&by('cover').hidden&&!state.stun}
  function aim(dx,dy){
   const sc=dragSpeed*2.76/Math.max(320,innerHeight);
   player.a=wrap(player.a-dx*sc);player.b=clamp(player.b-dy*sc,-1.23,1.22);
  }
  const sync=()=>active?{hold:holding?1:0,floor:player.floor,x:player.x.toFixed(3),z:player.z.toFixed(3),a:player.a.toFixed(3),b:player.b.toFixed(3),hits:player.hits,running:player.running?1:0,lamp:player.lamp?1:0}:{};
  function light(){
-  if(!active)return;player.lamp=!player.lamp;
+  if(!active||state.trapped)return;player.lamp=!player.lamp;
   tone(675,125,.112,.18,0,'triangle');tone(390,100,.087,.14,.05);
   send();uiLight()
  }
@@ -95,6 +115,8 @@ const Game=(()=>{
   reach=1;
   if(obj===32){wirePanel();return}
   if(obj===33&&!state.grid.single){holding=true;send();return}
+  if(obj===61){send('use',{item:61,bag:bagChoice});return}
+  if(obj===60){send('use',{item:60});return}
   if(obj>=40){send('use',{item:obj,bookRev:state.book.rev});return}
   if(obj>=20){send('use',{item:obj,rev:state.grid.rev});return}
   if(obj===8){keypad();return}
@@ -140,6 +162,10 @@ const Game=(()=>{
   uiLight()
  }
  document.addEventListener('keydown',e=>{
+  if(active&&state.trapped){
+   if(!e.repeat&&(e.code==='KeyE'||e.code==='Space')){e.preventDefault();by('knockBack').click()}
+   return;
+  }
   if(!active||e.target.tagName==='INPUT'||e.ctrlKey||e.metaKey||e.altKey)return;
   if(by('entry')){
    const key=e.key==='Enter'?'↵':e.key==='Backspace'?'⌫':e.key;
@@ -191,6 +217,7 @@ const Game=(()=>{
   if(t-lastKnock>23){lastKnock=t;knock(1+Math.floor(3*Math.random()))}
  }
  function interaction(){
+  if(state.trapped)return;
   let candidate=-1,label='',best=10;
   function near(id,x,z,text,r=2.12){
    const dx=x-player.x,dz=z-player.z,d=Math.hypot(dx,dz);
@@ -218,6 +245,19 @@ const Game=(()=>{
    if(Math.abs(player.x)>2.1&&Math.abs(player.z-(6-6*Math.floor(i/4)))<2.97)near(40+i,x,z,'Unlock '+title,1.64);
   }
   if(state.stage===3&&state.book?.allRead&&state.book.complete)near(8,-1.64,10.78,'Enter code',2.29);
+  if(state.stage>=2&&player.z> -11&&state.players.some(p=>p.trapped))near(60,0,-10.9,'Lift latch',1.85);
+  bagChoice=-1;
+  if(state.bags?.length){
+   best=10;
+   for(const bag of state.bags){
+    const dx=player.x-bag.x,dz=player.z-bag.z,d=Math.hypot(dx,dz);
+    if(d>1.8||d>best)continue;
+    if((player.z< -11)!==(bag.z< -11)&&Math.abs(player.x)>.94)continue;
+    if(player.x< -2&&bag.x< -2&&Math.round(player.z/6)!==Math.round(bag.z/6))continue;
+    if(d>.55&&(Math.sin(player.a)*dx+Math.cos(player.a)*dz)/d<.23)continue;
+    best=d;candidate=61;bagChoice=bag.id;label='Take satchel';
+   }
+  }
   if(candidate!==33)holding=false;
   if(candidate!==obj||by('actionText').textContent!==label){
    obj=candidate;by('use').hidden=obj<0;by('actionText').textContent=label;by('focus').classList.toggle('active',obj>=0)
@@ -239,9 +279,11 @@ const Game=(()=>{
   if(active)Haunting.reset();
   active=false;reset();if(hand)hand.visible=false;
   group.forEach(o=>o.visible=false);
+  satchels.forEach(o=>o.visible=false);
  }
  function tick(oldState){
   if(!active)return;
+  syncSatchels();
   if(state.stage===5&&!finishAt){
    finishAt=performance.now();hide();reset();
    if(state.broadcast){
@@ -258,7 +300,7 @@ const Game=(()=>{
   const me=state.players.find(p=>p.id===state.me);
   if(me.hits!==player.hits){
    Object.assign(player,me);reset();uiLight();hide();
-   tone(531,41,1.09,.32,0,'sawtooth');knock(3);
+   if(state.trapped){tone(531,41,1.09,.32,0,'sawtooth');knock(3)}else tone(204,693,.62,.22);
    by('caught').hidden=false;
   }
   by('caught').hidden=!state.stun;
@@ -418,7 +460,7 @@ const Game=(()=>{
     cam.rotation.set(.085-.08*shot,0,0,'YXZ');
     }
    }
-   hand.visible=!finishAt;
+   hand.visible=!finishAt&&!state.trapped;
    hand.position.set(.237+.014*roll-.05*stride,-.174+.008*bob+.004*Math.sin(t*2)-.039*stride-.085*grasp,-.382-.009*bob-.048*grasp);
    hand.rotation.z=.045*roll-.24*stride-.25*grasp;
    hand.rotation.x=.27-.009*bob+.006*Math.sin(t*2.1);hand.spark.visible=player.lamp;
@@ -475,6 +517,10 @@ const Game=(()=>{
   g.fillStyle='#ff826d';g.fillText('404',ox,Y(-14));
   g.fillStyle='#ddd3b7';g.fillText('STAIRS',ox+75,Y(14));
   Campus.drawCalls(g,player,state,X,Y);
+  for(const bag of state.bags||[]){
+   g.save();g.translate(X(bag.x),Y(bag.z));g.rotate(PI/4);g.fillStyle='#efb35f';g.fillRect(-8,-8,16,16);
+   g.strokeStyle='#17120d';g.lineWidth=2;g.strokeRect(-8,-8,16,16);g.restore();
+  }
   for(const p of state.players){
    if(p.away||p.floor!==4)continue;
    const x=X(p.x),y=Y(p.z);

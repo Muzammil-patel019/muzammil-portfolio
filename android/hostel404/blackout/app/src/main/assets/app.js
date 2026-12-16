@@ -116,6 +116,8 @@ function help(){
  'Stay on floor 4. Check the map for your next clue. Face a drawer, bag, bed or locker up close to search it.',
  'Use the brass key and three fuses. The damaged note fixes one slot. Compare the other two ratings. Wrong wiring attracts the Warden.',
  'Hold the switch beside 404 while a friend pulls the stair-landing starter. Alone, latch it and run. Hide off the corridor when the engine starts.',
+ 'If she catches you alone, the night ends. With friends, knock from 404. Restore backup power and lift the latch outside the room to free a friend.',
+ 'Recover dropped satchels at the diamond on the map. A disconnected guest has 30 seconds to reconnect and keep their belongings.',
  'A secondary feed is under the reading desk in 402. Compare the missing student’s records. Count changed beds by seal, then enter your deduction at the stairs.'
  ].map((s,i)=>`<div class="step"><b>0${i+1}</b>${s}</div>`).join('')+button('understood','Got it'));
  on('understood',hide);
@@ -147,7 +149,7 @@ function enter(which){
 }
 function home(){
  scene('home');address=customAddress='';
- $('content').innerHTML=`<header>${tag('Hostel 404 &nbsp; / &nbsp; Floor 4 &nbsp; / &nbsp; v0.14.0')}${soundButton()}</header>
+ $('content').innerHTML=`<header>${tag('Hostel 404 &nbsp; / &nbsp; Floor 4 &nbsp; / &nbsp; v0.15.0')}${soundButton()}</header>
  <section class="menuLeft">${brand}
  <div class="actions">${button('host','Host a game','people')}${button('solo','Play solo','person','')}</div>
  <div class="bar"><button id="help" class="slim">${icon('help')}How to play</button><button id="film" class="slim">▶ Aarav’s tape</button></div></section>
@@ -161,7 +163,7 @@ function home(){
 }
 function join(){
  state=null;scene('guest');
- $('content').innerHTML=`<header>${tag('Block D &nbsp;/&nbsp; Guest &nbsp;/&nbsp; v0.14.0')}${soundButton()}</header>${brand}
+ $('content').innerHTML=`<header>${tag('Block D &nbsp;/&nbsp; Guest &nbsp;/&nbsp; v0.15.0')}${soundButton()}</header>${brand}
  <div class="spacer"></div><div class="joinBox"><h2>Sign the register</h2>
  ${/^\d{6}$/.test(code)?`<p>Stay connected to the host’s Wi-Fi or hotspot. Keep this page open while you play.</p>${nameField}${button('submit','Join game','key')}`:'<p>Scan the code on the host’s phone to join a room.</p>'}</div>`;
  bindSound();if($('name'))enter('join');
@@ -204,7 +206,7 @@ async function request(cmd){
  } catch(e){
   Radio.off();failures++;
   $('link').hidden=false;
-  $('link').textContent=hostKey?'Trying to reconnect to this phone…':'Lost contact. Stay on the host’s Wi-Fi and keep the host app open.';
+  $('link').textContent=hostKey?'Trying to reconnect to this phone…':'Lost contact. Stay on the host’s Wi-Fi. Reconnect within 30 seconds to keep your items.';
  } finally{clearTimeout(tm);busy=false}
  if(data){
   if(data.error){if(data.expired)forget();toast(data.error)}
@@ -213,7 +215,7 @@ async function request(cmd){
    if(data.token&&!hostKey){token=data.token;saved(localKey,token)}
    data.roundTrip=Math.round(performance.now()-sent);
    const old=state;state=data;
-   if(old?.edition!==state.edition || state.phase!=='playing'||state.stage>=5)Radio.off();
+   if(old?.edition!==state.edition || state.phase!=='playing'||state.stage>=5||state.trapped)Radio.off();
    Radio.receive(data.radio);delete data.radio;
    update(old);
   }
@@ -223,13 +225,13 @@ async function request(cmd){
  else if(failures){$('link').hidden=true;toast('Couldn’t connect. Check the host phone and try again.')}
 }
 function roster(players,manage){
- return players.map(p=>`<div class="player"><i class="dot ${p.away?'away':''}" style="background:#${jackets[p.avatar].toString(16)}"></i><b>${p.name}</b><small>${p.away?'away':state.phase==='playing'?uncharted(p.floor)?'Unknown':(p.floor===6?'Roof':p.floor?'Floor '+p.floor:'Ground'):cast[p.avatar].name+(p.id===0?' · Host':p.id===state.me?' · You':'')}</small>${manage&&p.id!==0?`<button class="remove" aria-label="Remove ${p.name}" data-id="${p.id}">${icon('close')}</button>`:''}</div>`).join('');
+ return players.map(p=>`<div class="player"><i class="dot ${p.away?'away':''}" style="background:#${jackets[p.avatar].toString(16)}"></i><b>${p.name}</b><small>${p.away?(p.grace?'away · '+Math.ceil(p.grace/1000)+'s':'away'):p.trapped?'Locked in 404':state.phase==='playing'?uncharted(p.floor)?'Unknown':(p.floor===6?'Roof':p.floor?'Floor '+p.floor:'Ground'):cast[p.avatar].name+(p.id===0?' · Host':p.id===state.me?' · You':'')}</small>${manage&&p.id!==0?`<button class="remove" aria-label="Remove ${p.name}" data-id="${p.id}">${icon('close')}</button>`:''}</div>`).join('');
 }
 function bindRemove(){
  document.querySelectorAll('.remove').forEach(el=>el.onclick=()=>{
   const id=+el.dataset.id,p=state.players.find(q=>q.id===id);
   if(!p)return;
-  show('Remove player?',`<p>Remove ${p.name} from this room? ${state.phase==='playing'?'The remaining players will share the missing digits.':''}</p>${button('remove','Remove player','','danger')}`);
+  show('Remove player?',`<p>Remove ${p.name} from this room? ${state.phase==='playing'?'They will drop any items and pass their evidence. This ends their reconnect window.':''}</p>${button('remove','Remove player','','danger')}`);
   on('remove',()=>{hide();send('remove',{id})});
  });
 }
@@ -323,6 +325,8 @@ function lobbyStatus(old){
 
 
 function objective(){
+ if(state.bags?.length)return 'Recover the satchel';
+ if(state.stage>=2&&state.players.some(p=>p.trapped))return 'Free the prisoners';
  const g=state.grid;
  if(state.stage===3)return !state.book?.rows?'Read your page':!state.book.complete?'Recover the rubbings':!state.book.allRead?'Check every page':'Compare the records';
  if(state.stage===4)return 'Gather at the stairs';
@@ -331,6 +335,9 @@ function objective(){
 }
 function bits(n){return n.toString(2).split('1').length-1}
 function taskHint(){
+ if(state.bags?.length)return 'Find the diamond on the map. Face the dropped satchel at close range to recover its contents.';
+ const prisoner=state.players.find(p=>p.trapped);
+ if(state.stage>=2&&prisoner)return 'Go to the corridor outside 404. Face the middle of the door and lift its latch to free '+prisoner.name+'.';
  const g=state.grid;
  if(state.stage===3)return fileHint();
  if(state.stage>=4)return 'Meet in the middle of the stair landing and wait for the others.';
@@ -592,12 +599,29 @@ function play(){
  <button id="use" hidden>${icon('hand')}<span id="actionText"></span></button>
  <div id="warning" hidden>Walk with your light off</div>
  <div id="lesson" aria-live="polite"></div><div id="dawn">Six witnesses. One voice left.</div>
- <div id="caught" hidden>She found you.</div>`;
+ <div id="caught" hidden>She found you.</div>
+ <section id="cell" hidden aria-live="polite">
+  <div class="meta red">Room 404　/　Inside</div>
+  <h2>She turned the key.</h2>
+  <p id="rescueText"></p>
+  <button class="btn primary" id="knockBack">Knock on the door</button>
+ </section>`;
+ on('knockBack',()=>send('knock'));
  on('signal',callMenu);on('menu',menu);on('radioStatus',Radio.toggle);Radio.draw();Game.enter();
 }
 function syncGame(old){
  const me=state.players.find(p=>p.id===state.me),before=old?.players?.find(p=>p.id===state.me);
  if(old)Game.tick(old);
+ if(old&&state.knocks>old.knocks)knock(2);
+ $('cell').hidden=!state.trapped;
+ $('app').classList.toggle('captive',!!state.trapped);
+ if(state.trapped){
+  if(!old?.trapped){hide();Radio.off();Game.reset()}
+  const text=state.stage<2?'Your team must restore backup power. Knock so they know you’re still here.':'The lights came back. A friend can now lift the latch outside.';
+  if($('rescueText').textContent!==text)$('rescueText').textContent=text;
+  $('knockBack').disabled=state.knockWait>0;
+  return;
+ }
  syncCalls(old);syncPipes();syncStudio();
  if(state.scatter && old && old.discovered!==state.discovered){
   knock(1);
@@ -621,6 +645,8 @@ function syncGame(old){
  if(g.phase===5)detail='Leave the corridor';
  if(g.phase===6)detail='Reading desk · 402';
  if(g.phase===7)detail=state.stage===3?'Map · Case file':state.stage>=4?'Stay together':'Room 404';
+ if(state.bags?.length)detail='Map · diamond';
+ else if(state.players.some(p=>p.trapped))detail=state.stage>=2?'Latch outside 404':'404 · needs power';
  if($('task').textContent!==task)$('task').textContent=task;
  if($('detail').textContent!==detail)$('detail').textContent=detail;
  let count=state.players.filter(p=>!p.away).length;
@@ -632,14 +658,15 @@ function syncGame(old){
 }
 function ending(){
  scene('end');Game.leave();
- const count=state.players.length;
- const line=state.answered?'Someone has written Aarav back into the register. A third knock answers from the stairwell.':'The erased name shows through the page again. '+count+' left the floor. The register counts '+(count+1)+'.';
- $('content').innerHTML=`<header>${tag('Night report')}${soundButton()}</header><section class="final"><small>D Wing　/　04 AUG　 ·　DAWN</small><h2>${state.broadcast?'Last transmission':state.freed?'Both sons home':state.answered?'One followed':'No reply'}</h2><p id="epilogue">${line}</p>
- <div class="stats"><div><b>${clock(state.elapsed)}</b><small>Time</small></div><div><b>${count}</b><small>Escaped</small></div><div><b>${state.encounters}</b><small>Caught</small></div></div>
+ const count=state.players.length,lost=state.phase==='lost';
+ const line=lost?(state.solo?'One more line of green ink. The Warden has crossed out your name too.':'The last knock went unanswered. Every name on this floor is crossed out.'):state.answered?'Someone has written Aarav back into the register. A third knock answers from the stairwell.':'The erased name shows through the page again. '+count+' left the floor. The register counts '+(count+1)+'.';
+ $('content').innerHTML=`<header>${tag('Night report')}${soundButton()}</header><section class="final"><small>D Wing　/　04 AUG　 ·　${lost?'04:04':'DAWN'}</small><h2>${lost?'Erased':state.broadcast?'Last transmission':state.freed?'Both sons home':state.answered?'One followed':'No reply'}</h2><p id="epilogue">${line}</p>
+ <div class="stats"><div><b>${clock(state.elapsed)}</b><small>Time</small></div><div><b>${lost?0:count}</b><small>Escaped</small></div><div><b>${state.encounters}</b><small>Caught</small></div></div>
  ${state.host?button('again','Play again','key')+(state.solo?'':button('lobby','Back to lobby','','')):'<p>Waiting for the next game…</p>'}
  <button id="quit" class="slim">${state.host?'Return to title':'Leave room'}</button></section>`;
  bindSound();on('again',()=>chooseNight(difficulty=>send('start',{difficulty})));on('lobby',()=>send('lobby'));
  on('quit',()=>state.solo?send('close'):confirmLeave());
+ if(lost){tone(137,24,2.58,.33);knock(2);return}
  tone(state.answered?107:165,state.answered?39:247,2.38,.12);
 }
 function update(old){
@@ -656,6 +683,7 @@ function update(old){
  if(state.notice&&state.notice!==old?.notice)toast(state.notice);
 }
 window.goBack=()=>{
+ if(state?.phase==='playing'&&state.trapped)return true;
  if(!$('cover').hidden){hide();return true}
  if(!state||state.phase==='home')return false;
  if(state.phase==='playing')menu();else if(state.solo)send('close');else confirmLeave();

@@ -2,8 +2,8 @@
 Branch: `dev/blackout-night`. Previous public build checkpoint: `9114bcf11c1ca6221270015b30263d5e676987e9` (v0.12.2); Android parent `0552cca41f6dcce2a6d683bff117d72872a40868`, web solo source `ea762c521aaf55b7926fe641692c3a19de763e3a`.
 Never merge this branch into production. Publish only new, versioned files under `web/public/game/dev/` from a clean main-based branch. Leave all old URLs and the games page unchanged.
 
-## Current: v0.14.0 | three dorms and the erased student
-Last working source and tests: 5c57bb219d708e112c4413bf3bb7b69ad48e8659. [Signed Android playtest](web/public/game/dev/blackout/0.14.0/Hostel404-Blackout-0.14.0.apk) · [Solo browser files](web/public/game/dev/blackout/0.14.0/index.html). Website pending isolated release.
+## Latest release: v0.14.0 | three dorms and the erased student
+Last working source and tests: 5c57bb219d708e112c4413bf3bb7b69ad48e8659. [Signed Android playtest](web/public/game/dev/blackout/0.14.0/Hostel404-Blackout-0.14.0.apk) · [Solo browser files](web/public/game/dev/blackout/0.14.0/index.html). Published via isolated PR #57, merge 1020eb2; HTTPS comparison in progress. Last working release files on dev: 22231e8.
 - Code 140, SDK 26–35, non-debug, same playtest package and certificate, aligned, v2/v3 signatures, all 32 APK assets exact, students.jpg, portrait.js, game.js and world.js identical across builds. 4,242,025 bytes. SHA-256 660b1644b3b5a835ad9f5954ee4480ef017927397ad7bba54a9b0956caeae51a. Website APK remains a sideload; preserve security settings.
 - Escape: infer the room from a landmark or room number, recover the key and fuses, read the note, wire the box, use the distant stair generator, survive the outage and restore the backup. In 404 read both sides of the mystery. Solo finds both rubbings separately. In LAN carry the next player’s key, share evidence and check the ordered seals. Gate digits are inferred, never displayed by a single clue.
 - Rebuild web to a new destination with python tools/build_solo.py /tmp/blackout-preview. Use the committed version folder to run QA. Earlier checkpoint notes below are historical.
@@ -60,12 +60,15 @@ Only Red, Study and Quiet dorms, the landing, hall and Room 404 are playable. La
 ### Capture host rules (after 22231e8)
 Unpublished Java model only. Solo/all captured lose. A trapped player is moved to Room 404 and only knocks; the host rejects movement, radio, signals and puzzle commands. Backup power and a rescuer at the outside latch are mandatory. Last free survivor can latch the generator. Lost circuit items/unused keys fill one recoverable satchel, recovered clues pass on. A guest can reconnect through 30 seconds; after that the seat expires and late tokens cannot recover anything. A live host process and ongoing polling are required, no host migration. Explicit leave/removal is immediate. PASS 48 simulated Java capture/transfer, rescue, reconnect, win, loss and rematch sequences plus prior 1,024 ledger, 512 circuit, 60 host and 80 archived tests. Fixed a stale ledger revision after seat changes. Corrected test client to read the new outage before attempting backup. Run sh tests/run.sh with JSON_JAR. Last playable 0.14.0, PR #57 still under checks; browser/UI for capture not built yet.
 
+### 0.15.0 client (after a5d285a)
+Dev only, not published. Run python tools/build_solo.py once for a fresh v0.15.0. Catch now means loss in solo. In co-op only the knock control remains while locked up. Physical dropped satchels can be recovered, with off-line status, knock relay and help text. Restore power, then lift the outside latch. PASS Chromium browser hard through exit and capture→loss→replay; two loopback clients on hard through capture, knock, pickup, survivor latch, rescue, evidence and exit; separate test took the guest offline for over 8s and back with all equipment, then past 30s, rejected their late return and recovered one kit before escaping. Use python tests/circuit.py web capture, or fresh HOST_URL for multi hard capture and multi expiry. Synthetic poses, no physical LAN. Prior 512 browser model checks still pass. Corrected local launcher not copying the new scenario switches. This adds original satchel geometry and cue sounds, not new faces. Android requires a new build; earlier APKs do not include these changes.
+
 ## In progress / next five
-1. Wire loss, 404 confinement, knocks, dropped items and rescue into the UI and browser solo.
-2. Exercise reconnect and expiry with loopback phone clients; retest shared evidence and full routes.
-3. Improve Warden patrol, listening, door noise and dorm searches.
-4. Add PA real/fake names, freeze and bed-check warnings and hiding.
-5. Recheck touch, performance, unexplained skips and two physical phones. Measure a first-time cohort; 15–20 minutes remains unverified.
+1. Improve Warden patrol, listening, door noise and dorm searches.
+2. Add PA real/fake names and freeze with torch unchanged.
+3. Bed-check warnings, footsteps and hiding.
+4. Recheck touch/performance, unexplained skips and two physical phones.
+5. Measure a first-time cohort; 15–20 minutes remains unverified.
 After every task push code and this file together on the dev branch. Never force-push or replace earlier builds. Work only with existing free access.
 
 ## Assets

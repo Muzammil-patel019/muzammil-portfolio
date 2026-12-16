@@ -4,7 +4,7 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const assert=require('node:assert/strict');
 const src=name=>fs.readFileSync(path.join(__dirname,'..',name),'utf8');
 const floor=src('app/src/main/assets/world.js').split('function buildHostel')[0];
-const patrol=src('../../../web/public/game/dev/blackout/0.14.0/warden.js');
+const patrol=src('../../../web/public/game/dev/blackout/0.15.0/warden.js');
 const adapter=src('tools/solo-adapter.js');
 const game=vm.createContext({});
 vm.runInContext([floor,patrol,adapter,

@@ -8,6 +8,11 @@ web='web' in sys.argv
 multi='multi' in sys.argv
 hards='hard' in sys.argv
 render='visual' in sys.argv
+capture='capture' in sys.argv
+expiry='expiry' in sys.argv
+assert not expiry or (multi and not capture)
+normalTeam=multi and not capture and not expiry
+team=multi and not expiry
 work=DIR.parent
 assets=work/'app/src/main/assets'
 screens=Path(os.getenv('CAPTURE_DIR','/tmp/hostel404-screens'))
@@ -20,7 +25,7 @@ def host():
   from functools import partial
   with ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,directory=work.parents[2]/'web/public')) as serv:
    Thread(target=serv.serve_forever,daemon=True).start()
-   yield f'http://127.0.0.1:{serv.server_port}/game/dev/blackout/0.14.0/index.html'
+   yield f'http://127.0.0.1:{serv.server_port}/game/dev/blackout/0.15.0/index.html'
   return
  url=os.environ['HOST_URL']
  assert urlsplit(url).hostname=='127.0.0.1'
@@ -69,6 +74,16 @@ def snap(q,name):
  if not render:return
  q.wait_for_timeout(460)
  q.screenshot(path=str(screens/(name+'.png')))
+def attract(q):
+ # Drive ordinary client updates at the Warden’s last announced position. No edits to match data.
+ wait(q,"!!state.ghost")
+ q.evaluate('''() => {
+   const pulse=setInterval(()=>{
+    if(state.phase!=='playing'||state.trapped){clearInterval(pulse);return}
+    Object.assign(Game.player,{x:state.ghost[0],z:state.ghost[1],lamp:true});send()
+   },65)
+ }''')
+ wait(q,"state.trapped||state.phase==='lost'")
 def play():
  errors=[]
  with host() as url,sync_playwright() as pl:
@@ -131,18 +146,57 @@ def play():
   }''')
   print('12 hide locations reachable. Three extra rooms, office and stairs sealed.')
   rooms=['red shirt','spinning drums','rows of books','mirrors fog','first-aid','dinner plates']
+  finder=g if multi and (capture or expiry) else q
   for k in range(5):
-   hint=q.evaluate('state.grid.hint')
+   hint=finder.evaluate('state.grid.hint')
    r=next(i for i,title in enumerate(rooms) if title in hint)
    n=q.evaluate('([i,hint])=>hidingSpots.findIndex((v,j)=>Math.floor(j/4)===i&&hint.includes(v[2]))',[r//2,hint])
    assert n>=0
    x,z,tx,tz,title=locations[n]
-   pose(q,x,z,tx,tz)
-   assert q.evaluate('Game.target()')==n+20,(n,hint)
-   if not k:snap(q,'search')
-   use(q,title)
-   print(k+1,title,q.evaluate('[state.grid.phase,state.grid.found]'))
-  assert q.evaluate('state.grid.phase===3')
+   pose(finder,x,z,tx,tz)
+   assert finder.evaluate('Game.target()')==n+20,(n,hint)
+   if not k:snap(finder,'search')
+   use(finder,title)
+   print(k+1,title,finder.evaluate('[state.grid.phase,state.grid.found]'))
+  wait(q,'state.grid.phase===3')
+  if capture and not multi:
+   attract(q)
+   assert q.evaluate("state.phase==='lost'")
+   assert q.locator('.final h2').inner_text().lower()=='erased'
+   snap(q,'lost')
+   click(q,'#again');click(q,'#easy')
+   wait(q,"state.phase==='playing'&&state.grid.phase===0&&state.encounters===0")
+   assert not errors,errors
+   print('PASS solo loss and replay')
+   b.close();return
+  if capture:
+   attract(g);wait(g,"!!state.trapped")
+   assert g.locator('#cell').is_visible() and not g.locator('#mapOpen').is_visible()
+   click(g,'#knockBack');wait(q,'state.knocks===1')
+   g.keyboard.press('KeyM');g.keyboard.press('KeyF')
+   assert g.evaluate('!Game.player.lamp && document.querySelector("#cover").hidden')
+   snap(g,'trapped')
+   print('In 404 · knock delivered, movement and lamp disabled')
+  if expiry:
+   assert g.evaluate('state.items===31')
+   g.context.set_offline(True)
+   wait(q,'state.players[1].away')
+   g.context.set_offline(False)
+   wait(q,'!state.players[1].away')
+   assert g.evaluate('state.items===31')
+   print('Guest offline and restored with kit intact')
+   g.context.set_offline(True)
+   wait(q,'state.players.length===1',42000)
+   g.context.set_offline(False)
+   wait(g,'!token&&!state')
+   print('Guest expired, late return refused')
+  if capture or expiry:
+   wait(q,'state.bags?.length===1')
+   x,z=q.evaluate('[state.bags[0].x,state.bags[0].z]')
+   pose(q,x,z,x,z-1)
+   wait(q,"Game.target()===61");click(q,'#use')
+   wait(q,'state.items===31&&!state.bags.length')
+   print('Recovered kit')
   wait(q,'H.ledgerChanges.length===3&&H.ledgerChanges.every(m=>m.visible)')
   assert q.evaluate('H.doors.filter(d=>d.locked&&d.t===0).length===3')
   answer=note(q)
@@ -153,8 +207,8 @@ def play():
    click(q,'[data-amps="'+str(a)+'"]')
    wait(q,'state.grid.placed==='+str(i+1))
   print('Wired using note text')
-  pull=g if multi else q
-  if multi:
+  pull=g if normalTeam else q
+  if normalTeam:
    pose(g,.41,8.2,1.56,7.92)
    keep=q.locator('#use').bounding_box()
    client=q.context.new_cdp_session(q)
@@ -164,26 +218,33 @@ def play():
    use(q,'latch')
    pose(q,.41,8.2,1.56,7.92)
   snap(pull,'pull');use(pull,'pull')
-  if multi:client.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+  if normalTeam:client.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
   wait(q,'state.grid.phase===5')
   print('Engine running')
   pose(q,-3.36,.11,-4.51,.11)
   wait(q,'state.grid.phase===6')
   use(q,'reset')
   wait(q,'state.stage===2')
-  for p in ([q,g] if multi else [q]):
+  if capture:
+   pose(q,0,-9.7,0,-10.9)
+   wait(q,'Game.target()===60')
+   snap(q,'rescue');click(q,'#use')
+   wait(g,'!state.trapped&&Game.player.hits===2')
+   assert g.locator('#cell').is_hidden() and g.locator('#mapOpen').is_visible()
+   print('Released outside 404 after power')
+  for p in ([q,g] if team else [q]):
    pose(p,0,-13.25,0,-14.68);use(p,'read register')
    p.locator('#noteBack').wait_for()
    if p==q:snap(p,'register')
    click(p,'#noteBack')
-  for actor in ([q,g] if multi else [q,q]):
+  for actor in ([q,g] if team else [q,q]):
    wait(actor,'state.book?.spot!==undefined')
    spot=actor.evaluate('state.book.spot')
    x,z,tx,tz,title=locations[spot]
    pose(actor,x,z,tx,tz)
    use(actor,'unlock')
   wait(q,'state.book?.complete')
-  if multi:
+  if team:
    for actor in [q,g]:
     wait(actor,'state.book.shareable')
     click(actor,'#mapOpen');click(actor,'#caseOpen')
@@ -199,9 +260,9 @@ def play():
   use(q,'enter code')
   for k in code+'↵':click(q,'[data-num="'+k+'"]')
   wait(q,'state.stage===4')
-  for p in ([q,g] if multi else [q]):pose(p,0,10,0,11)
+  for p in ([q,g] if team else [q]):pose(p,0,10,0,11)
   wait(q,"state.phase==='won'")
-  if multi:wait(g,"state.phase==='won'")
+  if team:wait(g,"state.phase==='won'")
   snap(q,'win')
   assert not errors,errors
   print('PASS simulated run %.2fs, synthetic poses and taps, not human run time'%(time.monotonic()-t))

@@ -291,3 +291,10 @@ header{margin-top:clamp(2px,1.4vh,20px)} header .tag{font-size:11px;letter-spaci
 .stampRows em{font:11px Mono;color:#794838}
 #caseOpen,#shareCopy,#compare{width:100%;background:#d9c399;color:#24221c;min-height:44px;margin-top:6px;border-radius:2px}
 @media(max-width:690px){.caseLayout{display:block}.caseLayout>div+div{margin-top:16px}.stampRows>div{gap:2px}}
+
+.game.captive #content>:not(#cell){visibility:hidden;pointer-events:none}
+#cell{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(9px,3vh,20px);background:linear-gradient(110deg,#040806fd,#0b100fcc 62%,#080907bb);padding:14px 7vw;text-align:center;cursor:auto}
+#cell h2{font:clamp(31px,9vh,74px)/1 Head;letter-spacing:.025em;margin:0}
+#cell p{font:clamp(13px,3.7vh,18px)/1.4 Text;max-width:32em;margin:0;color:#d5d3c2}
+#cell button{max-width:270px;height:54px}
+.game.captive #toast{visibility:hidden}

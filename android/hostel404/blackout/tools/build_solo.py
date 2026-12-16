@@ -5,7 +5,7 @@ base=Path(__file__).resolve().parents[1]
 assets=base/'app/src/main/assets'
 versions=base.parents[2]/'web/public/game/dev/blackout'
 source=versions/'0.12.2'
-out=Path(sys.argv[1]).resolve() if len(sys.argv)>1 else versions/'0.14.0'
+out=Path(sys.argv[1]).resolve() if len(sys.argv)>1 else versions/'0.15.0'
 out.mkdir(parents=True,exist_ok=False)
 for f in assets.iterdir():
     if f.is_file():shutil.copyfile(f,out/f.name)
@@ -13,7 +13,7 @@ def save(name,content):
     (out/name).write_text(content)
 def read(name):
     return (assets/name).read_text()
-save('index.html',(source/'index.html').read_text().replace('0.12.2','0.14.0'))
+save('index.html',(source/'index.html').read_text().replace('0.12.2','0.15.0'))
 save('style.css',read('style.css').replace('url(/','url(./'))
 save('engine.js',read('engine.js').replace("loader.load('/'","loader.load('./'"))
 app=read('app.js')

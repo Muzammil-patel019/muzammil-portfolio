@@ -136,7 +136,7 @@ function useItem(r,p,data,now){
 }
 function home(){
  scene('home');
- $('content').innerHTML=`<header>${tag('Browser solo · Floor 4 · v0.14.0')}${soundButton()}</header>
+ $('content').innerHTML=`<header>${tag('Browser solo · Floor 4 · v0.15.0')}${soundButton()}</header>
  <section class="menuLeft">${brand}<div class="actions">${button('solo','Play solo','person')}</div>
  <div class="bar"><button id="help" class="slim">${icon('help')}How to play</button></div></section>`;
  bindSound();on('help',help);on('solo',()=>chooseNight(difficulty=>send('start',{difficulty})));
@@ -156,15 +156,13 @@ function send(op='state',data={}){
  if(warden.inReach){
   r.danger??=now;
   if(now-r.danger>=1700){
-   r.danger=null;r.stun=now+1250;r.shield=now+8000;r.hits++;
-   Object.assign(p,{x:0,z:9.4,a:0,b:0,lamp:false,running:false});
-   notice='Back at the stairs. Your fuses are safe.';
+   r.danger=null;r.hits++;r.lost=true;
   }
  }else r.danger=null;
  if(r.phase===5&&now-r.engine>=12000){
   r.phase=6;r.rev++;notice='The line failed. Find the reading desk in 402.';
  }
- if(op==='use'&&now>=r.stun){
+ if(!r.lost&&op==='use'&&now>=r.stun){
   const reply=useItem(r,p,data,now);
   if(reply){notice=reply;r.rev++}
  }
@@ -172,7 +170,7 @@ function send(op='state',data={}){
  if(r.stage===4&&p.ready){r.stage=5;r.gateTime=now}
  const old=state;
  state={run,edition:run,scatter:false,discovered:127,evidence:0,answered:r.answered,solo:true,host:true,
-   phase:r.stage===5&&now-r.gateTime>=3200?'won':'playing',players:[p],me:0,
+   phase:r.lost?'lost':r.stage===5&&now-r.gateTime>=3200?'won':'playing',players:[p],me:0,
    stage:r.stage,grid:circuitView(r,now),targets:0,fuses:r.found,pin:'––––',teamPage:'––––',book:r.stage>=3?bookView(r):null,
    encounters:r.hits,elapsed:now-r.start,notice,...warden,witness:bits(r.found)>=2,sighting:bits(r.found)>=2?String(run):null,
    stun:Math.max(0,r.stun-now),danger:r.danger===null?0:Math.max(1,now-r.danger)};
