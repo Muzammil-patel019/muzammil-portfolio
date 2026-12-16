@@ -2,7 +2,14 @@
 Branch: `dev/blackout-night`. Previous public build checkpoint: `9114bcf11c1ca6221270015b30263d5e676987e9` (v0.12.2); Android parent `0552cca41f6dcce2a6d683bff117d72872a40868`, web solo source `ea762c521aaf55b7926fe641692c3a19de763e3a`.
 Never merge this branch into production. Publish only new, versioned files under `web/public/game/dev/` from a clean main-based branch. Leave all old URLs and the games page unchanged.
 
-## Current: v0.13.0 | fourth-floor power-chain playtest
+## Current: v0.14.0 | three dorms and the erased student
+Last working source and tests: 5c57bb219d708e112c4413bf3bb7b69ad48e8659. [Signed Android playtest](web/public/game/dev/blackout/0.14.0/Hostel404-Blackout-0.14.0.apk) · [Solo browser files](web/public/game/dev/blackout/0.14.0/index.html). Website pending isolated release.
+- Code 140, SDK 26–35, non-debug, same playtest package and certificate, aligned, v2/v3 signatures, all 32 APK assets exact, students.jpg, portrait.js, game.js and world.js identical across builds. 4,242,025 bytes. SHA-256 660b1644b3b5a835ad9f5954ee4480ef017927397ad7bba54a9b0956caeae51a. Website APK remains a sideload; preserve security settings.
+- Escape: infer the room from a landmark or room number, recover the key and fuses, read the note, wire the box, use the distant stair generator, survive the outage and restore the backup. In 404 read both sides of the mystery. Solo finds both rubbings separately. In LAN carry the next player’s key, share evidence and check the ordered seals. Gate digits are inferred, never displayed by a single clue.
+- Rebuild web to a new destination with python tools/build_solo.py /tmp/blackout-preview. Use the committed version folder to run QA. Earlier checkpoint notes below are historical.
+- Known gap: a short practiced route remains possible with the light off. No capture/rescue, 30-second item grace, PA or under-bed checks yet. Physical phones and first-time timing untested.
+
+## v0.13.0 | fourth-floor power-chain playtest
 Last working code and tests: `26fa6b186d53a84ac15e948f877610e22e729516`. Built from UI checkpoint `acecd04`; matching APK and web in this commit.
 - [Signed APK](web/public/game/dev/blackout/0.13.0/Hostel404-Blackout-0.13.0.apk) · [Browser solo files](web/public/game/dev/blackout/0.13.0/index.html) · [First-play checklist](android/hostel404/blackout/PLAYTEST.md). Released via [add-only PR #56](https://github.com/Muzammil-patel019/muzammil-portfolio/pull/56), merge dcef5a5, dev 2b87a3f. [Play browser solo](https://www.muzammilpatel.com/game/dev/blackout/0.13.0/index.html) · [Get APK](https://www.muzammilpatel.com/game/dev/blackout/0.13.0/Hostel404-Blackout-0.13.0.apk). The automatic production deployment did not appear; used the existing linked project and pinned the exact verified merge. All 34 released files and 8 older URLs matched local bytes over HTTPS, including both v0.12.2 downloads, the games page and legacy APKs. Local full-render solo reached the report with synthetic poses; screenshots are not performance evidence.
 - 4,237,929 bytes; SHA-256 `0cc9ef700646aa909c0a74f120e59c03138702f40be3a2bef8a96ac25cbf85a6`. Same playtest identity and signing certificate as v0.12.2, code 130, v2/v3, SDK 26–35, non-debug. Alignment and all 32 assets verified, plus exact browser parity of students.jpg, portrait.js, world.js and game.js. External APK, not an app store install.
@@ -17,7 +24,7 @@ Last working code and tests: `26fa6b186d53a84ac15e948f877610e22e729516`. Built f
 - Known issues in 0.12.2: gameplay is multi-floor and reveals all fuse room numbers; placement is predictable. Previous Android debug APK lacks current art. No duration claim. Failed setup: system Chromium wrapper lacked a binary; use a working Playwright browser. Direct ECJ compilation needs SDK core-lambda-stubs.jar on bootclasspath.
 
 ## Build and run
-1. Checkout this branch. From repo root: `python -m http.server 8060 --bind 127.0.0.1 --directory web/public`; open `http://127.0.0.1:8060/game/dev/blackout/0.13.0/index.html`. Solo state runs locally; do not serve on public interfaces.
+1. Checkout this branch. From repo root: `python -m http.server 8060 --bind 127.0.0.1 --directory web/public`; open `http://127.0.0.1:8060/game/dev/blackout/0.14.0/index.html`. Solo state runs locally; do not serve on public interfaces.
 2. Android project: `cd android/hostel404/blackout`. JDK 17, Gradle 8.9, SDK/build tools 35, AGP 8.7.3: `gradle :app:assembleDebug` for a separate debug app; release: `gradle :app:assembleRelease`, zipalign, sign externally with apksigner, verify with `apksigner verify --verbose --print-certs` and `aapt dump badging`. This build used ECJ 8 bytecode, D8, AAPT2 and those SDK signing tools, not Gradle. Never expose a key. Preserve each version folder.
 3. Set JSON_JAR to an absolute org.json 20240303 jar path. `sh tests/run.sh` then `sh tests/run.sh preview`. Keep the printed loopback host URL private. In another terminal set HOST_URL to it, install Playwright and Chromium, set CHROMIUM to the browser executable. Run `CAST=1 SCATTER=1 SKIP_DRAW=1 python tests/browser.py` against a fresh preview; run `python tests/solo.py` independently. Use full rendering for visual QA.
 
@@ -51,11 +58,11 @@ Run `python tools/build_solo.py` on a fresh checkout to generate web/public/game
 Only Red, Study and Quiet dorms, the landing, hall and Room 404 are playable. Laundry, washroom and mess remain physically present and locked. The landing generator sits opposite the 404 switch. Twelve close-up hiding places across three dorms; key, one fuse per dorm and note all use distinct shuffled spots. The three fuse changes restage a checkout slip, supper tray and duty notice; each adds a conflicting statement to the case file. PASS 512 Java circuits (484 layouts), 1,024 ledger models, 60 host sequences, 80 archived matches, 512 browser logic cases (508 layouts). The first path test mistook two similarly named lockers on opposite sides of a wall; now checks actual container ID and room. One duplicate preview collided on a local port; reran with a single host. PASS browser and two-client hard incl. shared rubbings, locked-side BFS and all 12 approach points; scripted known-map hard walk 101.41s, 163.1 logged route units plus a short retreat, 0 catches. Real timing and phone/LAN testing outstanding. This source checkpoint is not yet published.
 
 ## In progress / next five
-1. Strengthen the mystery with two-part evidence, order and elimination clues. No direct PIN display.
-2. Consolidate searchable areas into three dorms plus corridor, stairs and Room 404. Lock rather than remove side rooms, remap clues and repeat the reachability audit.
-3. LAN cross-player locker items; changes and conflicting records for every recovered fuse. Solo discovers both halves separately.
-4. Capture/rescue, item transfer, 30-second reconnect and explicit win/loss tests. No late duplication.
-5. Expand Warden AI, sound, PA and bed checks; repeat fresh human timing versus scripted routes. Target 15–20 min first solo, unverified.
+1. Separate capture and loss rules: solo/all caught loss, 404 confinement, knock-only input and powered rescue.
+2. Preserve collected items for 30 seconds across disconnection, then drop and reassign once. Protect fallback and gate eligibility.
+3. Improve Warden patrol, listening, door noise and dorm searches.
+4. Add PA real/fake names, freeze and bed-check warnings and hiding.
+5. Recheck touch, performance, unexplained skips and two physical phones. Measure a first-time cohort; 15–20 minutes remains unverified.
 After every task push code and this file together on the dev branch. Never force-push or replace earlier builds. Work only with existing free access.
 
 ## Assets
