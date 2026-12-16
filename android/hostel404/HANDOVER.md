@@ -10,6 +10,15 @@ Give the new chat access to **Muzammil-patel019/muzammil-portfolio**. The separa
 
 ## Current Android development · 0.10.0-dev · code 100
 
+Source commit `b752731`. Patch base `6a02d6f`. The classic quick-share escape, reload and rematch also passed with SKIP_DRAW=1.
+
+| Playtest file | SHA-256 |
+| --- | --- |
+| [Blackout-0.10.0-dev.aab](playtests/Blackout-0.10.0-dev.aab) | `9d62176a83e59430f99edd9a4defe8a3c2e8ed392dd6629f093a107e8a87be4d` |
+| [Blackout-0.10.0-dev.apk](playtests/Blackout-0.10.0-dev.apk) | `4dce72cc6c72e81d80c230a429228530e3c5f1a78a2d5622bc882e1e1d5c837a` |
+| [Blackout-0.10.0-source.zip](playtests/Blackout-0.10.0-source.zip) | `f79a22f5f602ad834d85054bb7c02aeb819e4541e57f907996c2e6947ca3cce0` |
+| [Blackout-0.9-to-0.10.patch](playtests/Blackout-0.9-to-0.10.patch) | `3ac629eb7c930049c9adfbce70f3fa3833af034fd8756140e230ac7212f1261d` |
+
 **Experimental team radio.** In multiplayer use Menu → Team radio. Audio reception and mic start off. Listen without transmitting, or turn on the mic after reading the unencrypted LAN warning. Tap Mute mic on the HUD to stop capture while continuing to listen. Radio off stops both. Sound off, background, network error and round changes close the radio. No audio files are saved. Keep using private networks. The Android WebView only grants audio to its local game origin after Android permission. HTTP browser guests on Wi-Fi usually cannot transmit, but can listen and share digits. No in-app guest join or direct audio channel yet.
 
 The implementation in `radio.js` sends 8 kHz mono audio with normal game updates. Match relays frames to opted-in peers, dropping frames older than 350 ms at polling time. The game uses ScriptProcessorNode for now. Check gaps on slower phones, investigate AudioWorklet support and keep gameplay independent of audio.
