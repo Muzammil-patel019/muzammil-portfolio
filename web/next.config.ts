@@ -5,6 +5,16 @@ const config: NextConfig = {
   outputFileTracingIncludes: {
     "/api/pdf": ["./node_modules/pdfkit/js/standard-fonts/**/*.cjs"],
   },
+  async redirects() {
+    return [
+      {
+        source: "/game/dev/blackout/0.15.1/Hostel404-Blackout-0.15.1.apk",
+        destination:
+          "https://github.com/Muzammil-patel019/muzammil-portfolio/releases/download/hostel404-blackout-v0.15.1/Hostel404-Blackout-0.15.1.apk",
+        permanent: false,
+      },
+    ];
+  },
   async rewrites() {
     const host = [{ type: "host" as const, value: "lab.muzammilpatel.com" }];
     return {
