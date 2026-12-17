@@ -148,6 +148,9 @@ def play():
   print('12 hide locations reachable. Three extra rooms, office and stairs sealed.')
   rooms=['red shirt','spinning drums','rows of books','mirrors fog','first-aid','dinner plates']
   finder=g if multi and (capture or expiry) else q
+  if normalTeam and not expiry:
+   click(g,'#menu')
+   assert g.locator('#cover .meta.red').text_content()=='Find the brass key'
   for k in range(5):
    hint=finder.evaluate('state.grid.hint')
    r=next(i for i,title in enumerate(rooms) if title in hint)
@@ -159,6 +162,13 @@ def play():
    if not k:snap(finder,'search')
    use(finder,title)
    print(k+1,title,finder.evaluate('[state.grid.phase,state.grid.found]'))
+   if normalTeam and not expiry and k<2:
+    # Leave Night watch open on the guest while the host finds the key and first fuse.
+    wait(g,'state.grid.rev==='+str(q.evaluate('state.grid.rev')))
+    heading: str=g.locator('#cover .meta.red').text_content()
+    clue: str=g.locator('#cover .sheet > p').text_content()
+    assert heading==f'Find fuses · {k}/3' and clue==q.evaluate('state.grid.hint'),(heading,clue,k)
+    if k==1:click(g,'#dismiss')
    if multi and capture and k>=1:
     # Leave the case file open while the other player collects evidence.
     wait(q,'state.grid.rev==='+str(finder.evaluate('state.grid.rev')))
@@ -298,6 +308,13 @@ def play():
    assert 'footsteps' in q.locator('#epilogue').inner_text()
    assert not errors,errors
    b.close();print('PASS missed the sweep, solo loss with recovery hint');return
+  if normalTeam and not render:
+   click(q,'#menu')
+   seconds: int=q.evaluate('Math.ceil(state.grid.bedTime/1000)')
+   wait(q,'Math.ceil(state.grid.bedTime/1000)<'+str(seconds),2200)
+   assert q.evaluate("document.querySelector('#cover .meta.red').textContent==='Bed check · '+Math.ceil(state.grid.bedTime/1000)+'s'")
+   click(q,'#dismiss')
+   print('Night watch counted down without reopening the menu.')
   if normalTeam:
    pose(q,-5.4,-7,-5.41,-8.16)
    use(q,'hide')

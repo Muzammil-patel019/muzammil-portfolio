@@ -349,7 +349,7 @@ function taskHint(){
  return g.hint;
 }
 function menu(){
- show('Night watch',`<div class="meta red">${objective()}</div><p>${taskHint()}</p>
+ show('Night watch',`<div class="meta red" id="watchTask"></div><p id="watchHint"></p>
  <div class="row" id="panelControls"><button id="help" class="slim">${icon('help')}Guide</button>${soundButton()}${circle('fit','full','Full screen')}</div>
  ${state.solo?'':'<button class="slim" id="radioMenu">Team radio</button>'}
  <button class="slim" id="training">Replay tutorial · H</button><button id="archive" class="slim">▶ Aarav’s tape · 22s · Night continues</button><div class="prefs"><label>Graphics<select id="quality"><option value=".72">Low</option><option value="1">Medium</option><option value="1.32">High</option><option value="1.6">Ultra</option></select></label>
@@ -357,6 +357,7 @@ function menu(){
  <label class="metrics"><input id="metrics" type="checkbox">Show performance stats</label>
  ${state.solo?'':'<div id="register"></div>'}
  ${button('resume','Resume')}${button('quit',state.solo?'End solo game':state.host?'Close room':'Leave game','','')}`);
+ syncPages();
  $('metrics').checked=!$('meter').hidden;
  $('metrics').onchange=e=>{
   $('meter').hidden=!e.target.checked;
@@ -476,12 +477,13 @@ function updateFile(){
  on('shareCopy',()=>send('shareCopy'));
 }
 function syncPages(){
- const task=$('mapTask');
+ // Night watch does not pause the round. Keep the clue live without rebuilding its controls.
+ const task=$('mapTask')||$('watchTask');
  if(task){
-  const title=objective(),hint=taskHint();
+  const title=objective(),hint=taskHint(),detail=$('mapHint')||$('watchHint');
   if(task.textContent!==title)task.textContent=title;
-  if($('mapHint').textContent!==hint)$('mapHint').textContent=hint;
-  $('caseOpen').hidden=!state.fuses;
+  if(detail.textContent!==hint)detail.textContent=hint;
+  if($('caseOpen'))$('caseOpen').hidden=!state.fuses;
  }
  updateFile();
 }

@@ -105,6 +105,14 @@ On `dev/blackout-night` only. Leave Map → Case file open after the first fuse 
 - Separate three-client check: leave one guest reading from the first fuse while the other two hold the switch and pull the starter. The reader saw three clippings and the instruction to take cover in 401, 402 or 403. All three hid before the sweep and reached the outage without a capture. Chromium 158 over loopback with simulated touches, scripted positions and drawing suppressed, not physical phone or hotspot testing.
 - Next candidate: check whether the Night watch menu still shows an old objective after a teammate advances the circuit.
 
+### Unreleased Night watch objective and timer fix (after 18ffd4d)
+On `dev/blackout-night` only. Opening Night watch does not pause the match. Its objective and clue now follow match updates without replacing the menu or its controls. No timing, rule or published file changes.
+
+- On 18ffd4d the guest still saw “Find the brass key” and its hiding place after the host found both the key and the first fuse. A separate check during the sweep showed “Bed check · 8s” when the host had 7 seconds left.
+- PASS: `node --check app/src/main/assets/app.js`, all eight Java suites via `sh tests/run.sh preview`, and the extended `python3 tests/circuit.py multi hard` on loopback. Verified the guest’s open menu changed to 0/3 and 1/3 with the matching new clues. The host’s countdown advanced without reopening; both players hid and escaped.
+- A fresh temporary browser solo build also reached the ending on hard. A separate check verified that Night watch changed from 9s to 8s while the same look-speed control stayed set to Fast. Chromium with synthetic positions and touch input, drawing suppressed. No physical Android or hotspot validation.
+- Next candidate: open Slot A on both phones and check whether one player’s wiring panel becomes stale when the other fits a fuse or trips the breaker. Do not apply a stale tap to a new slot.
+
 ## In progress / next five
 1. Validate the small-screen notice correction on physical hardware before packaging a new version. Never overwrite v0.15.0.
 2. Test Android host plus browser guest on a real offline hotspot: temporary disconnection, late guest return, voice permission and an interrupted hold.
