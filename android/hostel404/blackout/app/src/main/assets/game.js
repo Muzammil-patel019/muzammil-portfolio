@@ -5,7 +5,10 @@ const Game=(()=>{
  const player={floor:4,x:0,z:9,a:0,b:0,lamp:true,running:false,hits:0};
  let renderer,hand,warden,active=false,failed=false,old=0,clockT=0,phase=0,run=-1,step=0,foot=0,lastKnock=0,heartbeat=0;
  let analog={x:0,z:0},keys={},turn=null,walk=null,sprint=false,obj=-1,warning=0;
- let holding=false,bagChoice=-1;
+ // The first touch or key owns the switch until release, cancellation or reset.
+ /** @type {number|string|null} */
+ let holdOwner=null;
+ let bagChoice=-1;
  const satchels=[];
  function syncSatchels(){
   const bags=state.bags||[];
@@ -92,7 +95,7 @@ const Game=(()=>{
   const sc=dragSpeed*2.76/Math.max(320,innerHeight);
   player.a=wrap(player.a-dx*sc);player.b=clamp(player.b-dy*sc,-1.23,1.22);
  }
- const sync=()=>active?{hold:holding?1:0,floor:player.floor,x:player.x.toFixed(3),z:player.z.toFixed(3),a:player.a.toFixed(3),b:player.b.toFixed(3),hits:player.hits,running:player.running?1:0,lamp:player.lamp?1:0}:{};
+ const sync=()=>active?{hold:holdOwner!==null?1:0,floor:player.floor,x:player.x.toFixed(3),z:player.z.toFixed(3),a:player.a.toFixed(3),b:player.b.toFixed(3),hits:player.hits,running:player.running?1:0,lamp:player.lamp?1:0}:{};
  function light(){
   if(!active||state.trapped||state.hiding)return;player.lamp=!player.lamp;
   tone(675,125,.112,.18,0,'triangle');tone(390,100,.087,.14,.05);
@@ -103,18 +106,25 @@ const Game=(()=>{
   by('torch').classList.toggle('on',player.lamp);by('torch').setAttribute('aria-pressed',String(player.lamp));
  }
  function reset(){
-  holding=false;
+  holdOwner=null;
   analog.x=analog.z=0;keys={};walk=turn=null;sprint=player.running=false;
   if(by('knob'))by('knob').style.transform='';
   if(by('run'))by('run').classList.remove('on')
  }
  window.addEventListener('blur',reset);
- function use(){
+ function releaseSwitch(owner){
+  if(holdOwner!==owner)return;
+  holdOwner=null;send()
+ }
+ function use(key){
   if(!enabled())return;
   interaction();if(obj===-1)return;
   reach=1;
   if(obj===32){wirePanel();return}
-  if(obj===33&&!state.grid.single){holding=true;send();return}
+  if(obj===33&&!state.grid.single){
+   if(key&&holdOwner===null){holdOwner=key;send()}
+   return
+  }
   if(obj===62){send('use',{item:62});return}
   if(obj===61){send('use',{item:61,bag:bagChoice});return}
   if(obj===60){send('use',{item:60});return}
@@ -150,13 +160,10 @@ const Game=(()=>{
   by('torch').onclick=light;
   const action=by('use');
   action.onpointerdown=e=>{
-   if(obj!==33||state.grid.single||!enabled())return;
-   action.setPointerCapture(e.pointerId);holding=true;send();
+   if(obj!==33||state.grid.single||holdOwner!==null||!enabled())return;
+   action.setPointerCapture(e.pointerId);holdOwner=e.pointerId;send();
   };
-  action.onpointerup=action.onpointercancel=action.onlostpointercapture=()=>{
-   if(!holding)return;
-   holding=false;send();
-  };
+  action.onpointerup=action.onpointercancel=action.onlostpointercapture=e=>releaseSwitch(e.pointerId);
   action.onclick=()=>{if(obj!==33||state.grid.single)use()};
   runbtn.onclick=()=>{sprint=!sprint;runbtn.classList.toggle('on',sprint)};
   by('mapOpen').onclick=()=>openMap();
@@ -181,10 +188,10 @@ const Game=(()=>{
   if(e.code==='KeyP')callMenu();
   if(e.code==='KeyH')tutorial();
   if(e.code==='KeyR')by('run').click();
-  if(e.code==='KeyF'||e.code==='KeyL')light();if(e.code==='KeyE'||e.code==='Space')use();
+  if(e.code==='KeyF'||e.code==='KeyL')light();if(e.code==='KeyE'||e.code==='Space')use(e.code);
   if(e.code==='KeyM')openMap();
  });
- document.addEventListener('keyup',e=>{delete keys[e.code];if(holding&&(e.code==='KeyE'||e.code==='Space')){holding=false;send()}});
+ document.addEventListener('keyup',e=>{delete keys[e.code];releaseSwitch(e.code)});
  function clip(x,z){
   const r=.249;
   if(player.floor===4&&x< -1.12&&z>10.42&&z<11.3)return true;
@@ -236,7 +243,7 @@ const Game=(()=>{
   }
   if(grid.phase===3)near(32,1.46,-10.7,'Open fuse box',1.9);
   if(grid.phase===4){
-   near(33,1.46,-10.7,grid.single?'Latch switch':holding?'Holding…':'Hold switch',1.9);
+   near(33,1.46,-10.7,grid.single?'Latch switch':holdOwner!==null?'Holding…':'Hold switch',1.9);
    if(player.z>6.9&&player.x<1.8)near(34,1.56,7.92,'Pull starter',1.66);
   }
   if(grid.phase===5&&grid.bedTime>0&&player.x< -2.1){
@@ -262,7 +269,7 @@ const Game=(()=>{
     best=d;candidate=61;bagChoice=bag.id;label='Take satchel';
    }
   }
-  if(candidate!==33)holding=false;
+  if(candidate!==33||grid.single)holdOwner=null;
   if(candidate!==obj||by('actionText').textContent!==label){
    obj=candidate;by('use').hidden=obj<0;by('actionText').textContent=label;by('focus').classList.toggle('active',obj>=0)
   }

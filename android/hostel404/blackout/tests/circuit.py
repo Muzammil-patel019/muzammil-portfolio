@@ -252,13 +252,30 @@ def play():
    pose(g,.41,8.2,1.56,7.92)
    keep=q.locator('#use').bounding_box()
    client=q.context.new_cdp_session(q)
-   client.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[dict(x=keep['x']+12,y=keep['y']+12,id=4)]})
+   def touch(event:str,*points:dict)->None:
+    client.send('Input.dispatchTouchEvent',{'type':event,'touchPoints':list(points)})
+   x,y=keep['x']+keep['width']/2,keep['y']+keep['height']/2
+   owner=dict(x=x-15,y=y,id=4)
+   other=dict(x=x+15,y=y,id=6)
+   touch('touchStart',owner)
    wait(g,'state.grid.held===true')
+   # A second finger tapping the same button must not interrupt the original hold.
+   touch('touchStart',owner,other)
+   touch('touchEnd',other)
+   assert q.evaluate('Game.sync().hold===1'),'Second finger released the held switch'
+   q.keyboard.press('KeyE')
+   assert q.evaluate('Game.sync().hold===1'),'Unrelated key released the held switch'
+   touch('touchCancel')
+   assert q.evaluate('Game.sync().hold===0'),'Cancelled touch left the switch armed'
+   wait(g,'state.grid.held===false && state.grid.phase===4',3500)
+   touch('touchStart',owner)
+   wait(g,'state.grid.held===true')
+   print('Second finger and keyboard ignored; cancellation released the switch and a fresh hold rearmed it.')
   else:
    use(q,'latch')
    pose(q,.41,8.2,1.56,7.92)
   snap(pull,'pull');use(pull,'pull')
-  if normalTeam:client.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+  if normalTeam:touch('touchEnd')
   wait(q,'state.grid.phase===5')
   print('Engine running')
   if 'missbed' in sys.argv:
