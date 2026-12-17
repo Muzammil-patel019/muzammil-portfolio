@@ -1,4 +1,4 @@
-# First escape | v0.15.0
+# First escape | v0.15.1 Android / v0.15.0 browser solo
 ### Give the player this part only
 1. Use a phone you normally play on. Keep its security settings. No install is needed for browser solo.
 2. Start a **new** game. Choose the difficulty you want. Use only the hints inside the game. Escape the fourth floor.

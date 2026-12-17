@@ -151,7 +151,7 @@ function enter(which){
 }
 function home(){
  scene('home');address=customAddress='';
- $('content').innerHTML=`<header>${tag('Hostel 404 &nbsp; / &nbsp; Floor 4 &nbsp; / &nbsp; v0.15.0')}${soundButton()}</header>
+ $('content').innerHTML=`<header>${tag('Hostel 404 &nbsp; / &nbsp; Floor 4 &nbsp; / &nbsp; v0.15.1')}${soundButton()}</header>
  <section class="menuLeft">${brand}
  <div class="actions">${button('host','Host a game','people')}${button('solo','Play solo','person','')}</div>
  <div class="bar"><button id="help" class="slim">${icon('help')}How to play</button><button id="film" class="slim">▶ Aarav’s tape</button></div></section>
@@ -165,7 +165,7 @@ function home(){
 }
 function join(){
  state=null;scene('guest');
- $('content').innerHTML=`<header>${tag('Block D &nbsp;/&nbsp; Guest &nbsp;/&nbsp; v0.15.0')}${soundButton()}</header>${brand}
+ $('content').innerHTML=`<header>${tag('Block D &nbsp;/&nbsp; Guest &nbsp;/&nbsp; v0.15.1')}${soundButton()}</header>${brand}
  <div class="spacer"></div><div class="joinBox"><h2>Sign the register</h2>
  ${/^\d{6}$/.test(code)?`<p>Stay connected to the host’s Wi-Fi or hotspot. Keep this page open while you play.</p>${nameField}${button('submit','Join game','key')}`:'<p>Scan the code on the host’s phone to join a room.</p>'}</div>`;
  bindSound();if($('name'))enter('join');
