@@ -454,18 +454,25 @@ function paperGrid(){
   b.rows.map(row=>'<b>'+row.seal+'</b><div>'+marks(row.before)+'</div><div>'+marks(row.after)+'</div>').join('')+'</div>';
 }
 function fileView(){
- show('Aarav’s file','<div class="caseLayout"><div id="rubbings"></div><div><div id="fileTask"></div><div class="clippings">'+caseNotes()+'</div></div></div>');
+ show('Aarav’s file','<div class="caseLayout"><div id="rubbings"></div><div><div id="fileTask"></div><div class="clippings"></div></div></div>');
  updateFile();
 }
 function updateFile(){
  const file=$('rubbings'),book=state.book;
  if(!file)return;
+ // Teammates can advance the circuit before a register page exists.
+ const task=$('fileTask'),hint=book?fileHint():taskHint();
+ if(task.textContent!==hint)task.textContent=hint;
+ const clippings=document.querySelector('.clippings'),mask=String(state.fuses);
+ if(clippings.dataset.fuses!==mask){
+  clippings.dataset.fuses=mask;
+  clippings.innerHTML=caseNotes();
+ }
  const key=JSON.stringify(book)||'notes';
  if(file.dataset.key===key)return;
  file.dataset.key=key;
  file.innerHTML=book?.rows?paperGrid()+'<p>Read the seals in the order above. For each row, count the beds that changed from full to empty or empty to full. Skip the unused seal.</p>'+
   (book.shareable?'<button class="slim" id="shareCopy">Share my rubbing</button>':''):'<p>Someone erased my brother from the register. Each fuse uncovers another statement.</p>';
- $('fileTask').textContent=book?fileHint():taskHint();
  on('shareCopy',()=>send('shareCopy'));
 }
 function syncPages(){

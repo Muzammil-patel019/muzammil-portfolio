@@ -97,6 +97,14 @@ On `dev/blackout-night` only. In co-op, the first finger or key to press **Hold 
 - PASS: `node --check app/src/main/assets/game.js`; all eight Java suites via `sh tests/run.sh preview`. With a fresh loopback preview for each run, `python3 tests/circuit.py multi hard` and `python3 tests/circuit.py hard` both reached the exit, including the original one-tap solo latch. Chromium 158, simulated touches, synthetic positions and draw calls suppressed. Still test interruptions on an actual Android host and offline hotspot guest.
 - Next candidate: reproduce an uncollected satchel during the timed bed check. Check whether the map hint hides the more urgent instruction to take cover.
 
+### Unreleased co-op Case file fix (after ff97d0d)
+On `dev/blackout-night` only. Leave Map → Case file open after the first fuse while a teammate finds the others. Previously the reader kept seeing one clipping and the Tag 2 clue, even during the Warden’s sweep. The open file now refreshes its instructions and newly unlocked clippings independently of the register rubbings. No rules, timers, builds or public files changed.
+
+- The proposed dropped-kit/sweep overlap was not reachable. A correct fuse with a satchel outstanding left zero slots filled and displayed “Recover the dropped satchel first.” After recovery and wiring, the sweep started with zero bags and no carried kit.
+- PASS: `node --check app/src/main/assets/app.js`, eight Java suites via `sh tests/run.sh preview`, and the extended `python3 tests/circuit.py multi hard capture` on a fresh preview. Verified each clipping, the new clue after each pickup, the satchel instruction upon capture, rescue, shared evidence and escape.
+- Separate three-client check: leave one guest reading from the first fuse while the other two hold the switch and pull the starter. The reader saw three clippings and the instruction to take cover in 401, 402 or 403. All three hid before the sweep and reached the outage without a capture. Chromium 158 over loopback with simulated touches, scripted positions and drawing suppressed, not physical phone or hotspot testing.
+- Next candidate: check whether the Night watch menu still shows an old objective after a teammate advances the circuit.
+
 ## In progress / next five
 1. Validate the small-screen notice correction on physical hardware before packaging a new version. Never overwrite v0.15.0.
 2. Test Android host plus browser guest on a real offline hotspot: temporary disconnection, late guest return, voice permission and an interrupted hold.

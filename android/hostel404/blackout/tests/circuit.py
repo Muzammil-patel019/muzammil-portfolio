@@ -159,6 +159,16 @@ def play():
    if not k:snap(finder,'search')
    use(finder,title)
    print(k+1,title,finder.evaluate('[state.grid.phase,state.grid.found]'))
+   if multi and capture and k>=1:
+    # Leave the case file open while the other player collects evidence.
+    wait(q,'state.grid.rev==='+str(finder.evaluate('state.grid.rev')))
+    if k==1:
+     click(q,'#mapOpen');click(q,'#caseOpen')
+    count: int=q.locator('.clippings article').count()
+    hint: str=q.locator('#fileTask').inner_text()
+    expected: str=q.evaluate('state.grid.hint')
+    assert count==min(k,3),(count,k)
+    assert hint==expected,(hint,expected)
    if finder.evaluate('!!state.pa&&!state.pa.outcome'):
     wait(q,'!!state.pa')
     assert q.locator('#pageCall').is_visible()
@@ -196,6 +206,9 @@ def play():
    g.keyboard.press('KeyM');g.keyboard.press('KeyF')
    assert g.evaluate('!Game.player.lamp && document.querySelector("#cover").hidden')
    snap(g,'trapped')
+   assert 'satchel' in q.locator('#fileTask').inner_text()
+   click(q,'#dismiss')
+   print('Open case file tracked all three clippings, the wiring note and the dropped satchel.')
    print('In 404 · knock delivered, movement and lamp disabled')
   if expiry:
    assert g.evaluate('state.items===31')
