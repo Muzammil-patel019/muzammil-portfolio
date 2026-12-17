@@ -225,7 +225,9 @@ final class Match {
         }
     }
     private void relinquish(Player p){
-        power.release(p.id);
+        // Count before departure or capture: the last survivor must latch, not inherit a hold.
+        if(freeCount()==2)power.clearSwitch();
+        else power.release(p.id);
         int seat=people.indexOf(p);
         ledger.share(seat,people.size());
         int keys=p.read?ledger.dropKeys(seat):0;
@@ -442,6 +444,8 @@ final class Match {
             p.withheld=withheld;p.hits=hits+1;p.returned=true;p.seen=t;
             p.lamp=false;p.trapped=captive;
             if(captive){p.x=0;p.z=-14;p.a=Math.PI;}
+            // A second free player requires a fresh team hold. A solo latch would block it.
+            if(!captive&&freeCount()==1)power.clearSwitch();
             people.add(p);ledger.appendGuest();
             say(p.name+" returned. Dropped items and transferred clues stay behind.",t);
             return p;

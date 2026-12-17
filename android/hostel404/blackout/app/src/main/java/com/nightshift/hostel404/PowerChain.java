@@ -81,8 +81,11 @@ final class PowerChain {
     private static boolean atBox(Match.Player p){
         return p.z> -11 && near(p,1.46,-10.7,1.95);
     }
+    void clearSwitch(){
+        holder=-1;until=0;heldSince=0;
+    }
     void release(int id){
-        if(holder==id){holder=-1;until=0;heldSince=0;}
+        if(holder==id)clearSwitch();
     }
     void heartbeat(Match.Player p,boolean down,long t){
         if(phase!=SWITCH)return;

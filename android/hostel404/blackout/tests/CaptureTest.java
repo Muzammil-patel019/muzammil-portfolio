@@ -146,6 +146,29 @@ public final class CaptureTest {
         }
         check(state.getJSONObject("book").getBoolean("complete"),"orphaned ledger");
     }
+    private void switchRejoin()throws Exception{
+        untilNote(0);
+        for(int fuse:PowerChainTest.solve(grid().getString("note")))use(0,32,1.4,-9.7,"amps",""+fuse);
+        // Only the non-holder expires. A live co-op hold must not become a solo latch.
+        t+=29200;send(0,"state","hold","1");
+        t+=500;send(0,"state","hold","1");
+        t+=300;send(0,"state","hold","1");
+        check(!grid().getBoolean("single")&&grid().getBoolean("held"),"hold lost during grace");
+        t++;send(0,"state","hold","1");
+        check(grid().getBoolean("single")&&!grid().getBoolean("held")&&grid().getLong("latch")==0,"stale co-op hold");
+        use(0,33,1.4,-9.7);
+        check(grid().getBoolean("held")&&grid().getLong("latch")==15000,"solo latch");
+        t+=100;send(1,"state");
+        check(state.getBoolean("returned")&&!grid().getBoolean("single"),"guest not back");
+        check(!grid().getBoolean("held")&&grid().getLong("latch")==0,"stale solo latch");
+        use(1,34,.5,8.2);
+        check(grid().getInt("phase")==4,"solo latch used by team");
+        send(0,"state","hold","1");t+=500;send(0,"state","hold","1");
+        t+=199;use(1,34,.5,8.2);
+        check(grid().getInt("phase")==4,"short hold after return");
+        t++;use(1,34,.5,8.2);
+        check(grid().getInt("phase")==5,"old latch blocked fresh team hold");
+    }
     private void lateEvidence()throws Exception{
         untilNote(0);
         for(int fuse:PowerChainTest.solve(grid().getString("note")))use(0,32,1.4,-9.7,"amps",""+fuse);
@@ -204,12 +227,13 @@ public final class CaptureTest {
         for(int n=0;n<12;n++){
             new CaptureTest(false).trapped();
             new CaptureTest(false).timeout();
+            new CaptureTest(false).switchRejoin();
             new CaptureTest(false).lateEvidence();
             new CaptureTest(false).bedCheck(false);
             new CaptureTest(true).bedCheck(true);
             new CaptureTest(true).lost(true);
             new CaptureTest(false).lost(false);
         }
-        System.out.println("PASS 84 capture, satchel, rescue, bed checks, grace/late return, solo/team loss, rematch and escape sequences.");
+        System.out.println("PASS 96 capture, satchel, rescue, bed checks, grace/late return, switch rejoin, solo/team loss, rematch and escape sequences.");
     }
 }

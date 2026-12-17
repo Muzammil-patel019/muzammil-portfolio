@@ -113,6 +113,14 @@ On `dev/blackout-night` only. Opening Night watch does not pause the match. Its 
 - A fresh temporary browser solo build also reached the ending on hard. A separate check verified that Night watch changed from 9s to 8s while the same look-speed control stayed set to Fast. Chromium with synthetic positions and touch input, drawing suppressed. No physical Android or hotspot validation.
 - Next candidate: open Slot A on both phones and check whether one player’s wiring panel becomes stale when the other fits a fuse or trips the breaker. Do not apply a stale tap to a new slot.
 
+### Unreleased generator rejoin fix (after 53c4a7a)
+Development host only. When a second free player returns, the switch now drops the solo latch so a teammate can start a fresh hold immediately. When a pair becomes one free survivor, the survivor must latch instead of inheriting a team hold. No timing, build or published file changes.
+
+- On 53c4a7a a late return on hard left 7,804 ms on the latch with `single=false` and `held=true`. The host rejected a starter pull and blocked a valid new hold until the old timer expired.
+- PASS: all eight Java suites via `sh tests/run.sh preview`. `CaptureTest` checks the 30,000/30,001 ms grace boundary and a fresh pull at 699/700 ms. Separate temporary host checks preserved the hold in 12 three-to-two-to-three runs and the solo latch in 12 captive returns.
+- PASS: `python3 tests/circuit.py multi hard expiry` from the title screen. After a short disconnect the guest kept the kit. After expiry the host recovered one satchel, wired and latched. The returning guest had no kit. Both saw “Arm the switch”, rearmed with touch, survived the sweep and escaped. Chromium 158, loopback, simulated disconnect, scripted positions and drawing suppressed. No physical Android or hotspot test.
+- Next candidate: on real touch hardware or in a multi-touch fixture, check whether releasing a switch held through a teammate’s departure unintentionally taps the new solo latch.
+
 ## In progress / next five
 1. Validate the small-screen notice correction on physical hardware before packaging a new version. Never overwrite v0.15.0.
 2. Test Android host plus browser guest on a real offline hotspot: temporary disconnection, late guest return, voice permission and an interrupted hold.

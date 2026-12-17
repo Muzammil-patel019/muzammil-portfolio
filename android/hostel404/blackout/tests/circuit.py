@@ -231,11 +231,8 @@ def play():
    print('Guest offline and restored with kit intact')
    g.context.set_offline(True)
    wait(q,'state.players.length===1',42000)
-   g.context.set_offline(False)
-   wait(g,'state?.returned&&state.items===0')
-   assert g.evaluate('[state.run,state.me]')==original
-   wait(q,'state.players.length===2&&state.bags.length===1')
-   print('Guest rejoined the same night empty-handed; one satchel')
+   assert q.evaluate('state.bags.length===1')
+   print('One satchel after expiry; guest still offline')
   if capture or expiry:
    wait(q,'state.bags?.length===1')
    x,z=q.evaluate('[state.bags[0].x,state.bags[0].z]')
@@ -270,6 +267,18 @@ def play():
    click(q,'[data-amps="'+str(a)+'"]')
    wait(q,'state.grid.placed==='+str(i+1))
   print('Wired using note text')
+  if expiry:
+   # Rejoin while the last survivor's timed latch is still live.
+   use(q,'latch')
+   assert q.evaluate('state.grid.single&&state.grid.held&&state.grid.latch>0')
+   g.context.set_offline(False)
+   wait(g,'state?.returned&&state.items===0')
+   assert g.evaluate('[state.run,state.me]')==original
+   wait(q,'state.players.length===2&&!state.grid.single')
+   for screen in (q,g):
+    assert screen.evaluate('!state.bags.length&&!state.grid.held&&state.grid.latch===0'),screen.evaluate('state.grid')
+    assert screen.locator('#task').text_content()=='Arm the switch'
+   print('Guest rejoined empty-handed; both players saw a disarmed team switch.')
   pull=g if normalTeam else q
   if normalTeam:
    pose(g,.41,8.2,1.56,7.92)
